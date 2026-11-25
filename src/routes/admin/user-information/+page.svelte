@@ -427,7 +427,7 @@
 </script>
 
 <svelte:head>
-	<title>User Information Management | BME e-Safety App</title>
+	<title>User Information Management | Integrated HSE Management System</title>
 </svelte:head>
 
 <h1 class="title">User Information Management</h1>

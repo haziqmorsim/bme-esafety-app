@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-	<title>Account created | BME e-Safety App</title>
+	<title>Account created | Integrated HSE Management System</title>
 </svelte:head>
 
 <AuthShell>

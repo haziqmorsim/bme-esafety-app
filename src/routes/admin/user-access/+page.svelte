@@ -259,7 +259,7 @@
 </script>
 
 <svelte:head>
-	<title>User Access Management | BME e-Safety App</title>
+	<title>User Access Management | Integrated HSE Management System</title>
 </svelte:head>
 
 <h1 class="title">User Access Management</h1>

@@ -1,23 +1,42 @@
 <script>
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+	import Bot from '@lucide/svelte/icons/bot';
+	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
+
 	/** @type {{ children: any, wide?: boolean }} */
 	const { children, wide = false } = $props();
+
+	const FEATURES = [
+		{ icon: ClipboardCheck, text: 'Toolbox meetings, PPE checklists, housekeeping inspections and permits in one place' },
+		{ icon: ShieldCheck, text: 'Incidents, stop work orders, UAUC and SHE audits with live deadlines' },
+		{ icon: Bot, text: 'HSE Assistant to find records and draft hazard controls' }
+	];
 </script>
 
 <div class="auth">
 	<aside class="panel">
 		<div class="panel-inner">
 			<span class="logo-tile">
-				<img src="/images/bme-logo.png" alt="BME Logo" />
+				<img src="/images/bme-logo.png" alt="Boilermech logo" />
 			</span>
 			<div class="panel-copy">
-				<h2>BME e-Safety App</h2>
-				<p>Submit site safety forms, file claims and review records in one place.</p>
+				<p class="eyebrow">BME e-Safety App</p>
+				<h2>Integrated HSE Management System</h2>
+				<p>Health, safety and environment reporting for every Boilermech site.</p>
 			</div>
+			<ul class="features">
+				{#each FEATURES as f, i (f.text)}
+					{@const Icon = f.icon}
+					<li style="--i:{i}"><span><Icon size={18} /></span>{f.text}</li>
+				{/each}
+			</ul>
 		</div>
 		<p class="panel-foot">© 2026 Boilermech Sdn Bhd</p>
 	</aside>
 
 	<div class="form-side">
+		<div class="theme"><ThemeToggle /></div>
 		<div class="card" class:wide>
 			{@render children()}
 		</div>
@@ -33,8 +52,6 @@
 		background-color: var(--mist);
 	}
 
-	/* ---------- Brand panel ---------- */
-
 	.panel {
 		position: relative;
 		display: flex;
@@ -43,8 +60,10 @@
 		padding: 48px 44px 28px;
 		overflow: hidden;
 		background:
-			repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.055) 0 16px, transparent 16px 46px),
-			linear-gradient(160deg, var(--panel-from) 0%, var(--panel-to) 135%);
+			repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.05) 0 16px, transparent 16px 46px),
+			radial-gradient(circle at 85% 10%, rgba(32, 184, 213, 0.35), transparent 45%),
+			linear-gradient(160deg, var(--panel-from) 0%, #073b70 55%, var(--panel-to) 135%);
+		border-right: 4px solid var(--bm-cyan);
 		color: #ffffff;
 	}
 
@@ -64,6 +83,13 @@
 		-webkit-mask-image: radial-gradient(circle, #000 55%, transparent 72%);
 		mask-image: radial-gradient(circle, #000 55%, transparent 72%);
 		pointer-events: none;
+		animation: spin 60s linear infinite;
+	}
+
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 
 	.panel-inner {
@@ -83,7 +109,69 @@
 		overflow: hidden;
 		border-radius: var(--r-xl);
 		background: #ffffff;
-		box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+		box-shadow:
+			0 10px 30px rgba(0, 0, 0, 0.3),
+			0 0 0 4px rgba(255, 255, 255, 0.12);
+		animation: rise 0.6s var(--ease) both;
+	}
+
+	.eyebrow {
+		margin: 0 0 8px !important;
+		color: #9fe3f1 !important;
+		font-size: 13px !important;
+		font-weight: 700;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+	}
+
+	.features {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.features li {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		color: rgba(255, 255, 255, 0.88);
+		font-size: 14px;
+		line-height: 1.4;
+		animation: rise 0.5s var(--ease) both;
+		animation-delay: calc(200ms + var(--i) * 90ms);
+	}
+
+	.features li span {
+		display: grid;
+		place-items: center;
+		flex-shrink: 0;
+		width: 34px;
+		height: 34px;
+		border-radius: 10px;
+		background: rgba(255, 255, 255, 0.12);
+		color: #8fe6f5;
+	}
+
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(12px);
+		}
+	}
+
+	.theme {
+		position: absolute;
+		top: 18px;
+		right: 18px;
+	}
+
+	.theme :global(.theme-toggle) {
+		border-color: var(--line);
+		background: var(--surface);
+		color: var(--heading);
 	}
 
 	.logo-tile img {
@@ -116,13 +204,13 @@
 		font-size: 12px;
 	}
 
-	/* ---------- Form side ---------- */
-
 	.form-side {
+		position: relative;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		padding: 40px 24px;
+		background: var(--page-bg);
 	}
 
 	.card {
@@ -130,16 +218,17 @@
 		max-width: 440px;
 		padding: 36px;
 		border: 1px solid var(--line-soft);
+		border-top: 4px solid var(--bm-navy);
 		border-radius: var(--r-xl);
 		background: var(--surface);
-		box-shadow: var(--shadow-md);
+		box-shadow: var(--card-shadow-hover);
+		animation: rise 0.5s var(--ease) both;
 	}
 
 	.card.wide {
 		max-width: 520px;
 	}
 
-	/* Shared typography for the pages that render inside the card */
 	.card :global(.auth-title) {
 		margin: 0 0 6px;
 		font-size: 26px;
@@ -287,8 +376,6 @@
 		color: var(--success);
 	}
 
-	/* ---------- Narrow screens: panel collapses into a slim banner ---------- */
-
 	@media (max-width: 860px) {
 		.auth {
 			grid-template-columns: minmax(0, 1fr);
@@ -300,8 +387,23 @@
 		}
 
 		.panel::after,
-		.panel-foot {
+		.panel-foot,
+		.features {
 			display: none;
+		}
+
+		.panel {
+			border-right: 0;
+			border-bottom: 4px solid var(--bm-cyan);
+		}
+
+		.eyebrow {
+			display: none;
+		}
+
+		.theme {
+			top: 12px;
+			right: 12px;
 		}
 
 		.panel-inner {
@@ -332,7 +434,7 @@
 
 		.form-side {
 			align-items: flex-start;
-			padding: 24px 16px 40px;
+			padding: 64px 16px 40px;
 		}
 
 		.card,

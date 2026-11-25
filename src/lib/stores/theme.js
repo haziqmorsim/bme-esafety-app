@@ -1,7 +1,7 @@
 import { writable } from "svelte/store";
 
 export const STORAGE_KEY = 'bme-theme';
-const META_COLOR = { light: '#091747', dark: '#1f2e3c' };
+const META_COLOR = { light: '#073b70', dark: '#030f1c' };
 
 export const theme = writable('light');
 

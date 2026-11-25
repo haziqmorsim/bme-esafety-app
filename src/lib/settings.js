@@ -21,11 +21,43 @@ export const DEFAULT_ROUTES = [
 	{ id: 'r8', route: 'Sabah/Sarawak (Hometown) to Peninsular (Site)', amount: 65 }
 ];
 
+export const DEADLINE_FORMS = [
+	{ key: 'tbm', label: 'Toolbox Meeting', kind: 'daily' },
+	{ key: 'ppe', label: 'Daily PPE Checklist', kind: 'daily' },
+	{ key: 'hkp', label: 'Housekeeping', kind: 'daily' },
+	{ key: 'inspection', label: 'HSE Inspection (equipment & emergency)', kind: 'monthly' },
+	{ key: 'she-audit', label: 'SHE Audit', kind: 'monthly' },
+	{ key: 'training', label: 'HSE Training', kind: 'monthly' }
+];
+
+export const DEFAULT_DEADLINES = {
+	tbm: { kind: 'daily', time: '09:30' },
+	ppe: { kind: 'daily', time: '14:00' },
+	hkp: { kind: 'daily', time: '18:00' },
+	inspection: { kind: 'monthly', day: 5, time: '23:59' },
+	'she-audit': { kind: 'monthly', day: 23, time: '23:59' },
+	training: { kind: 'monthly', day: 23, time: '23:59' }
+};
+
+export const DEFAULT_SITES = ['Boilermech HQ', 'Boilermech Fabrication Yard'];
+export const DEFAULT_AREAS = ['Workshop', 'Yard', 'Store', 'Site Office'];
+export const BASELINE_MANHOURS = { min: 0, max: 100000000, default: 1254000 };
+export const MAX_LOCATIONS = 100;
+export const LOCATION_NAME_MAX = 80;
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 export function defaultSettings() {
 	return {
 		session_timeout_minutes: SESSION_TIMEOUT.default,
 		announcement: { enabled: false, level: 'info', message: '' },
-		site_allowance_routes: DEFAULT_ROUTES.map((route) => ({ ...route }))
+		site_allowance_routes: DEFAULT_ROUTES.map((route) => ({ ...route })),
+		hse_deadlines: JSON.parse(JSON.stringify(DEFAULT_DEADLINES)),
+		hse_sites: [...DEFAULT_SITES],
+		hse_areas: [...DEFAULT_AREAS],
+		policy_acknowledgement: { enabled: true },
+		hse_assistant: { enabled: true, use_ai: true },
+		hse_safe_manhours_baseline: BASELINE_MANHOURS.default
 	};
 }
 
@@ -68,12 +100,62 @@ function normalizeRoutes(value) {
 	return routes.length > 0 ? routes : defaultSettings().site_allowance_routes;
 }
 
+function normalizeDeadlines(value) {
+	const out = JSON.parse(JSON.stringify(DEFAULT_DEADLINES));
+	if (!value || typeof value !== 'object') return out;
+	for (const form of DEADLINE_FORMS) {
+		const v = value[form.key];
+		if (!v || typeof v !== 'object') continue;
+		const time = TIME_RE.test(String(v.time ?? '')) ? String(v.time) : out[form.key].time;
+		if (form.kind === 'monthly') {
+			const day = Number(v.day);
+			out[form.key] = { kind: 'monthly', day: Number.isInteger(day) && day >= 1 && day <= 28 ? day : out[form.key].day, time };
+		} else {
+			out[form.key] = { kind: 'daily', time };
+		}
+	}
+	return out;
+}
+
+function normalizeList(value, fallback) {
+	if (!Array.isArray(value)) return [...fallback];
+	const seen = new Set();
+	const list = [];
+	for (const item of value) {
+		const name = String(item ?? '').trim().slice(0, LOCATION_NAME_MAX);
+		if (!name || seen.has(name.toLowerCase())) continue;
+		seen.add(name.toLowerCase());
+		list.push(name);
+	}
+	return list.length ? list : [...fallback];
+}
+
+function normalizeFlag(value, key, fallback) {
+	return value && typeof value === 'object' && typeof value[key] === 'boolean' ? value[key] : fallback;
+}
+
+function normalizeBaseline(value) {
+	const n = Number(value);
+	return Number.isFinite(n) && n >= BASELINE_MANHOURS.min && n <= BASELINE_MANHOURS.max
+		? Math.round(n)
+		: BASELINE_MANHOURS.default;
+}
+
 export function settingsFromRows(rows) {
 	const byKey = Object.fromEntries((rows ?? []).map((row) => [row.key, row.value]));
 	return {
 		session_timeout_minutes: normalizeTimeout(byKey.session_timeout_minutes),
 		announcement: normalizeAnnouncement(byKey.announcement),
-		site_allowance_routes: normalizeRoutes(byKey.site_allowance_routes)
+		site_allowance_routes: normalizeRoutes(byKey.site_allowance_routes),
+		hse_deadlines: normalizeDeadlines(byKey.hse_deadlines),
+		hse_sites: normalizeList(byKey.hse_sites, DEFAULT_SITES),
+		hse_areas: normalizeList(byKey.hse_areas, DEFAULT_AREAS),
+		policy_acknowledgement: { enabled: normalizeFlag(byKey.policy_acknowledgement, 'enabled', true) },
+		hse_assistant: {
+			enabled: normalizeFlag(byKey.hse_assistant, 'enabled', true),
+			use_ai: normalizeFlag(byKey.hse_assistant, 'use_ai', true)
+		},
+		hse_safe_manhours_baseline: normalizeBaseline(byKey.hse_safe_manhours_baseline)
 	};
 }
 
@@ -140,7 +222,45 @@ export function validateSettings(draft) {
 	});
 	if (Object.keys(routeErrors).length) errors.routes = routeErrors;
 
+	const deadlineErrors = {};
+	for (const form of DEADLINE_FORMS) {
+		const v = draft.hse_deadlines?.[form.key] ?? {};
+		const problem = {};
+		if (!TIME_RE.test(String(v.time ?? ''))) problem.time = 'Enter a time (HH:MM).';
+		if (form.kind === 'monthly') {
+			const day = Number(v.day);
+			if (!Number.isInteger(day) || day < 1 || day > 28) problem.day = 'Day 1 to 28.';
+		}
+		if (Object.keys(problem).length) deadlineErrors[form.key] = problem;
+	}
+	if (Object.keys(deadlineErrors).length) errors.deadlines = deadlineErrors;
+
+	const baseline = Number(draft.hse_safe_manhours_baseline);
+	if (
+		draft.hse_safe_manhours_baseline === '' ||
+		draft.hse_safe_manhours_baseline === null ||
+		!Number.isInteger(baseline) ||
+		baseline < BASELINE_MANHOURS.min ||
+		baseline > BASELINE_MANHOURS.max
+	) {
+		errors.baseline = 'Enter a whole number of manhours (0 or more).';
+	}
+
 	return errors;
+}
+
+export function validateLocations(list, label) {
+	if (!list.length) return `Keep at least one ${label}.`;
+	if (list.length > MAX_LOCATIONS) return `At most ${MAX_LOCATIONS} ${label}s.`;
+	const seen = new Set();
+	for (const name of list) {
+		const clean = String(name ?? '').trim();
+		if (!clean) return `A ${label} name cannot be empty.`;
+		if (clean.length > LOCATION_NAME_MAX) return `A ${label} name can be at most ${LOCATION_NAME_MAX} characters.`;
+		if (seen.has(clean.toLowerCase())) return `"${clean}" is listed twice.`;
+		seen.add(clean.toLowerCase());
+	}
+	return '';
 }
 
 export function cleanSettings(draft) {
@@ -157,7 +277,16 @@ export function cleanSettings(draft) {
 			id: String(item.id),
 			route: String(item.route).trim(),
 			amount: Number(Number(item.amount).toFixed(2))
-		}))
+		})),
+		hse_deadlines: normalizeDeadlines(draft.hse_deadlines),
+		hse_sites: normalizeList(draft.hse_sites, DEFAULT_SITES),
+		hse_areas: normalizeList(draft.hse_areas, DEFAULT_AREAS),
+		policy_acknowledgement: { enabled: draft.policy_acknowledgement?.enabled !== false },
+		hse_assistant: {
+			enabled: draft.hse_assistant?.enabled !== false,
+			use_ai: draft.hse_assistant?.use_ai !== false
+		},
+		hse_safe_manhours_baseline: normalizeBaseline(draft.hse_safe_manhours_baseline)
 	};
 }
 

@@ -1,10 +1,17 @@
 <script>
 	import './layout.css';
+	import './hse.css';
 	import { page, navigating } from '$app/stores';
 	import Header from '$lib/components/Header.svelte';
 	import Footer from '$lib/components/Footer.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
 	import Toast from '$lib/components/Toast.svelte';
+	import Sidebar from '$lib/components/hse/Sidebar.svelte';
+	import SiteAreaBar from '$lib/components/hse/SiteAreaBar.svelte';
+	import DeadlineBanner from '$lib/components/hse/DeadlineBanner.svelte';
+	import PolicyModal from '$lib/components/hse/PolicyModal.svelte';
+	import BackToTop from '$lib/components/hse/BackToTop.svelte';
+	import AssistantPanel from '$lib/components/hse/AssistantPanel.svelte';
 	import { spinner } from '$lib/stores/spinner.js';
 	import { toast } from '$lib/stores/toast';
 	import { onMount, onDestroy } from 'svelte';
@@ -12,8 +19,11 @@
 	import { initAuthStore, destroyAuthStore, authUser } from '$lib/auth-store';
 	import { checkSession } from '$lib/auth-guard';
 	import { getSupabase } from '$lib/supabase';
-	import { goto, onNavigate } from '$app/navigation';
-	import { appSettings, loadSettings } from '$lib/settings';
+	import { afterNavigate, goto, onNavigate } from '$app/navigation';
+	import { appSettings, loadSettings, settingsLoaded } from '$lib/settings';
+	import { loadHseProfile, clearHseProfile, hseProfile, reconcileSelection } from '$lib/hse/context';
+	import { clearRecords } from '$lib/hse/data';
+	import { findNav } from '$lib/hse/nav';
 	import Info from '@lucide/svelte/icons/info';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import X from '@lucide/svelte/icons/x';
@@ -21,15 +31,11 @@
 	/** @type {{ children: any }} */
 	const { children } = $props();
 
-	const MIN_SPINNER_MS = 400;
 	const SETTINGS_REFRESH_MS = 5 * 60 * 1000;
 	const INACTIVITY_CHECK_MS = 60 * 1000;
 	const NAVIGATION_SESSION_CHECK_MS = 8000;
 	const FORCED_RELOAD_KEY = 'bme:forced-reload-at';
 
-	let spinnerActive = $state(false);
-	/** @type {ReturnType<typeof setTimeout> | null} */
-	let hideTimer = null;
 	/** @type {null | (() => void)} */
 	let navUnsub = null;
 	/** @type {ReturnType<typeof setInterval> | null} */
@@ -37,6 +43,10 @@
 	let lastActivity = Date.now();
 	let lastSettingsLoad = 0;
 	let signingOut = false;
+	let menuOpen = $state(false);
+	let loadingBar = $state(false);
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let barTimer = null;
 
 	const inactivityMinutes = $derived($appSettings.session_timeout_minutes);
 	const inactivityMs = $derived(inactivityMinutes * 60 * 1000);
@@ -56,13 +66,41 @@
 	];
 	const CHANGE_PW_PATH = '/auth/changepw';
 
-	const isAuthPage = $derived(AUTH_PATHS.includes($page.url.pathname));
-
+	const path = $derived($page.url.pathname);
+	const isAuthPage = $derived(AUTH_PATHS.includes(path));
 	const mustChangePassword = $derived(Boolean($authUser?.app_metadata?.must_change_password));
+	const signedIn = $derived(Boolean($authUser) && !isAuthPage);
+
+	const nav = $derived(findNav(path));
+
+	let pageEl = $state();
+	afterNavigate(({ from, to }) => {
+		if (!pageEl || !from || from.url.pathname === to?.url.pathname) return;
+		if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		pageEl.animate(
+			[
+				{ opacity: 0, transform: 'translateY(10px)' },
+				{ opacity: 1, transform: 'none' }
+			],
+			{ duration: 380, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }
+		);
+	});
+	const APP_TITLE = 'Integrated HSE Management System';
+	const pageName = $derived.by(() => {
+		if (path === '/') return 'Dashboard';
+		if (nav?.label) return nav.label;
+		const supplied = $page.data.title;
+		return typeof supplied === 'string' && supplied.trim() ? supplied.split(' | ')[0].trim() : null;
+	});
+	const pageTitle = $derived(pageName ? `${pageName} | ${APP_TITLE}` : null);
+
+	const showSiteBar = $derived(
+		path === '/' || path.startsWith('/hse/') || path === '/tools/hazards' || path === '/tools/export'
+	);
+	const deadlineKey = $derived(nav?.deadline ?? null);
 
 	const showAnnouncement = $derived(
-		!isAuthPage &&
-			Boolean($authUser) &&
+		signedIn &&
 			announcement.enabled &&
 			announcement.message.trim() !== '' &&
 			dismissedAnnouncement !== announcementKey
@@ -70,17 +108,38 @@
 
 	function refreshSettings() {
 		lastSettingsLoad = Date.now();
-		loadSettings();
+		loadSettings().then(() => reconcileSelection());
 	}
 
 	$effect(() => {
 		if ($authUser && !isAuthPage && !mustChangePassword) refreshSettings();
 	});
 
+	let profileFor = null;
 	$effect(() => {
-		if (mustChangePassword && $page.url.pathname !== CHANGE_PW_PATH) {
+		const user = $authUser;
+		if (!user) {
+			if (profileFor) {
+				clearHseProfile();
+				clearRecords();
+			}
+			profileFor = null;
+			return;
+		}
+		if (profileFor === user.id) return;
+		profileFor = user.id;
+		loadHseProfile(user);
+	});
+
+	$effect(() => {
+		if (mustChangePassword && path !== CHANGE_PW_PATH) {
 			goto(CHANGE_PW_PATH, { replaceState: true });
 		}
+	});
+
+	$effect(() => {
+		path;
+		menuOpen = false;
 	});
 
 	function recentlyForcedReload() {
@@ -110,7 +169,7 @@
 	});
 
 	async function handleSessionTimeout() {
-		const onChangePw = $page.url.pathname === CHANGE_PW_PATH;
+		const onChangePw = path === CHANGE_PW_PATH;
 		if ((isAuthPage && !onChangePw) || signingOut || !get(authUser)) return;
 		signingOut = true;
 
@@ -148,24 +207,19 @@
 		if (get(authUser) && Date.now() - lastSettingsLoad > SETTINGS_REFRESH_MS) refreshSettings();
 	}
 
+	function onKey(event) {
+		if (event.key === 'Escape' && menuOpen) menuOpen = false;
+	}
+
 	const ACTIVITY_EVENTS = ['mousedown', 'mousemove', 'keydown', 'scroll', 'touchstart', 'click'];
 
 	onMount(() => {
 		initAuthStore();
 
 		navUnsub = navigating.subscribe((nav) => {
-			if (nav) {
-				if (hideTimer) {
-					clearTimeout(hideTimer);
-					hideTimer = null;
-				}
-				spinnerActive = true;
-			} else {
-				hideTimer = setTimeout(() => {
-					spinnerActive = false;
-					hideTimer = null;
-				}, MIN_SPINNER_MS);
-			}
+			if (barTimer) clearTimeout(barTimer);
+			if (nav) barTimer = setTimeout(() => (loadingBar = true), 120);
+			else loadingBar = false;
 		});
 
 		for (const name of ACTIVITY_EVENTS) {
@@ -186,91 +240,157 @@
 
 	onDestroy(() => {
 		if (navUnsub) navUnsub();
-		if (hideTimer) clearTimeout(hideTimer);
+		if (barTimer) clearTimeout(barTimer);
 		if (inactivityInterval) clearInterval(inactivityInterval);
 		destroyAuthStore();
 	});
 </script>
 
 <svelte:head>
-	<title>{$page.data.title ?? 'BME e-Safety App'}</title>
-	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	{#if pageTitle}<title>{pageTitle}</title>{/if}
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 </svelte:head>
 
-<Spinner active={$spinner || spinnerActive} />
+<svelte:window onkeydown={onKey} />
 
-<div class="app-shell">
-	{#if !isAuthPage}
-		<Header />
-	{/if}
+<Spinner active={$spinner} />
 
-	{#if showAnnouncement}
-		<div
-			class="announcement"
-			class:warning={announcement.level === 'warning'}
-			role={announcement.level === 'warning' ? 'alert' : 'status'}
-		>
-			<div class="announcement-inner">
-				{#if announcement.level === 'warning'}
-					<TriangleAlert size={18} />
-				{:else}
-					<Info size={18} />
-				{/if}
-				<p>{announcement.message.trim()}</p>
-				<button
-					type="button"
-					class="announcement-close"
-					aria-label="Dismiss announcement"
-					onclick={() => (dismissedAnnouncement = announcementKey)}
-				>
-					<X size={16} />
-				</button>
-			</div>
-		</div>
-	{/if}
+{#if loadingBar}
+	<div class="load-bar" aria-hidden="true"></div>
+{/if}
 
-	<main class="app-main" class:auth={isAuthPage}>
+{#if isAuthPage}
+	<main class="auth-main">
 		{@render children()}
 	</main>
+{:else}
+	<div class="shell" class:menu-open={menuOpen}>
+		<Header {menuOpen} onmenu={() => (menuOpen = !menuOpen)} />
+		{#if signedIn}
+			<Sidebar open={menuOpen} onclose={() => (menuOpen = false)} />
+		{/if}
 
-	{#if !isAuthPage}
-		<Footer />
+		<div class="content" class:no-sidebar={!signedIn}>
+			{#if showAnnouncement}
+				<div
+					class="announcement"
+					class:warning={announcement.level === 'warning'}
+					role={announcement.level === 'warning' ? 'alert' : 'status'}
+				>
+					{#if announcement.level === 'warning'}
+						<TriangleAlert size={18} />
+					{:else}
+						<Info size={18} />
+					{/if}
+					<p>{announcement.message.trim()}</p>
+					<button
+						type="button"
+						class="announcement-close"
+						aria-label="Dismiss announcement"
+						onclick={() => (dismissedAnnouncement = announcementKey)}
+					>
+						<X size={16} />
+					</button>
+				</div>
+			{/if}
+
+			<main class="app-main">
+				{#if signedIn && showSiteBar}
+					<SiteAreaBar />
+				{/if}
+				{#if signedIn && deadlineKey}
+					<DeadlineBanner {deadlineKey} label={nav.label} />
+				{/if}
+				<div class="page-enter" bind:this={pageEl}>
+					{@render children()}
+				</div>
+			</main>
+
+			<Footer />
+		</div>
+	</div>
+
+	{#if signedIn && $hseProfile}
+		{#if $settingsLoaded && $appSettings.policy_acknowledgement.enabled}
+			<PolicyModal />
+		{/if}
+		{#if $appSettings.hse_assistant.enabled}
+			<AssistantPanel />
+		{/if}
+		<BackToTop />
 	{/if}
-</div>
+{/if}
 
 <Toast />
 
 <style>
-	.app-shell {
+	.load-bar {
+		position: fixed;
+		top: 0;
+		left: 0;
+		z-index: 9500;
+		height: 3px;
+		width: 100%;
+		background: linear-gradient(90deg, var(--bm-cyan), #ffffff, var(--bm-cyan));
+		background-size: 200% 100%;
+		animation: bar 1s linear infinite;
+		box-shadow: 0 0 10px rgba(32, 184, 213, 0.7);
+	}
+
+	@keyframes bar {
+		from {
+			background-position: 200% 0;
+		}
+		to {
+			background-position: 0 0;
+		}
+	}
+
+	.auth-main {
 		min-height: 100vh;
 		min-height: 100dvh;
+	}
+
+	.shell {
+		min-height: 100vh;
+		min-height: 100dvh;
+	}
+
+	.content {
 		display: flex;
 		flex-direction: column;
+		min-height: 100vh;
+		min-height: 100dvh;
+		margin-left: var(--sidebar-w);
+		padding-top: calc(var(--header-h) + 3px + env(safe-area-inset-top, 0px));
+		box-sizing: border-box;
+		min-width: 0;
+	}
+
+	.content.no-sidebar {
+		margin-left: 0;
 	}
 
 	.announcement {
-		border-bottom: 1px solid var(--brand);
-		background-color: var(--brand-tint);
-		color: var(--ink);
-		font-size: 14px;
-	}
-
-	.announcement.warning {
-		border-bottom-color: var(--warn);
-		background-color: var(--warn-bg);
-	}
-
-	.announcement-inner {
 		display: flex;
 		align-items: flex-start;
 		gap: 10px;
-		max-width: 1320px;
-		margin: 0 auto;
-		padding: 10px 20px;
-		box-sizing: border-box;
+		margin: 16px 22px 0;
+		padding: 11px 14px;
+		border: 1px solid var(--bm-blue);
+		border-radius: 12px;
+		background: var(--brand-tint);
+		color: var(--ink);
+		font-size: 14px;
+		animation: hse-rise 0.35s var(--ease) both;
 	}
 
-	.announcement-inner :global(svg) {
+	.announcement.warning {
+		border-color: var(--bm-amber);
+		background: var(--warn-bg);
+	}
+
+	.announcement :global(svg) {
 		flex-shrink: 0;
 		margin-top: 2px;
 	}
@@ -297,24 +417,65 @@
 	}
 
 	.app-main {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
 		flex: 1;
 		width: 100%;
+		max-width: 1400px;
 		min-width: 0;
-		max-width: 1320px;
-		margin: 0 auto;
-		padding: 28px 14px 0;
+		padding: 22px 22px 32px;
 		box-sizing: border-box;
 	}
 
-	.app-main.auth {
-		max-width: none;
-		margin: 0;
-		padding: 0;
+	.page-enter {
+		min-width: 0;
+		animation: page-in 0.38s var(--ease) backwards;
 	}
 
-	@media (max-width: 600px) {
+	@keyframes page-in {
+		from {
+			opacity: 0;
+			transform: translateY(10px);
+		}
+		to {
+			opacity: 1;
+			transform: none;
+		}
+	}
+
+	@media (max-width: 1023px) {
+		.content {
+			margin-left: 0;
+		}
+	}
+
+	@media (max-width: 767px) {
 		.app-main {
-			padding-top: 20px;
+			gap: 12px;
+			padding: 14px 12px 96px;
+		}
+
+		.announcement {
+			margin: 12px 12px 0;
+		}
+	}
+
+	@media print {
+		.content {
+			margin: 0;
+			padding: 0;
+		}
+
+		.app-main {
+			padding: 0;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.page-enter,
+		.load-bar {
+			animation: none;
 		}
 	}
 </style>

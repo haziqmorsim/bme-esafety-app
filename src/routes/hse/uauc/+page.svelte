@@ -1,0 +1,539 @@
+<script>
+	import { onMount, tick, untrack } from 'svelte';
+	import { slide } from 'svelte/transition';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Eye from '@lucide/svelte/icons/eye';
+	import Wrench from '@lucide/svelte/icons/wrench';
+	import Search from '@lucide/svelte/icons/search';
+	import X from '@lucide/svelte/icons/x';
+	import { requireUser } from '$lib/auth-guard';
+	import PhotoPicker from '$lib/components/hse/PhotoPicker.svelte';
+	import PhotoThumb from '$lib/components/hse/PhotoThumb.svelte';
+	import Modal from '$lib/components/Modal.svelte';
+	import { countUp } from '$lib/actions/countUp';
+	import { records, loadModule, loadState, loadErrors, filterBySite, createRecord, updateRecord, deleteRecord, uploadImages } from '$lib/hse/data';
+	import { selectedSite, selectedArea, siteOptions, areaOptions, hseProfile, canManage, ALL_SITES, ALL_AREAS } from '$lib/hse/context';
+	import { UAUC_CATEGORIES, UAUC_SHE, UAUC_CLASSIFICATIONS, UAUC_OTHER } from '$lib/hse/constants';
+	import { mytToday } from '$lib/hse/deadlines';
+	import { formatDMY } from '$lib/hse/dates';
+	import DateInput from '$lib/components/hse/DateInput.svelte';
+	import { toast } from '$lib/stores/toast';
+
+	onMount(async () => {
+		if (!(await requireUser())) return;
+		loadModule('uauc');
+	});
+
+	const scoped = $derived(filterBySite($records.uauc, $selectedSite, $selectedArea));
+	const canSubmit = $derived($hseProfile?.canSubmit !== false);
+	const canDelete = (row) =>
+		Boolean($hseProfile?.isAdmin || ($hseProfile?.isSiteAdmin && (!$hseProfile.sites.length || $hseProfile.sites.includes(row.site))));
+
+	let showForm = $state(false);
+	let editing = $state(null);
+	let saving = $state(false);
+	let form = $state(blank());
+	$effect(() => {
+		const name = $hseProfile?.name;
+		if (name) untrack(() => {
+			if (!editing && !form.observedBy) form.observedBy = name;
+		});
+	});
+	let keptObservation = $state([]);
+	let keptRectification = $state([]);
+	let newObservation = $state([]);
+	let newRectification = $state([]);
+
+	function blank() {
+		return {
+			site: $selectedSite === ALL_SITES ? '' : $selectedSite,
+			area: $selectedArea === ALL_AREAS ? '' : $selectedArea,
+			date: mytToday(),
+			classification: '',
+			category: '',
+			description: '',
+			details: '',
+			observedBy: $hseProfile?.name ?? '',
+			rectification: ''
+		};
+	}
+
+	const categories = $derived(UAUC_SHE[form.classification] ?? []);
+	const descriptions = $derived([...(UAUC_CATEGORIES[form.category] ?? []), UAUC_OTHER]);
+	const willClose = $derived(keptRectification.length + newRectification.length > 0);
+
+	async function startNew() {
+		editing = null;
+		form = blank();
+		keptObservation = [];
+		keptRectification = [];
+		newObservation = [];
+		newRectification = [];
+		showForm = true;
+		await tick();
+		document.getElementById('uauc-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+
+	async function edit(row) {
+		editing = row;
+		form = {
+			site: row.site,
+			area: row.area,
+			date: row.date,
+			classification: row.classification,
+			category: row.category,
+			description: row.description,
+			details: row.details,
+			observedBy: row.observedBy,
+			rectification: row.rectification
+		};
+		keptObservation = [...row.observationPhotos];
+		keptRectification = [...row.rectificationPhotos];
+		newObservation = [];
+		newRectification = [];
+		showForm = true;
+		await tick();
+		document.getElementById('uauc-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+
+	function setClassification(value) {
+		form.classification = value;
+		form.category = '';
+		form.description = '';
+	}
+
+	function setCategory(value) {
+		form.category = value;
+		form.description = '';
+	}
+
+	async function save(event) {
+		event.preventDefault();
+		if (saving) return;
+		if (!form.site || !form.area || !form.classification || !form.category || !form.description) {
+			toast.error('Complete site, area, classification, category and observation description.');
+			return;
+		}
+		if (form.description === UAUC_OTHER && !form.details.trim()) {
+			toast.error('Describe the observation in the details when you choose "Other".');
+			return;
+		}
+		saving = true;
+		try {
+			const [obsPaths, recPaths] = await Promise.all([
+				uploadImages('uauc', newObservation.map((p) => p.blob)),
+				uploadImages('uauc', newRectification.map((p) => p.blob))
+			]);
+			const observationPaths = [...keptObservation.map((p) => p.path), ...obsPaths];
+			const rectificationPaths = [...keptRectification.map((p) => p.path), ...recPaths];
+			const closed = rectificationPaths.length > 0;
+
+			if (editing) {
+				await updateRecord(
+					'uauc',
+					editing.id,
+					{
+						site: form.site,
+						area: form.area,
+						observation_date: form.date,
+						classification: form.classification,
+						category: form.category,
+						description: form.description,
+						details: form.details || null,
+						observed_by: form.observedBy || null,
+						observation_photos: observationPaths,
+						rectification: form.rectification || null,
+						rectification_photos: rectificationPaths,
+						status: closed ? 'Closed' : 'Open',
+						closed_at: closed ? editing.closedAt || new Date().toISOString() : null
+					},
+					closed && editing.status !== 'Closed' ? 'Closed UAUC' : 'Updated UAUC'
+				);
+				toast.success(closed ? `${editing.no} closed with rectification evidence.` : `${editing.no} updated.`);
+			} else {
+				const no = 'UAUC-' + Date.now().toString(36).toUpperCase();
+				await createRecord('uauc', { ...form, no, observationPaths, rectificationPaths });
+				toast.success(`${no} submitted (${closed ? 'Closed' : 'Open'}).`);
+			}
+			showForm = false;
+			editing = null;
+		} catch (error) {
+			toast.error(error?.message ?? String(error));
+		} finally {
+			saving = false;
+		}
+	}
+
+	let toDelete = $state(null);
+	let deleting = $state(false);
+
+	async function confirmDelete() {
+		if (!toDelete) return;
+		deleting = true;
+		try {
+			await deleteRecord('uauc', toDelete.id);
+			toast.success(`${toDelete.no} deleted.`);
+			if (editing?.id === toDelete.id) {
+				editing = null;
+				showForm = false;
+			}
+			toDelete = null;
+		} catch (error) {
+			toast.error(error?.message ?? String(error));
+		} finally {
+			deleting = false;
+		}
+	}
+
+	let statusFilter = $state('All');
+	let search = $state('');
+	let colFilters = $state({});
+
+	const colValue = (r, k) =>
+		k === 'siteArea'
+			? `${r.site} / ${r.area}`
+			: k === 'rectification'
+				? r.rectificationPhotos.length
+					? 'Evidence submitted'
+					: 'Awaiting rectification'
+				: String(r[k] ?? '');
+
+	function colOptions(k) {
+		if (k === 'classification') return UAUC_CLASSIFICATIONS;
+		if (k === 'category') return colFilters.classification ? UAUC_SHE[colFilters.classification] : [];
+		if (k === 'description') return colFilters.category ? [...(UAUC_CATEGORIES[colFilters.category] ?? []), UAUC_OTHER] : [];
+		if (k === 'status') return ['Open', 'Closed'];
+		return [...new Set(scoped.map((r) => colValue(r, k)).filter(Boolean))].sort();
+	}
+
+	function setCol(k, v) {
+		const next = { ...colFilters, [k]: v };
+		if (k === 'classification') {
+			next.category = '';
+			next.description = '';
+		}
+		if (k === 'category') next.description = '';
+		colFilters = next;
+	}
+
+	function clearFilters() {
+		colFilters = {};
+		statusFilter = 'All';
+		search = '';
+	}
+
+	const visible = $derived(
+		scoped.filter(
+			(r) =>
+				(statusFilter === 'All' || r.status === statusFilter) &&
+				(!search || [r.no, r.description, r.details, r.category, r.site, r.area].join(' ').toLowerCase().includes(search.toLowerCase())) &&
+				Object.entries(colFilters).every(([k, v]) => !v || colValue(r, k) === v)
+		)
+	);
+
+	let limit = $state(25);
+
+	const COLS = [
+		['date', 'Date / ID'],
+		['siteArea', 'Site / Area'],
+		['classification', 'SHE Classification'],
+		['category', 'UAUC Category'],
+		['description', 'Observation Description'],
+		['rectification', 'Rectification'],
+		['status', 'Status']
+	];
+</script>
+
+<div class="hse-page">
+	<div class="hse-head">
+		<div>
+			<h1>UAUC — Unsafe Act &amp; Unsafe Condition</h1>
+			<p class="hse-sub">Dedicated observation and rectification register.</p>
+		</div>
+		<div class="hse-head-actions">
+			<button type="button" class="hse-btn navy lg" onclick={startNew} disabled={!canSubmit}><Plus size={18} /> New UAUC Observation</button>
+		</div>
+	</div>
+
+	<div class="hse-grid-3">
+		{#each [['Total', scoped.length, ''], ['Open', scoped.filter((r) => r.status === 'Open').length, 'danger'], ['Closed', scoped.filter((r) => r.status === 'Closed').length, 'good']] as [label, n, tone], i (label)}
+			<div class="hse-kpi {tone}" style="--i:{i}"><b use:countUp={n}>{n}</b><span>{label}</span></div>
+		{/each}
+	</div>
+
+	{#if showForm}
+		<form id="uauc-form" class="hse-card accent hse-form" onsubmit={save} transition:slide={{ duration: 260 }}>
+			<h2 class="hse-card-title"><Eye size={18} /> {editing ? `Edit UAUC / Submit Rectification · ${editing.no}` : 'New UAUC Observation'}</h2>
+			<div class="hse-fields">
+				<label class="hse-field"><span class="req">Site</span>
+					<select bind:value={form.site} required>
+						<option value="">-- Select --</option>
+						{#each $siteOptions as s (s)}<option value={s}>{s}</option>{/each}
+					</select>
+				</label>
+				<label class="hse-field"><span class="req">Area</span>
+					<select bind:value={form.area} required>
+						<option value="">-- Select --</option>
+						{#each $areaOptions as a (a)}<option value={a}>{a}</option>{/each}
+					</select>
+				</label>
+				<label class="hse-field"><span class="req">SHE Classification</span>
+					<select value={form.classification} onchange={(e) => setClassification(e.currentTarget.value)} required>
+						<option value="">-- Select --</option>
+						{#each UAUC_CLASSIFICATIONS as c (c)}<option value={c}>{c}</option>{/each}
+					</select>
+				</label>
+				<label class="hse-field"><span class="req">UAUC Category</span>
+					<select value={form.category} onchange={(e) => setCategory(e.currentTarget.value)} required disabled={!form.classification}>
+						<option value="">-- Select --</option>
+						{#each categories as c (c)}<option value={c}>{c}</option>{/each}
+					</select>
+				</label>
+				<label class="hse-field wide"><span class="req">Observation Description</span>
+					<select bind:value={form.description} required disabled={!form.category}>
+						<option value="">-- Select --</option>
+						{#each descriptions as d (d)}<option value={d}>{d}</option>{/each}
+					</select>
+				</label>
+				<label class="hse-field"><span class="req">Date</span><DateInput bind:value={form.date} required /></label>
+				<label class="hse-field"><span>Observed By</span><input bind:value={form.observedBy} /></label>
+				<label class="hse-field wide"><span>Observation Details / Hazard</span>
+					<textarea rows="3" bind:value={form.details} placeholder="Describe what was observed, where and any immediate action"></textarea>
+				</label>
+			</div>
+
+			{#if keptObservation.length}
+				<div class="hse-thumbs">
+					{#each keptObservation as p, i (p.path)}
+						<div class="kept"><PhotoThumb item={p} size={60} /><button type="button" class="hse-link-btn danger" onclick={() => (keptObservation = keptObservation.filter((_, j) => j !== i))}>Remove</button></div>
+					{/each}
+				</div>
+			{/if}
+			<PhotoPicker bind:value={newObservation} title="Observation Photos (optional)" existingCount={keptObservation.length} />
+
+			<div class="hse-form-section rect">
+				<p class="hse-form-label"><Wrench size={14} /> Rectification / Corrective Action</p>
+				<div class="hse-fields one">
+					<label class="hse-field"><span>Rectification Details</span>
+						<textarea rows="3" bind:value={form.rectification} placeholder="Describe the action completed"></textarea>
+					</label>
+				</div>
+				{#if keptRectification.length}
+					<div class="hse-thumbs">
+						{#each keptRectification as p, i (p.path)}
+							<div class="kept"><PhotoThumb item={p} size={60} /><button type="button" class="hse-link-btn danger" onclick={() => (keptRectification = keptRectification.filter((_, j) => j !== i))}>Remove</button></div>
+						{/each}
+					</div>
+				{/if}
+				<PhotoPicker bind:value={newRectification} title="Rectification Photo Evidence (required to close)" existingCount={keptRectification.length} />
+				<p class="auto">
+					Automatic status:
+					<strong class={willClose ? 'hse-status-closed' : 'hse-status-open'}>{willClose ? 'Closed' : 'Open'}</strong>
+					— a rectification photo is required for automatic closure.
+				</p>
+			</div>
+
+			<div class="row">
+				<button type="submit" class="hse-btn navy lg" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save Updated Case' : 'Submit Observation'}</button>
+				<button type="button" class="hse-btn ghost lg" onclick={() => (showForm = false)} disabled={saving}>Cancel</button>
+			</div>
+		</form>
+	{/if}
+
+	<section class="hse-card register">
+		<div class="reg-head">
+			<h2 class="hse-card-title">UAUC Register — Filter by column</h2>
+			<div class="reg-tools">
+				<select class="hse-input" bind:value={statusFilter} aria-label="Status">
+					{#each ['All', 'Open', 'Closed'] as s (s)}<option value={s}>{s}</option>{/each}
+				</select>
+				<label class="search">
+					<Search size={16} />
+					<input class="hse-input" placeholder="Search observations" bind:value={search} />
+				</label>
+				<button type="button" class="hse-btn ghost" onclick={clearFilters}><X size={15} /> Clear Filters</button>
+			</div>
+		</div>
+
+		{#if $loadErrors.uauc}<p class="hse-notice danger">{$loadErrors.uauc}</p>{/if}
+
+		<div class="hse-table-wrap">
+			<table class="hse-table wide">
+				<thead>
+					<tr>
+						{#each COLS as [k, title] (k)}
+							<th>
+								<div>{title}</div>
+								<select
+									aria-label="Filter {title}"
+									value={colFilters[k] ?? ''}
+									disabled={(k === 'category' && !colFilters.classification) || (k === 'description' && !colFilters.category)}
+									onchange={(e) => setCol(k, e.currentTarget.value)}
+								>
+									<option value="">All</option>
+									{#each colOptions(k) as v (v)}<option value={v}>{k === 'date' ? formatDMY(v) : v}</option>{/each}
+								</select>
+							</th>
+						{/each}
+						<th>Action</th>
+					</tr>
+				</thead>
+				<tbody>
+					{#if $loadState.uauc !== 'ready' && !scoped.length}
+						<tr><td colspan="8"><span class="hse-skeleton" style="display:block;height:18px"></span></td></tr>
+					{:else}
+						{#each visible.slice(0, limit) as r (r.id)}
+							<tr>
+								<td class="nowrap">{formatDMY(r.date)}<div class="muted">{r.no}</div></td>
+								<td>{r.site}<div class="muted">{r.area}</div></td>
+								<td>{r.classification}</td>
+								<td>{r.category}</td>
+								<td>{r.description}{#if r.details}<div class="muted">{r.details}</div>{/if}</td>
+								<td>
+									{r.rectification || 'Awaiting rectification'}
+									<div class="muted">{r.observationPhotos.length} observation photo(s) / {r.rectificationPhotos.length} rectification photo(s)</div>
+									{#if r.rectificationPhotos.length}<div class="mini">{#each r.rectificationPhotos.slice(0, 2) as p (p.path)}<PhotoThumb item={p} size={30} />{/each}</div>{/if}
+								</td>
+								<td class={r.status === 'Closed' ? 'hse-status-closed' : 'hse-status-open'}>{r.status}</td>
+								<td>
+									<div class="acts">
+										{#if canManage($hseProfile, r)}
+											<button type="button" class="hse-link-btn" onclick={() => edit(r)}>Edit / Rectify</button>
+										{/if}
+										{#if canDelete(r)}
+											<button type="button" class="hse-link-btn danger" onclick={() => (toDelete = r)}>Delete</button>
+										{/if}
+									</div>
+								</td>
+							</tr>
+						{:else}
+							<tr><td colspan="8" class="hse-empty">No UAUC observations found</td></tr>
+						{/each}
+					{/if}
+				</tbody>
+			</table>
+		</div>
+		{#if visible.length > limit}
+			<div class="more"><button type="button" class="hse-btn ghost sm" onclick={() => (limit += 25)}>Show more ({visible.length - limit} left)</button></div>
+		{/if}
+	</section>
+</div>
+
+<Modal open={Boolean(toDelete)} title="Delete UAUC" size="sm" busy={deleting} onclose={() => (toDelete = null)}>
+	<p>Delete <b>{toDelete?.no}</b> permanently? This cannot be undone. Export a backup first if you need to keep it.</p>
+	{#snippet footer()}
+		<button type="button" class="hse-btn ghost" onclick={() => (toDelete = null)} disabled={deleting}>Cancel</button>
+		<button type="button" class="hse-btn red" onclick={confirmDelete} disabled={deleting}>{deleting ? 'Deleting…' : 'Delete'}</button>
+	{/snippet}
+</Modal>
+
+<style>
+	.kept {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+	}
+
+	.rect {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+
+	.auto {
+		margin: 0;
+		color: var(--ink);
+		font-size: 13px;
+	}
+
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+
+	.reg-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 10px;
+		margin-bottom: 12px;
+	}
+
+	.reg-head h2 {
+		margin: 0;
+	}
+
+	.reg-tools {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.reg-tools select {
+		width: 130px;
+	}
+
+	.search {
+		position: relative;
+		display: flex;
+		align-items: center;
+	}
+
+	.search :global(svg) {
+		position: absolute;
+		left: 10px;
+		color: var(--muted);
+	}
+
+	.search input {
+		width: 240px;
+		padding-left: 32px;
+	}
+
+	.wide {
+		min-width: 1040px;
+	}
+
+	.nowrap {
+		white-space: nowrap;
+	}
+
+	.hse-table th div {
+		margin-bottom: 5px;
+	}
+
+	.hse-table th select:disabled {
+		opacity: 0.6;
+	}
+
+	.mini {
+		display: flex;
+		gap: 4px;
+		margin-top: 4px;
+	}
+
+	.acts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+
+	.more {
+		display: flex;
+		justify-content: center;
+		margin-top: 12px;
+	}
+
+	@media (max-width: 640px) {
+		.reg-tools,
+		.search,
+		.search input,
+		.reg-tools select {
+			width: 100%;
+		}
+	}
+</style>

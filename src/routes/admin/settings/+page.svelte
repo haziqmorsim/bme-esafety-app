@@ -12,9 +12,14 @@
 	import Save from '@lucide/svelte/icons/save';
 	import Info from '@lucide/svelte/icons/info';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import AlarmClock from '@lucide/svelte/icons/alarm-clock';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import Bot from '@lucide/svelte/icons/bot';
 	import Modal from '$lib/components/Modal.svelte';
 	import { requireUser } from '$lib/auth-guard';
-	import { hasAdminDepartment } from '$lib/admin';
+	import { loadHseProfile, hseProfile } from '$lib/hse/context';
+	import { logAudit } from '$lib/hse/data';
+	import { describeDeadline } from '$lib/hse/deadlines';
 	import { toast } from '$lib/stores/toast';
 	import {
 		ANNOUNCEMENT_MAX,
@@ -23,6 +28,8 @@
 		ROUTE_AMOUNT_MAX,
 		ROUTE_NAME_MAX,
 		SESSION_TIMEOUT,
+		DEADLINE_FORMS,
+		BASELINE_MANHOURS,
 		cleanSettings,
 		cloneSettings,
 		fetchSettings,
@@ -51,17 +58,11 @@
 	onMount(async () => {
 		const auth = await requireUser();
 		if (!auth) return;
-		const { supabase, user } = auth;
+		const profile = $hseProfile ?? (await loadHseProfile(auth.user));
 
-		const { data: profile, error } = await supabase
-			.from('profiles')
-			.select('department')
-			.eq('id', user.id)
-			.maybeSingle();
-
-		if (error || !hasAdminDepartment(profile?.department)) {
+		if (!profile?.isAdmin) {
 			access = 'denied';
-			toast.error('Only users in the Admin department can open the settings page.');
+			toast.error('Only HSE Admins (Admin department) can open the settings page.');
 			await goto('/', { replaceState: true });
 			return;
 		}
@@ -151,6 +152,7 @@
 		try {
 			const clean = cleanSettings(draft);
 			await saveSettings(clean);
+			logAudit('Changed settings', 'settings', '');
 			baseline = clean;
 			draft = cloneSettings(clean);
 			submitted = false;
@@ -189,6 +191,80 @@
 			</span>
 		</p>
 	{/if}
+
+	<section class="project-box settings-card" aria-labelledby="deadline-heading">
+		<h2 id="deadline-heading" class="card-title"><AlarmClock size={20} /> Form Submission Due Times</h2>
+		<p class="note">
+			Deadlines for the countdowns in the menu, on each form and on the dashboard (Malaysia time). Daily forms are
+			due every day at the time set; monthly forms on the day of the month set.
+		</p>
+
+		<div class="deadlines">
+			{#each DEADLINE_FORMS as form (form.key)}
+				{@const rule = draft.hse_deadlines[form.key]}
+				{@const err = submitted ? errors.deadlines?.[form.key] : null}
+				<div class="deadline-row">
+					<div class="deadline-name">
+						<b>{form.label}</b>
+						<span class="hint">{form.kind === 'monthly' ? 'Monthly' : 'Daily'} · {describeDeadline(rule)}</span>
+					</div>
+					{#if form.kind === 'monthly'}
+						<label class="mini">
+							<span>Day of month</span>
+							<input type="number" min="1" max="28" step="1" class:invalid={err?.day} bind:value={rule.day} />
+						</label>
+					{/if}
+					<label class="mini">
+						<span>Time (MYT)</span>
+						<input type="time" class:invalid={err?.time} bind:value={rule.time} />
+					</label>
+					{#if err}
+						<span class="field-err" data-settings-error>{err.day ?? err.time}</span>
+					{/if}
+				</div>
+			{/each}
+		</div>
+	</section>
+
+	<section class="project-box settings-card" aria-labelledby="hse-heading">
+		<h2 id="hse-heading" class="card-title"><ShieldCheck size={20} /> HSE System</h2>
+
+		<label class="check">
+			<input type="checkbox" bind:checked={draft.policy_acknowledgement.enabled} />
+			<span>Show the "SSS Rules &amp; Requirements" poster once per session until the user agrees</span>
+		</label>
+
+		<div class="field">
+			<label for="baseline">Safe manhours baseline (before records in this app)</label>
+			<input
+				id="baseline"
+				type="number"
+				class="short"
+				class:invalid={submitted && errors.baseline}
+				min={BASELINE_MANHOURS.min}
+				step="1"
+				bind:value={draft.hse_safe_manhours_baseline}
+			/>
+			{#if submitted && errors.baseline}
+				<span class="field-err" data-settings-error>{errors.baseline}</span>
+			{:else}
+				<span class="hint">Added to recorded manhours for "Safe manhours without LTI". It resets when an LTI is recorded.</span>
+			{/if}
+		</div>
+	</section>
+
+	<section class="project-box settings-card" aria-labelledby="assistant-heading">
+		<h2 id="assistant-heading" class="card-title"><Bot size={20} /> HSE Assistant</h2>
+		<label class="check">
+			<input type="checkbox" bind:checked={draft.hse_assistant.enabled} />
+			<span>Show the HSE Assistant chat button to all users</span>
+		</label>
+		<label class="check">
+			<input type="checkbox" bind:checked={draft.hse_assistant.use_ai} disabled={!draft.hse_assistant.enabled} />
+			<span>Use AI (Claude) for analysis and free questions when the server has an Anthropic API key</span>
+		</label>
+		<p class="hint">Without AI the assistant still navigates, answers deadlines, counts and exports records, and drafts hazard controls from the built-in knowledge.</p>
+	</section>
 
 	<section class="project-box settings-card" aria-labelledby="session-heading">
 		<h2 id="session-heading" class="card-title"><Clock size={20} /> Session &amp; Security</h2>
@@ -478,6 +554,48 @@
 	.field > .hint,
 	.field > .field-err {
 		margin: 0;
+	}
+
+	.deadlines {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.deadline-row {
+		display: flex;
+		align-items: flex-end;
+		flex-wrap: wrap;
+		gap: 10px 16px;
+		padding: 12px;
+		border: 1px solid var(--line-soft);
+		border-radius: var(--r-md);
+		background-color: var(--surface-alt);
+	}
+
+	.deadline-name {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 200px;
+		gap: 2px;
+	}
+
+	.deadline-name b {
+		color: var(--heading);
+	}
+
+	.mini {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--muted);
+	}
+
+	.mini input {
+		width: 130px;
 	}
 
 	.check {

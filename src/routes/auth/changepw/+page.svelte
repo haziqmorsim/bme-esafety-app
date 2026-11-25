@@ -87,7 +87,7 @@
 </script>
 
 <svelte:head>
-	<title>Change Password | BME e-Safety App</title>
+	<title>Change Password | Integrated HSE Management System</title>
 </svelte:head>
 
 <AuthShell>

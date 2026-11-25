@@ -165,13 +165,13 @@
 </script>
 
 <svelte:head>
-	<title>Sign in | BME e-Safety App</title>
+	<title>Sign in | Integrated HSE Management System</title>
 </svelte:head>
 
 <AuthShell>
 	<form use:validation on:submit|preventDefault={signIn}>
 		<h1 class="auth-title">Sign in</h1>
-		<p class="auth-sub">Use the e-mail and password registered to your account.</p>
+		<p class="auth-sub">Welcome back. Use the e-mail and password registered to your account.</p>
 		<p><label for="email">E-mail</label></p>
 		<p>
 			<input
@@ -258,9 +258,9 @@
 		<button type="submit" class="button-primary" disabled={signingIn}>
 			{signingIn ? 'Signing in…' : 'Sign in'}
 		</button>
-		<!-- <p class="no-account">
-			Don't have an account? Sign up <a href="/signup" class="signup">here</a>.
-		</p> -->
+		<p class="have-account">
+			Don't have an account? <a href="/signup">Sign up</a>
+		</p>
 	</form>
 </AuthShell>
 

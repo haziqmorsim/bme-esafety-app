@@ -38,7 +38,7 @@
 </script>
 
 <svelte:head>
-	<title>Forgot password | BME e-Safety App</title>
+	<title>Forgot password | Integrated HSE Management System</title>
 </svelte:head>
 
 <AuthShell>

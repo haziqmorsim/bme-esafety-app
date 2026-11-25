@@ -92,7 +92,7 @@
 </script>
 
 <svelte:head>
-	<title>Sign up | BME e-Safety App</title>
+	<title>Sign up | Integrated HSE Management System</title>
 </svelte:head>
 
 <AuthShell wide>

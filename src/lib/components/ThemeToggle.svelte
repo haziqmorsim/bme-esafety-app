@@ -1,41 +1,77 @@
 <script>
-    import { onMount } from "svelte";
-    import Sun from "@lucide/svelte/icons/sun";
-    import Moon from "@lucide/svelte/icons/moon";
-    import { theme, toggleTheme, initTheme, syncThemeAcrossTabs } from "$lib/stores/theme";
+	import { onMount } from 'svelte';
+	import Sun from '@lucide/svelte/icons/sun';
+	import Moon from '@lucide/svelte/icons/moon';
+	import { theme, toggleTheme, initTheme, syncThemeAcrossTabs } from '$lib/stores/theme';
 
-    onMount(() => {
-        initTheme();
-        return syncThemeAcrossTabs();
-    });
+	onMount(() => {
+		initTheme();
+		return syncThemeAcrossTabs();
+	});
 
-    const isDark = $derived($theme === 'dark');
+	const isDark = $derived($theme === 'dark');
+	const label = $derived(isDark ? 'Switch to light mode' : 'Switch to dark mode');
 </script>
 
-<button type="button" class="theme-toggle" onclick={toggleTheme} aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'} title={isDark ? 'Switch to light theme' : 'Switch to dark theme'}>
-    {#if isDark}
-        <Sun size={18} />
-    {:else}
-        <Moon size={18} />
-    {/if}
+<button type="button" class="theme-toggle" class:dark={isDark} onclick={toggleTheme} aria-label={label} title={label}>
+	<span class="icon sun"><Sun size={18} /></span>
+	<span class="icon moon"><Moon size={18} /></span>
 </button>
 
 <style>
 	.theme-toggle {
+		position: relative;
 		display: grid;
 		place-items: center;
 		flex-shrink: 0;
-		width: 36px;
-		height: 36px;
+		width: 40px;
+		height: 40px;
 		padding: 0;
-		border: 1px solid var(--line);
+		overflow: hidden;
+		border: 1px solid rgba(255, 255, 255, 0.28);
 		border-radius: 50%;
-		background-color: var(--surface);
-		color: var(--ink);
+		background: rgba(255, 255, 255, 0.08);
+		color: #ffffff;
 	}
 
-	.theme-toggle:hover {
-		border-color: var(--ink);
-		background-color: var(--mist);
+	.theme-toggle:hover:not(:disabled) {
+		background: rgba(255, 255, 255, 0.18);
+	}
+
+	.icon {
+		position: absolute;
+		display: grid;
+		place-items: center;
+		transition:
+			transform 0.45s var(--ease),
+			opacity 0.3s ease;
+	}
+
+	.sun {
+		transform: translateY(26px) rotate(-90deg);
+		opacity: 0;
+	}
+
+	.moon {
+		transform: translateY(0) rotate(0);
+		opacity: 1;
+	}
+
+	.dark .sun {
+		transform: translateY(0) rotate(0);
+		opacity: 1;
+		color: #ffd166;
+	}
+
+	.dark .moon {
+		transform: translateY(-26px) rotate(90deg);
+		opacity: 0;
+	}
+
+	@media (max-width: 640px) {
+		.theme-toggle {
+			width: 42px;
+			height: 42px;
+		}
 	}
 </style>

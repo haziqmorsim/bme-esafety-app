@@ -16,6 +16,11 @@
         if (lockCount === 0) document.body.style.overflow = savedOverflow;
     }
 
+    function portal(node) {
+        document.body.appendChild(node);
+        return { destroy: () => node.remove() };
+    }
+
     const FOCUSABLE = 
         'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 </script>
@@ -115,7 +120,7 @@
 <svelte:window onkeydown={onWindowKeyDown} />
 
 {#if open}
-    <div class="modal-backdrop" role="presentation" onpointerdown={onBackdropPointerDown} onclick={onBackdropClick}>
+    <div class="modal-backdrop" role="presentation" use:portal onpointerdown={onBackdropPointerDown} onclick={onBackdropClick}>
         <div class="modal modal-{size}" role="dialog" aria-modal="true" aria-labelledby={title && !ariaLabel ? titleId : undefined} aria-label={ariaLabel} tabindex="-1" bind:this={dialogEl}>
             <div class="modal-header">
                 <div class="modal-heading">

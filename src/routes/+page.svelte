@@ -1,522 +1,384 @@
 <script>
+	import { onMount } from 'svelte';
+	import TrendingUp from '@lucide/svelte/icons/trending-up';
+	import ChartBar from '@lucide/svelte/icons/chart-bar';
+	import Lightbulb from '@lucide/svelte/icons/lightbulb';
+	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import { requireUser } from '$lib/auth-guard';
-	import Spinner from '$lib/components/Spinner.svelte';
-	import { goto } from '$app/navigation';
-	import { menuSections } from '$lib/data/menu';
-	import { onDestroy, onMount } from 'svelte';
-	import { authUser } from '$lib/auth-store';
-	import Search from '@lucide/svelte/icons/search';
-	import X from '@lucide/svelte/icons/x';
+	import ChartBox from '$lib/components/hse/ChartBox.svelte';
+	import AttendanceRecord from '$lib/components/hse/AttendanceRecord.svelte';
+	import { countUp } from '$lib/actions/countUp';
+	import { records, loadModules, filterBySite, loadErrors } from '$lib/hse/data';
+	import { selectedSite, selectedArea, hseProfile, ALL_SITES } from '$lib/hse/context';
+	import { openActions, hazardInsights, incidentTrend, hazardCategoryChart } from '$lib/hse/metrics';
+	import { appSettings } from '$lib/settings';
+	import { clock, deadlineStatus, mytToday } from '$lib/hse/deadlines';
+	import { formatDMY, formatLocalDMY } from '$lib/hse/dates';
+	import { aiStatus, checkAiStatus } from '$lib/hse/assistant';
 
-	let allowedMenuAccess = [];
-	let visibleSections = [];
-	let errorMsg = '';
-	let authUnsub = null;
+	const KEYS = ['inc', 'haz', 'uauc', 'swo', 'tbm', 'ppe', 'hk'];
+	let ready = $state(false);
 
-	function computeVisible() {
-		const allowedRoutes = new Set(allowedMenuAccess ?? []);
-
-		visibleSections = menuSections
-			.map((section) => {
-				const items = (section.items ?? []).filter((item) => {
-					return allowedRoutes.has(item.route);
-				});
-				return { ...section, items, groups: buildGroups(section, items) };
-			})
-			.filter((section) => section.items.length > 0);
-	}
-
-	function buildGroups(section, items) {
-		const categories = section.categories ?? [];
-		if (categories.length === 0) {
-			return [{ key: 'all', label: null, items, subgroups: [{ key: 'all', label: null, items }] }];
-		}
-
-		const known = new Set(categories.map((c) => c.key));
-		const groups = categories
-			.map((c) => {
-				const categoryItems = items.filter((item) => item.category === c.key);
-				return {
-					key: c.key,
-					label: c.label,
-					items: categoryItems,
-					subgroups: buildSubgroups(c, categoryItems)
-				};
-			})
-			.filter((group) => group.items.length > 0);
-
-		const uncategorised = items.filter((item) => !known.has(item.category));
-		if (uncategorised.length > 0) {
-			groups.push({
-				key: 'other',
-				label: null,
-				items: uncategorised,
-				subgroups: [{ key: 'all', label: null, items: uncategorised }]
-			});
-		}
-
-		return groups;
-	}
-
-	function buildSubgroups(category, items) {
-		const subs = category.subcategories ?? [];
-		if (subs.length === 0) {
-			return [{ key: 'all', label: null, items }];
-		}
-
-		const known = new Set(subs.map((s) => s.key));
-		const lastKey = subs[subs.length - 1].key;
-
-		return subs
-			.map((sub) => ({
-				key: sub.key,
-				label: sub.label,
-				items: items.filter((item) =>
-					sub.key === lastKey
-						? item.subcategory === sub.key || !known.has(item.subcategory)
-						: item.subcategory === sub.key
-				)
-			}))
-			.filter((subgroup) => subgroup.items.length > 0);
-	}
-
-	let query = '';
-
-	$: shownSections = filterSections(visibleSections, query);
-	$: totalShown = shownSections.reduce((sum, section) => sum + section.items.length, 0);
-
-	function filterSections(sections, text) {
-		const q = text.trim().toLowerCase();
-		if (!q) return sections;
-
-		return sections
-			.map((section) => {
-				const items = section.items.filter((item) =>
-					`${item.title} ${item.description} ${section.department}`.toLowerCase().includes(q)
-				);
-				return { ...section, items, groups: buildGroups(section, items) };
-			})
-			.filter((section) => section.items.length > 0);
-	}
-
-	let loading = true;
-	let loadedForUserId = null;
-	let loadToken = 0;
-
-	async function loadMenu() {
-		const token = ++loadToken;
-		errorMsg = '';
-
+	onMount(async () => {
 		const auth = await requireUser();
-		if (!auth || token !== loadToken) return;
-
-		const { supabase, user } = auth;
-
-		const { data: profile, error } = await supabase
-			.from('profiles')
-			.select('menu_access')
-			.eq('id', user.id)
-			.single();
-
-		if (token !== loadToken) return;
-		loading = false;
-
-		if (error) {
-			errorMsg = error.message;
-			return;
-		}
-
-		loadedForUserId = user.id;
-		allowedMenuAccess = profile?.menu_access ?? [];
-		computeVisible();
-	}
-
-	onMount(() => {
-		loadMenu();
-
-		authUnsub = authUser.subscribe((user) => {
-			if (!user) {
-				if (loadedForUserId) goto('/signin');
-				return;
-			}
-			if (loadedForUserId && user.id !== loadedForUserId) loadMenu();
-		});
+		if (!auth) return;
+		checkAiStatus();
+		await loadModules(KEYS);
+		ready = true;
 	});
 
-	onDestroy(() => {
-		loadToken++;
-		if (authUnsub) authUnsub();
-	});
+	const site = $derived($selectedSite);
+	const area = $derived($selectedArea);
+	const pick = (key) => filterBySite($records[key], site, area);
+
+	const inc = $derived(pick('inc'));
+	const uauc = $derived(pick('uauc'));
+	const swo = $derived(pick('swo'));
+	const haz = $derived($records.haz ?? []);
+	const today = $derived(mytToday($clock));
+
+	const actions = $derived(openActions({ uauc, inc, swo }));
+	const overdue = $derived(actions.filter((a) => a.due && a.due < today));
+	const pending = $derived(haz.filter((h) => h.status === 'Pending HSE Review'));
+	const insights = $derived(hazardInsights(haz, uauc, inc));
+
+	const kpis = $derived([
+		{ label: 'Total incidents', value: inc.length },
+		{ label: 'Near misses', value: inc.filter((r) => r.cls === 'Near Miss').length },
+		{ label: 'Hazards submitted', value: haz.filter((h) => h.kind === 'hazard').length },
+		{ label: 'Pending hazard approvals', value: pending.length, tone: 'alert' },
+		{ label: 'HSE suggestions', value: haz.filter((h) => h.kind === 'suggestion').length },
+		{ label: 'Open corrective actions', value: actions.length, tone: 'alert' },
+		{ label: 'Overdue actions', value: overdue.length, tone: 'danger' }
+	]);
+
+	const daily = $derived(
+		[
+			{ key: 'tbm', label: 'Toolbox Meeting', href: '/hse/tbm', module: 'tbm' },
+			{ key: 'ppe', label: 'Daily PPE Checklist', href: '/hse/ppe', module: 'ppe' },
+			{ key: 'hkp', label: 'Housekeeping', href: '/hse/hkp', module: 'hk' }
+		].map((d) => ({
+			...d,
+			done: pick(d.module).filter((r) => r.date === today).length,
+			status: deadlineStatus($appSettings.hse_deadlines?.[d.key], $clock)
+		}))
+	);
+
+	const errors = $derived(KEYS.map((k) => $loadErrors[k]).filter(Boolean));
+	const dateLabel = $derived(
+		`${new Date().toLocaleDateString('en-MY', { weekday: 'long' })}, ${formatLocalDMY(new Date())}`
+	);
 </script>
 
-{#if errorMsg}
-	<p class="error">{errorMsg}</p>
-{/if}
-
-<div class="page-head">
-	<h1 class="title">Main Menu</h1>
-
-	{#if !loading && visibleSections.length > 0}
-		<label class="finder">
-			<Search size={18} />
-			<input
-				type="search"
-				placeholder="Find a form or record"
-				aria-label="Find a form or record"
-				bind:value={query}
-			/>
-			{#if query}
-				<button type="button" class="finder-clear" aria-label="Clear search" on:click={() => (query = '')}>
-					<X size={16} />
-				</button>
-			{/if}
-		</label>
-	{/if}
-</div>
-
-{#if loading}
-	<Spinner inline size={140} label="Loading menu" />
-{:else if !errorMsg && visibleSections.length === 0}
-	<p class="status">No menu items have been assigned to your account yet. Ask an admin to grant access.</p>
-{:else if query && totalShown === 0}
-	<p class="status">Nothing matches “{query}”. Try a shorter or different word.</p>
-{/if}
-
-{#each shownSections as section (section.key)}
-	<section class="dept">
-		<div class="dept-head">
-			<h2 class="department">{section.department}</h2>
-			<!-- <span class="count">{section.items.length}</span> -->
+<div class="hse-page">
+	<section class="hse-card welcome">
+		<span class="logo-tile"><img src="/images/bme-logo.png" alt="Boilermech" /></span>
+		<div class="welcome-text">
+			<h1>Boilermech Energy – HSE Management System</h1>
+			<p>
+				Welcome, <b>{$hseProfile?.name ?? '…'}</b> · {dateLabel} · AI assistant:
+				<span class="hse-tag {$aiStatus.configured ? 'ok' : 'info'}">{$aiStatus.configured ? 'connected' : 'rule-based'}</span>
+				· Storage: <span class="hse-tag ok">shared database</span>
+			</p>
+			<p class="site-line">
+				Showing <b>{site === ALL_SITES ? 'all sites' : site}</b>{area !== 'All Areas' ? ` · ${area}` : ''}
+			</p>
 		</div>
+	</section>
 
-		{#each section.groups as group (group.key)}
-			{#if group.label}
-				<h3 class="category-title">{group.label}</h3>
-			{/if}
+	{#if errors.length}
+		<p class="hse-notice warn">{errors[0]}</p>
+	{/if}
 
-			{#each group.subgroups as subgroup (subgroup.key)}
-				{#if subgroup.label}
-					<h4 class="subcategory-title">{subgroup.label}</h4>
-				{/if}
-
-				<div class="grid">
-					{#each subgroup.items as item (item.route)}
-						<div class="menu-card" class:is-disabled={item.disabled}>
-							<span class="icon-tile">
-								<img src={item.icon} alt="" class="menu-icon" />
-							</span>
-							<div class="menu-info">
-								<h4>{item.title}</h4>
-								<p>{item.description}</p>
-							</div>
-							<button
-								type="button"
-								class="open"
-								disabled={item.disabled}
-								aria-label={`Open ${item.title}`}
-								on:click={() => !item.disabled && goto(item.route)}
-							>
-								<span>Open</span>
-							</button>
-						</div>
-					{/each}
-				</div>
-			{/each}
+	<section class="today">
+		{#each daily as d, i (d.key)}
+			<a class="today-card" class:done={d.done > 0} class:over={!d.done && d.status?.over} href={d.href} style="--i:{i}">
+				<span class="today-icon">
+					{#if d.done > 0}<CircleCheck size={22} />{:else}<CalendarCheck size={22} />{/if}
+				</span>
+				<span class="today-text">
+					<b>{d.label}</b>
+					<small>
+						{#if d.done > 0}
+							Submitted today ({d.done})
+						{:else if d.status?.over}
+							Not submitted · {d.status.text}
+						{:else}
+							Due in {d.status?.text ?? '-'}
+						{/if}
+					</small>
+				</span>
+				<ArrowRight size={18} class="today-go" />
+			</a>
 		{/each}
 	</section>
-{/each}
+
+	<section class="hse-kpis" aria-label="Key figures">
+		{#each kpis as k, i (k.label)}
+			<div class="hse-kpi {k.tone ?? ''}" style="--i:{i}">
+				{#if ready}<b use:countUp={k.value}>{k.value}</b>{:else}<b class="hse-skeleton" style="height:30px;width:50%;margin:0 auto"></b>{/if}
+				<span>{k.label}</span>
+			</div>
+		{/each}
+	</section>
+
+	<AttendanceRecord />
+
+	<div class="hse-grid-2">
+		<section class="hse-card" style="--i:1">
+			<h2 class="hse-card-title"><TrendingUp size={18} /> Monthly Incident Trend</h2>
+			{#if inc.length}
+				<ChartBox build={(P) => incidentTrend(inc, P)} height={240} label="Monthly incident trend" />
+			{:else}
+				<p class="hse-empty">No incidents recorded for this view. Keep it up.</p>
+			{/if}
+		</section>
+		<section class="hse-card" style="--i:2">
+			<h2 class="hse-card-title"><ChartBar size={18} /> Top Recurring Hazards (by category)</h2>
+			{#if insights.categories.length}
+				<ChartBox build={(P) => hazardCategoryChart(insights.categories, P)} height={240} label="Top hazard categories" />
+			{:else}
+				<p class="hse-empty">No hazards yet. Use the HSE Assistant or the Hazard Database to submit one.</p>
+			{/if}
+		</section>
+	</div>
+
+	<div class="hse-grid-2">
+		<section class="hse-card insights" style="--i:3">
+			<h2 class="hse-card-title"><Lightbulb size={18} /> Knowledge Insights</h2>
+			<dl>
+				<dt>Repeated hazards</dt>
+				<dd>{insights.repeated.length ? insights.repeated.map((r) => `${r[0]} ×${r[1]}`).join('; ') : 'none detected yet'}</dd>
+				<dt>Recurring unsafe acts / conditions</dt>
+				<dd>{insights.unsafe.length ? insights.unsafe.map((r) => `${r[0]} ×${r[1]}`).join('; ') : 'none'}</dd>
+				<dt>Common incident causes</dt>
+				<dd>{insights.causes.length ? insights.causes.map((r) => `${r[0]} ×${r[1]}`).join(', ') : 'no root causes recorded yet'}</dd>
+				<dt>Frequently recommended controls</dt>
+				<dd>{insights.controls.length ? insights.controls.map((r) => `${r[0]} ×${r[1]}`).join('; ') : 'none yet'}</dd>
+			</dl>
+		</section>
+
+		<section class="hse-card" style="--i:4">
+			<h2 class="hse-card-title"><ListChecks size={18} /> Outstanding Corrective Actions ({actions.length})</h2>
+			{#if actions.length}
+				<div class="hse-table-wrap">
+					<table class="hse-table">
+						<thead><tr><th>Source</th><th>Action</th><th>Due</th></tr></thead>
+						<tbody>
+							{#each actions.slice(0, 8) as a, i (i)}
+								<tr>
+									<td><a href={a.href}>{a.source}</a></td>
+									<td>{a.text}</td>
+									<td class="nowrap" class:overdue={a.due && a.due < today}>{a.due ? formatDMY(a.due) : '-'}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+				{#if actions.length > 8}<p class="hse-hint more">Showing 8 of {actions.length}.</p>{/if}
+			{:else}
+				<p class="hse-empty">None.</p>
+			{/if}
+		</section>
+	</div>
+</div>
 
 <style>
-	.page-head {
-		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
-		flex-wrap: wrap;
-		gap: 16px 24px;
-		margin-bottom: 28px;
-	}
-
-	.page-head .title {
-		margin-bottom: 0;
-	}
-
-	.finder {
-		position: relative;
-		display: block;
-		width: min(100%, 340px);
-		margin: 4px 10px 0 0;
-	}
-
-	.finder :global(svg:first-child) {
-		position: absolute;
-		top: 50%;
-		left: 13px;
-		transform: translateY(-50%);
-		color: var(--muted);
-		pointer-events: none;
-	}
-
-	.finder input {
-		width: 100%;
-		height: 44px;
-		padding: 0 40px 0 40px;
-		border-radius: var(--r-lg);
-		box-shadow: var(--shadow-sm);
-	}
-
-	.finder input::-webkit-search-cancel-button {
-		display: none;
-	}
-
-	.finder-clear {
-		position: absolute;
-		top: 50%;
-		right: 8px;
-		width: 28px;
-		height: 28px;
-		padding: 0;
-		transform: translateY(-50%);
-		border-radius: var(--r-sm);
-		background: transparent;
-		color: var(--muted);
-	}
-
-	.finder-clear:hover {
-		background: var(--mist);
-		color: var(--ink);
-	}
-
-	.dept {
-		margin: 0 10px 36px;
-	}
-
-	.dept-head {
+	.welcome {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		margin-bottom: 16px;
+		gap: 16px;
 	}
 
-	.dept-head::after {
-		content: '';
-		flex: 1;
-		height: 1px;
-		background: var(--line);
+	.logo-tile {
+		display: grid;
+		place-items: center;
+		flex-shrink: 0;
+		width: 72px;
+		height: 64px;
+		overflow: hidden;
+		border-radius: 14px;
+		background: #ffffff;
+		box-shadow: 0 6px 18px rgba(7, 59, 112, 0.16);
 	}
 
-	.department {
+	.logo-tile img {
+		width: 70px;
+		max-width: none;
+	}
+
+	.welcome h1 {
+		margin: 0 0 4px;
+		color: var(--heading);
+		font-size: 21px;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+	}
+
+	.welcome p {
 		margin: 0;
-		font-size: 20px;
-		font-weight: 600;
-		letter-spacing: -0.015em;
+		color: var(--muted);
+		font-size: 13px;
+		line-height: 1.8;
 	}
 
-	/* .count {
-		min-width: 24px;
-		padding: 2px 8px;
-		border-radius: 999px;
-		background: var(--fill);
-		color: #ffffff;
-		font-size: 12px;
-		font-weight: 600;
-		text-align: center;
-	} */
-
-	.category-title {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		margin: 22px 0 12px;
-		color: var(--link);
-		font-size: 17px;
-		font-weight: 600;
-	}
-
-	.category-title::before {
-		content: '';
-		width: 18px;
-		height: 8px;
-		border-radius: 2px;
-		background: var(--stripes);
-	}
-
-	.subcategory-title {
-		margin: 15px 0;
-		padding-left: 10px;
-		border-left: 3px solid var(--line-strong);
+	.welcome b {
 		color: var(--ink);
-		font-size: 15px;
-		font-weight: 600;
-		line-height: 1.2;
 	}
 
-	.category-title + .subcategory-title {
-		margin-top: 4px;
+	.site-line {
+		margin-top: 2px !important;
 	}
 
-	.grid + .subcategory-title {
-		margin-top: 22px;
-	}
-
-	.grid {
+	.today {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 12px;
 	}
 
-	.menu-card {
-		position: relative;
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		grid-template-rows: auto 1fr auto;
+	.today-card {
+		display: flex;
 		align-items: center;
-		gap: 12px 14px;
-		min-width: 0;
-		padding: 16px 18px;
+		gap: 12px;
+		padding: 13px 14px;
 		border: 1px solid var(--line-soft);
-		border-radius: var(--r-lg);
-		background-color: var(--surface);
-		box-shadow: var(--shadow-sm);
-		transition:
-			border-color 0.15s ease,
-			box-shadow 0.15s ease;
-	}
-
-	.menu-card:not(.is-disabled):hover {
-		border-color: var(--brand);
-		box-shadow: var(--shadow-md);
-	}
-
-	.menu-card.is-disabled {
-		background-color: var(--mist);
-		box-shadow: none;
-	}
-
-	.menu-card.is-disabled .menu-info h4,
-	.menu-card.is-disabled .menu-info p,
-	.menu-card.is-disabled .icon-tile {
-		opacity: 0.55;
-	}
-
-	.icon-tile {
-		display: grid;
-		grid-column: 1;
-		grid-row: 1;
-		place-items: center;
-		flex-shrink: 0;
-		width: 52px;
-		height: 52px;
-		border: 1px solid var(--line-soft);
-		border-radius: var(--r-lg);
-		background: #ffffff;
-	}
-
-	.menu-icon {
-		width: 34px;
-		height: 34px;
-		object-fit: contain;
-	}
-
-	.menu-info {
-		display: contents;
-	}
-
-	.menu-info h4 {
-		grid-column: 2;
-		grid-row: 1;
-		min-width: 0;
-		margin: 0;
-		font-size: 15px;
-		font-weight: 600;
-		line-height: 1.3;
-	}
-
-	.menu-info p {
-		grid-column: 1 / -1;
-		grid-row: 2;
-		align-self: start;
-		min-width: 0;
-		margin: 0;
-		color: var(--muted);
-		font-size: 13px;
-		line-height: 1.45;
-	}
-
-	.open {
-		grid-column: 1 / -1;
-		grid-row: 3;
-		gap: 4px;
-		padding: 8px 10px 8px 14px;
-		background-color: var(--mist);
+		border-left: 4px solid var(--bm-blue);
+		border-radius: 13px;
+		background: var(--surface);
+		box-shadow: var(--card-shadow);
 		color: var(--ink);
-		cursor: pointer;
+		text-decoration: none;
+		animation: hse-rise 0.4s var(--ease) both;
+		animation-delay: calc(var(--i) * 60ms);
+		transition:
+			transform 0.2s var(--ease),
+			box-shadow 0.2s var(--ease);
 	}
 
-	.open:hover:not(:disabled) {
-		background-color: var(--fill);
-		color: #ffffff;
+	.today-card:hover {
+		transform: translateY(-2px);
+		box-shadow: var(--card-shadow-hover);
+		color: var(--ink);
+		text-decoration: none;
 	}
 
-	.open[disabled] {
-		background-color: transparent;
-		color: var(--muted);
-		cursor: not-allowed;
+	.today-card.done {
+		border-left-color: var(--bm-green);
 	}
 
-	.status {
-		margin: 0 10px;
-		padding: 18px 20px;
-		border: 1px dashed var(--line-strong);
-		border-radius: var(--r-lg);
-		color: var(--muted);
+	.today-card.over {
+		border-left-color: var(--bm-red);
 	}
 
-	.error {
-		margin: 0 10px 16px;
-		padding: 12px 16px;
-		border-left: 4px solid var(--danger);
-		border-radius: var(--r-md);
+	.today-icon {
+		display: grid;
+		place-items: center;
+		width: 40px;
+		height: 40px;
+		flex-shrink: 0;
+		border-radius: 12px;
+		background: var(--brand-tint);
+		color: var(--link);
+	}
+
+	.done .today-icon {
+		background: var(--success-bg);
+		color: var(--success);
+	}
+
+	.over .today-icon {
 		background: var(--danger-bg);
 		color: var(--danger);
-		font-weight: 600;
 	}
 
-	@media (max-width: 1024px) {
-		.grid {
+	.today-text {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.today-text b {
+		color: var(--heading);
+		font-size: 14px;
+	}
+
+	.today-text small {
+		color: var(--muted);
+		font-size: 12px;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.today-card :global(.today-go) {
+		color: var(--muted);
+		transition: transform 0.2s var(--ease);
+	}
+
+	.today-card:hover :global(.today-go) {
+		transform: translateX(4px);
+		color: var(--link);
+	}
+
+	.insights dl {
+		margin: 0;
+	}
+
+	.insights dt {
+		margin-top: 10px;
+		color: var(--heading);
+		font-size: 13px;
+		font-weight: 800;
+	}
+
+	.insights dt:first-child {
+		margin-top: 0;
+	}
+
+	.insights dd {
+		margin: 3px 0 0;
+		color: var(--ink);
+		font-size: 13px;
+		line-height: 1.5;
+	}
+
+	.nowrap {
+		white-space: nowrap;
+	}
+
+	.overdue {
+		color: var(--danger);
+		font-weight: 800;
+	}
+
+	.more {
+		margin-top: 8px;
+	}
+
+	@media (max-width: 900px) {
+		.today {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 
-	@media (max-width: 600px) {
-		.dept,
-		.status,
-		.error {
-			margin-left: 4px;
-			margin-right: 4px;
+	@media (max-width: 640px) {
+		.welcome {
+			align-items: flex-start;
 		}
 
-		.finder {
-			margin-right: 4px;
-			width: 100%;
+		.logo-tile {
+			width: 54px;
+			height: 48px;
 		}
 
-		.menu-card {
-			gap: 10px 12px;
-			padding: 12px;
+		.logo-tile img {
+			width: 52px;
 		}
 
-		.icon-tile {
-			width: 44px;
-			height: 44px;
-		}
-
-		.menu-icon {
-			width: 28px;
-			height: 28px;
-		}
-
-		.open {
-			padding: 8px;
+		.welcome h1 {
+			font-size: 17px;
 		}
 	}
 </style>

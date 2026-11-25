@@ -1,454 +1,310 @@
 <script>
 	import { goto } from '$app/navigation';
-	import { page } from '$app/stores';
-	import { onDestroy, onMount } from 'svelte';
-	import { getSupabase } from '$lib/supabase';
-	import { authUser } from '$lib/auth-store';
-	import { hasAdminDepartment } from '$lib/admin';
-	import History from '@lucide/svelte/icons/history';
-	import Calendar from '@lucide/svelte/icons/calendar-days';
-	import Bell from '@lucide/svelte/icons/bell';
-	import House from '@lucide/svelte/icons/house';
+	import Menu from '@lucide/svelte/icons/menu';
+	import X from '@lucide/svelte/icons/x';
 	import LogOut from '@lucide/svelte/icons/log-out';
-	import Settings from '@lucide/svelte/icons/settings';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
+	import { getSupabase } from '$lib/supabase';
+	import { hseProfile, clearHseProfile } from '$lib/hse/context';
+	import { clearRecords } from '$lib/hse/data';
+	import { toast } from '$lib/stores/toast';
 
-	const baseNavItems = [
-		{ href: '/', label: 'Main Menu', icon: House },
-		{ href: '/osh/notifications', label: 'Notifications', icon: Bell },
-		{ href: '/osh/calendar-view', label: 'Calendar', icon: Calendar },
-		{ href: '/osh/submission-history', label: 'History', icon: History }
-	];
+	/** @type {{ menuOpen?: boolean, onmenu?: () => void }} */
+	let { menuOpen = false, onmenu } = $props();
 
-	let isAdmin = $state(false);
-
-	const settingsNavItem = { href: '/admin/settings', label: 'Settings', icon: Settings };
-
-	const navItems = $derived(isAdmin ? [...baseNavItems, settingsNavItem] : baseNavItems);
-
-	const isAuthPage = $derived.by(() => {
-		const path = $page.url.pathname;
-		return (
-			path === '/signin' ||
-			path === '/signup' ||
-			path === '/auth/forgotpw' ||
-			path === '/auth/forgotpw/confirm' ||
-			path === '/auth/resetpw' ||
-			path === '/confirmation'
-		);
-	});
-
-	let hasUser = $state(false);
-	let userName = $state('User');
-	let firstName = $state('');
-	let lastName = $state('');
-	let unsubUser = null;
+	let signingOut = $state(false);
 
 	const initials = $derived.by(() => {
-		const first = (firstName ?? '').trim();
-		const last = (lastName ?? '').trim();
-		if (first && last) return (first[0] + last[0]).toUpperCase();
-		if (first) return first[0].toUpperCase();
-		if (last) return last[0].toUpperCase();
-
-		const name = (userName ?? '').trim();
-		return name && name !== 'User' ? name[0].toUpperCase() : 'U';
-	});
-
-	function isActive(href) {
-		const path = $page.url.pathname;
-		return href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
-	}
-
-	async function syncUser(user) {
-		if (!user) {
-			hasUser = false;
-			isAdmin = false;
-			userName = 'User';
-			firstName = '';
-			lastName = '';
-			return;
-		}
-
-		hasUser = true;
-
-		const supabase = getSupabase();
-		if (!supabase) return;
-
-		const { data: profile, error: profileError } = await supabase
-			.from('profiles')
-			.select('nickname, first_name, last_name, department')
-			.eq('id', user.id)
-			.single();
-
-		if (profileError) {
-			userName = user.email ?? 'User';
-			isAdmin = false;
-			return;
-		}
-
-		isAdmin = hasAdminDepartment(profile?.department);
-		firstName = profile?.first_name ?? '';
-		lastName = profile?.last_name ?? '';
-		userName = profile?.nickname || profile?.first_name || user.email;
-	}
-
-	onMount(async () => {
-		unsubUser = authUser.subscribe(async (user) => {
-			await syncUser(user);
-		});
-	});
-
-	onDestroy(() => {
-		unsubUser?.();
+		const p = $hseProfile;
+		if (!p) return '';
+		const a = (p.firstName || '').trim();
+		const b = (p.lastName || '').trim();
+		if (a && b) return (a[0] + b[0]).toUpperCase();
+		return (p.name || 'U').trim()[0]?.toUpperCase() ?? 'U';
 	});
 
 	async function signOut() {
-		const supabase = getSupabase();
-		if (supabase) await supabase.auth.signOut();
-		hasUser = false;
-		isAdmin = false;
-		userName = 'User';
-		firstName = '';
-		lastName = '';
-		await goto('/signin');
+		if (signingOut) return;
+		signingOut = true;
+		try {
+			const supabase = getSupabase();
+			if (supabase) await supabase.auth.signOut();
+			clearHseProfile();
+			clearRecords();
+			toast.success('You have signed out.');
+			await goto('/signin');
+		} catch (error) {
+			toast.error(error?.message ?? 'Could not sign out. Please try again.');
+		} finally {
+			signingOut = false;
+		}
 	}
 </script>
 
-<header class="site-header">
-	<div class="stripe" aria-hidden="true"></div>
+<header class="topbar">
+	<button
+		type="button"
+		class="menu-btn"
+		onclick={() => onmenu?.()}
+		aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+		aria-expanded={menuOpen}
+		aria-controls="hse-sidebar"
+	>
+		{#if menuOpen}<X size={22} />{:else}<Menu size={22} />{/if}
+	</button>
 
-	<div class="bar">
-		<a href="/" class="brand" aria-label="BME e-Safety App home">
-			<span class="logo-crop">
-				<img src="/images/bme-logo.png" alt="BME Logo" class="logo" />
-			</span>
-			<span class="brand-name">e-Safety App</span>
-		</a>
+	<a href="/" class="brand" aria-label="Boilermech HSE dashboard">
+		<span class="logo-tile"><img src="/images/bme-logo.png" alt="Boilermech" /></span>
+		<span class="brand-text">
+			<span class="brand-name">BME e-Safety App</span>
+			<span class="brand-sub">Integrated HSE Management System</span>
+		</span>
+	</a>
 
-		{#if !isAuthPage && hasUser}
-			<nav class="nav" aria-label="Primary">
-				{#each navItems as item (item.href)}
-					{@const Icon = item.icon}
-					<a
-						href={item.href}
-						class="nav-link"
-						class:active={isActive(item.href)}
-						aria-current={isActive(item.href) ? 'page' : undefined}
-					>
-						<Icon size={18} />
-						<span>{item.label}</span>
-					</a>
-				{/each}
-			</nav>
-
-			<div class="user">
-				<ThemeToggle />
+	<div class="right">
+		{#if $hseProfile}
+			<div class="user" title="{$hseProfile.name} · {$hseProfile.role}">
 				<span class="avatar" aria-hidden="true">{initials}</span>
 				<span class="user-text">
-					<span class="user-label">Signed in as</span>
-					<span class="user-name">{userName}</span>
+					<span class="user-name">{$hseProfile.name}</span>
+					<span class="user-role">{$hseProfile.role}</span>
 				</span>
-				<button type="button" onclick={signOut} class="signout" aria-label="Sign out">
-					<LogOut size={18} />
-					<span>Sign out</span>
-				</button>
 			</div>
 		{/if}
+
+		<ThemeToggle />
+
+		<button type="button" class="signout" onclick={signOut} disabled={signingOut} aria-label="Sign out">
+			<LogOut size={18} />
+			<span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+		</button>
 	</div>
 </header>
 
 <style>
-	.site-header {
-		top: 0;
-		z-index: 50;
-		background-color: var(--header-bg);
-		border-bottom: 1px solid var(--line-soft);
-		box-shadow: var(--shadow-sm);
-		-webkit-backdrop-filter: saturate(160%) blur(10px);
-		backdrop-filter: saturate(160%) blur(10px);
-	}
-
-	.stripe {
-		height: 4px;
-		background: var(--brand)
-	}
-
-	.bar {
+	.topbar {
+		position: fixed;
+		inset: 0 0 auto 0;
+		z-index: 60;
 		display: flex;
 		align-items: center;
-		gap: 24px;
-		max-width: 1320px;
-		min-height: var(--header-h);
-		margin: 0 auto;
-		padding: 0 20px;
+		gap: 12px;
+		height: var(--header-h);
+		padding: 0 18px;
+		padding-top: env(safe-area-inset-top, 0px);
+		box-sizing: content-box;
+		background: linear-gradient(105deg, var(--chrome-from) 0%, var(--chrome-mid) 56%, var(--chrome-to) 100%);
+		border-bottom: 3px solid var(--bm-cyan);
+		box-shadow: 0 7px 24px rgba(3, 37, 70, 0.17);
+		color: #ffffff;
+	}
+
+	.menu-btn {
+		display: none;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: 1px solid rgba(255, 255, 255, 0.22);
+		border-radius: 12px;
+		background: rgba(255, 255, 255, 0.08);
+		color: #ffffff;
+	}
+
+	.menu-btn:hover:not(:disabled) {
+		background: rgba(255, 255, 255, 0.16);
 	}
 
 	.brand {
 		display: flex;
 		align-items: center;
-		gap: 14px;
-		flex-shrink: 0;
-		color: var(--ink);
+		gap: 12px;
+		min-width: 0;
+		color: #ffffff;
 		text-decoration: none;
 	}
 
 	.brand:hover {
-		color: var(--ink);
+		color: #ffffff;
 		text-decoration: none;
 	}
 
-	.logo-crop {
-		display: block;
-		width: 90px;
-		height: 90px;
+	.logo-tile {
+		display: grid;
+		place-items: center;
+		flex-shrink: 0;
+		width: 52px;
+		height: 46px;
 		overflow: hidden;
-		position: relative;
-		border-radius: 8px;
+		border-radius: 11px;
+		background: #ffffff;
+		box-shadow:
+			0 4px 14px rgba(0, 0, 0, 0.22),
+			inset 0 0 0 1px rgba(7, 59, 112, 0.08);
+		transition: transform 0.25s var(--ease);
 	}
 
-	.logo {
-		position: absolute;
-		left: -3px;
-		height: 90px;
-		width: auto;
+	.brand:hover .logo-tile {
+		transform: rotate(-4deg) scale(1.04);
+	}
+
+	.logo-tile img {
+		width: 50px;
 		max-width: none;
 	}
 
-	.brand-name {
-		padding-left: 14px;
-		border-left: 1px solid var(--line);
-		font-size: 17px;
-		font-weight: 600;
-		letter-spacing: -0.015em;
+	.brand-text {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
 		line-height: 1.1;
+	}
+
+	.brand-name {
+		font-size: 16px;
+		font-weight: 800;
+		letter-spacing: 0.04em;
 		white-space: nowrap;
 	}
 
-	.nav {
+	.brand-sub {
+		margin-top: 3px;
+		color: rgba(255, 255, 255, 0.78);
+		font-size: 11.5px;
+		font-weight: 500;
+		white-space: nowrap;
+	}
+
+	.right {
 		display: flex;
 		align-items: center;
-		gap: 4px;
+		gap: 10px;
 		margin-left: auto;
 	}
-
-	.nav-link {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		padding: 9px 14px;
-		border-radius: var(--r-md);
-		color: var(--muted);
-		font-size: 14px;
-		font-weight: 500;
-		text-decoration: none;
-		white-space: nowrap;
-		transition:
-			background-color 0.15s ease,
-			color 0.15s ease;
-	}
-
-	.nav-link:hover {
-		background-color: var(--mist);
-		color: var(--ink);
-		text-decoration: none;
-	}
-
-	.nav-link.active {
-		background-color: var(--mist);
-		color: var(--ink);
-		font-weight: 600;
-	}
-
-	.nav-link.active::after {
-		content: '';
-		position: absolute;
-		left: 14px;
-		right: 14px;
-		bottom: -12px;
-		height: 3px;
-		border-radius: 3px 3px 0 0;
-		background-color: var(--brand);
-	}
-
-	/* ---- User ---- */
 
 	.user {
 		display: flex;
 		align-items: center;
-		gap: 12px;
-		margin-left: 8px;
-		padding-left: 20px;
-		border-left: 1px solid var(--line-soft);
+		gap: 9px;
+		padding: 4px 12px 4px 4px;
+		border: 1px solid rgba(255, 255, 255, 0.16);
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.07);
 	}
 
 	.avatar {
 		display: grid;
 		place-items: center;
-		flex-shrink: 0;
-		width: 36px;
-		height: 36px;
+		width: 34px;
+		height: 34px;
 		border-radius: 50%;
-		background-color: var(--fill);
+		background: linear-gradient(135deg, var(--bm-cyan), #0876bd);
 		color: #ffffff;
 		font-size: 13px;
-		font-weight: 600;
-		letter-spacing: 0.02em;
+		font-weight: 800;
+		box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
 	}
 
 	.user-text {
 		display: flex;
 		flex-direction: column;
-		min-width: 0;
-		line-height: 1.2;
-	}
-
-	.user-label {
-		color: var(--muted);
-		font-size: 11px;
+		line-height: 1.15;
 	}
 
 	.user-name {
-		max-width: 150px;
+		max-width: 170px;
 		overflow: hidden;
-		color: var(--ink);
-		font-size: 14px;
-		font-weight: 600;
+		font-size: 13px;
+		font-weight: 700;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
+	.user-role {
+		color: #9fe3f1;
+		font-size: 11px;
+		font-weight: 600;
+	}
+
 	.signout {
-		padding: 8px 12px;
-		border: 1px solid var(--line);
-		background-color: var(--surface);
-		color: var(--ink);
-		font-size: 13px;
+		min-height: 38px;
+		padding: 0 14px;
+		border: 1px solid rgba(255, 255, 255, 0.28);
+		border-radius: 10px;
+		background: rgba(255, 255, 255, 0.08);
+		color: #ffffff;
+		font-weight: 700;
 	}
 
-	.signout:hover {
-		border-color: var(--ink);
-		background-color: var(--mist);
+	.signout:hover:not(:disabled) {
+		border-color: #ffb3b3;
+		background: var(--bm-red);
 	}
 
-	@media (max-width: 1100px) {
-		.bar {
-			gap: 12px;
-		}
-
-		.nav-link {
-			padding: 9px 11px;
-		}
-
-		.user-label {
-			display: none;
+	@media (max-width: 1023px) {
+		.menu-btn {
+			display: grid;
+			place-items: center;
 		}
 	}
 
 	@media (max-width: 860px) {
-		.bar {
-			display: grid;
-			grid-template-columns: 1fr auto;
-			grid-template-areas:
-				'brand user'
-				'nav nav';
-			gap: 0 12px;
-			min-height: 0;
-			padding: 6px 12px 0;
-		}
-
-		.brand {
-			grid-area: brand;
-			gap: 10px;
-		}
-
-		.logo-crop {
-			width: 62px;
-			height: 44px;
-		}
-
-		.logo {
-			top: -5px;
-			left: -2px;
-			height: 56px;
-		}
-
-		.brand-name {
-			padding-left: 10px;
-			font-size: 15px;
+		.user-text {
+			display: none;
 		}
 
 		.user {
-			grid-area: user;
-			margin: 0;
-			padding: 0;
-			border-left: none;
+			padding: 2px;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.topbar {
+			gap: 8px;
+			padding-left: max(10px, env(safe-area-inset-left));
+			padding-right: max(10px, env(safe-area-inset-right));
+		}
+
+		.brand {
 			gap: 8px;
 		}
 
-		.user-text {
+		.logo-tile {
+			width: 42px;
+			height: 38px;
+			border-radius: 9px;
+		}
+
+		.logo-tile img {
+			width: 41px;
+		}
+
+		.brand-name {
+			font-size: 13px;
+			letter-spacing: 0.02em;
+		}
+
+		.brand-sub {
+			font-size: 10px;
+		}
+
+		.user {
 			display: none;
+		}
+
+		.signout {
+			width: 42px;
+			min-height: 42px;
+			padding: 0;
 		}
 
 		.signout span {
 			display: none;
 		}
-
-		.signout {
-			padding: 8px;
-		}
-
-		.nav {
-			grid-area: nav;
-			margin: 4px -12px 0;
-			padding: 0 12px;
-			overflow-x: auto;
-			scrollbar-width: none;
-		}
-
-		.nav::-webkit-scrollbar {
-			display: none;
-		}
-
-		.nav-link {
-			flex: 1 0 auto;
-			justify-content: center;
-			gap: 6px;
-			padding: 10px 8px;
-			border-radius: var(--r-md) var(--r-md) 0 0;
-			background-color: transparent;
-			font-size: 13px;
-		}
-
-		.nav-link.active {
-			background-color: transparent;
-			color: var(--link);
-		}
-
-		.nav-link.active::after {
-			left: 8px;
-			right: 8px;
-			bottom: 0;
-		}
 	}
 
-	@media (max-width: 480px) {
-		.nav {
-			overflow-x: visible;
-		}
-
-		.nav-link {
-			flex: 1 1 0;
-			flex-direction: column;
-			gap: 2px;
-			padding: 8px 2px 10px;
-			font-size: 11px;
-		}
-
-		.nav-link.active::after {
-			left: 14px;
-			right: 14px;
+	@media (max-width: 380px) {
+		.brand-sub {
+			display: none;
 		}
 	}
 </style>

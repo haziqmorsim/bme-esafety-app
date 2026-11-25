@@ -1,5 +1,3 @@
 export function load() {
-    return {
-        title: "Main Menu | BME e-Safety App"
-    };
-};
+	return { title: 'Dashboard | Integrated HSE Management System' };
+}
