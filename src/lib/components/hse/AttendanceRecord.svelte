@@ -279,7 +279,7 @@
 		</table>
 	</div>
 
-	<Pagination bind:page={currentPage} totalItems={rows.length} {pageSize} showSummary={false} />
+	<Pagination bind:page={currentPage} totalItems={rows.length} {pageSize} showSummary={false} hideIfSinglePage={false} />
 </section>
 
 <style>

@@ -156,7 +156,7 @@
 				<span class="bot"><Bot size={20} /></span>
 				<div class="title">
 					<b>{w.title}</b>
-					<small>{$aiStatus.configured ? 'AI connected' : 'Rule-based mode'}</small>
+					<!-- <small>{$aiStatus.configured ? 'AI connected' : 'Rule-based mode'}</small> -->
 				</div>
 				<div class="lang" role="group" aria-label="Language">
 					{#each [['auto', 'Auto'], ['en', 'EN'], ['ms', 'BM']] as [key, label] (key)}
@@ -238,7 +238,7 @@
 	{/if}
 
 	<button type="button" class="fab" class:open onclick={toggle} aria-expanded={open} aria-controls="hse-assistant" aria-label="HSE Assistant">
-		{#if open}<X size={22} />{:else}<Bot size={22} /><span>HSE AI</span>{/if}
+		{#if open}<X size={22} />{:else}<Bot size={24} />{/if}
 	</button>
 </div>
 
@@ -335,11 +335,11 @@
 		font-size: 18px;
 	}
 
-	.title small {
+	/* .title small {
 		color: #9fe3f1;
 		font-size: 12px;
 		font-weight: normal;
-	}
+	} */
 
 	.lang {
 		display: inline-flex;
@@ -600,10 +600,6 @@
 			min-height: 56px;
 			padding: 0;
 			justify-content: center;
-		}
-
-		.fab span {
-			display: none;
 		}
 
 		.panel {

@@ -83,9 +83,9 @@
 				<span class="hse-tag {$aiStatus.configured ? 'ok' : 'info'}">{$aiStatus.configured ? 'connected' : 'rule-based'}</span>
 				· Storage: <span class="hse-tag ok">shared database</span>
 			</p>
-			<p class="site-line">
+			<!-- <p class="site-line">
 				Showing <b>{site === ALL_SITES ? 'all sites' : site}</b>{area !== 'All Areas' ? ` · ${area}` : ''}
-			</p>
+			</p> -->
 		</div>
 	</section>
 
@@ -133,7 +133,7 @@
 			{#if inc.length}
 				<ChartBox build={(P) => incidentTrend(inc, P)} height={240} label="Monthly incident trend" />
 			{:else}
-				<p class="hse-empty">No incidents recorded for this view. Keep it up.</p>
+				<p class="hse-empty">No incidents recorded yet.</p>
 			{/if}
 		</section>
 		<section class="hse-card" style="--i:2">
@@ -151,13 +151,13 @@
 			<h2 class="hse-card-title"><Lightbulb size={18} /> Knowledge Insights</h2>
 			<dl>
 				<dt>Repeated hazards</dt>
-				<dd>{insights.repeated.length ? insights.repeated.map((r) => `${r[0]} ×${r[1]}`).join('; ') : 'none detected yet'}</dd>
+				<dd>{insights.repeated.length ? insights.repeated.map((r) => `${r[0]} ×${r[1]}`).join('; ') : '-'}</dd>
 				<dt>Recurring unsafe acts / conditions</dt>
-				<dd>{insights.unsafe.length ? insights.unsafe.map((r) => `${r[0]} ×${r[1]}`).join('; ') : 'none'}</dd>
+				<dd>{insights.unsafe.length ? insights.unsafe.map((r) => `${r[0]} ×${r[1]}`).join('; ') : '-'}</dd>
 				<dt>Common incident causes</dt>
-				<dd>{insights.causes.length ? insights.causes.map((r) => `${r[0]} ×${r[1]}`).join(', ') : 'no root causes recorded yet'}</dd>
+				<dd>{insights.causes.length ? insights.causes.map((r) => `${r[0]} ×${r[1]}`).join(', ') : '-'}</dd>
 				<dt>Frequently recommended controls</dt>
-				<dd>{insights.controls.length ? insights.controls.map((r) => `${r[0]} ×${r[1]}`).join('; ') : 'none yet'}</dd>
+				<dd>{insights.controls.length ? insights.controls.map((r) => `${r[0]} ×${r[1]}`).join('; ') : '-'}</dd>
 			</dl>
 		</section>
 
@@ -180,7 +180,7 @@
 				</div>
 				{#if actions.length > 8}<p class="hse-hint more">Showing 8 of {actions.length}.</p>{/if}
 			{:else}
-				<p class="hse-empty">None.</p>
+				<p class="hse-empty">No outstanding corrective actions.</p>
 			{/if}
 		</section>
 	</div>

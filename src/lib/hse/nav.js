@@ -61,7 +61,7 @@ export const NAV = [
 			{ href: '/tools/export', label: 'Data Export Centre', icon: Download, keywords: ['export', 'download', 'excel', 'csv', 'pdf'] },
 			{ href: '/tools/audit', label: 'Audit, Backup & Setup', icon: DatabaseBackup, keywords: ['backup', 'restore', 'audit trail', 'setup'] },
 			{ href: '/tools/access', label: 'Admin — Access Control', icon: KeyRound, admin: true, keywords: ['access control', 'sites', 'areas', 'roles', 'permission'] },
-			{ href: '/admin/user-information', label: 'User Information Management', icon: UserCog, admin: true, adminDept: true, keywords: ['user information', 'users', 'staff list', 'edit user', 'add user'] },
+			{ href: '/admin/user-information', label: 'Admin — User Management', icon: UserCog, admin: true, adminDept: true, keywords: ['user information', 'users', 'staff list', 'edit user', 'add user'] },
 			{ href: '/admin/settings', label: 'Settings', icon: Settings, admin: true, keywords: ['settings', 'deadline settings', 'announcement', 'session timeout', 'tetapan'] },
 			{ href: '/tools/legacy-forms', label: 'Legacy e-Forms', icon: LayoutGrid, keywords: ['legacy', 'e-form', 'claim', 'e-scf', 'staff claim', 'calendar', 'old menu', 'main menu'] }
 		]

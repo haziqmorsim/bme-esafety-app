@@ -188,15 +188,14 @@
 						<article class="user" class:changed={dirty(u)}>
 							<div class="who">
 								<b>{u.name}</b>
-								<small>{u.email ?? ''}{u.position ? ` · ${u.position}` : ''}</small>
-								<small class="dept">{(u.department ?? []).join(', ') || 'No department'}</small>
+								<small>{u.email ?? ''}</small>
+								<small>{u.position ? `${u.position}` : ''}</small>
 							</div>
 							<label class="role">
 								<span>HSE role</span>
-								<select class="hse-input" bind:value={u.draft.role} disabled={u.adminDept}>
+								<select class="hse-input" bind:value={u.draft.role}>
 									{#each HSE_ROLES as r (r)}<option value={r}>{r}</option>{/each}
 								</select>
-								{#if u.adminDept}<small>Admin department → HSE Admin</small>{/if}
 							</label>
 							<div class="scope">
 								<span class="hse-tag info">{u.draft.sites.length ? u.draft.sites.join(', ') : 'All sites'}</span>

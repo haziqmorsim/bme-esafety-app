@@ -427,13 +427,13 @@
 </script>
 
 <svelte:head>
-	<title>User Information Management | Integrated HSE Management System</title>
+	<title>User Management | Integrated HSE Management System</title>
 </svelte:head>
 
-<h1 class="title">User Information Management</h1>
+<h1 class="title">Admin — User Management</h1>
 
 <div class="filter-bar">
-	<div>
+	<!-- <div>
 		<p>Department</p>
 		<select bind:value={selectedDepartment} class="department-select">
 			<option value="All">All Departments</option>
@@ -441,7 +441,7 @@
 			<option value="Project">Project</option>
 			<option value="OSH">OSH</option>
 		</select>
-	</div>
+	</div> -->
 	<div>
 		<p>User</p>
 		<input type="text" placeholder="Search by user..." bind:value={searchText} class="filter-input" />
@@ -467,7 +467,7 @@
 				</div>
 				<p><b>E-mail:</b> {u.email}</p>
 				<p><b>Phone:</b> {u.phone ?? '-'}</p>
-				<p><b>Department:</b> {u.department?.join(', ') ?? '-'}</p>
+				<!-- <p><b>Department:</b> {u.department?.join(', ') ?? '-'}</p> -->
 				<p><b>Position:</b> {u.position ?? '-'}</p>
 				<p><b>Region:</b> {u.region ?? '-'}</p>
 			</div>
@@ -508,11 +508,11 @@
 			<input type="text" bind:value={editForm.employee_no} autocomplete="off" class:invalid={fieldErr.employee_no} />
 			{#if fieldErr.employee_no}<span class="field-err">{fieldErr.employee_no}</span>{/if}
 		</label>
-		<label>
+		<!-- <label>
 			<span class="label-text">Nickname: <span class="required">*</span></span>
 			<input type="text" bind:value={editForm.nickname} class:invalid={fieldErr.nickname} />
 			{#if fieldErr.nickname}<span class="field-err">{fieldErr.nickname}</span>{/if}
-		</label>
+		</label> -->
 		<label>
 			<span class="label-text">E-mail Address: <span class="required">*</span></span>
 			<input type="email" bind:value={editForm.email} class:invalid={fieldErr.email} />
@@ -522,7 +522,7 @@
 			<span class="label-text">Phone Number:</span>
 			<input type="text" bind:value={editForm.phone} />
 		</label>
-		<div class="field">
+		<!-- <div class="field">
 			<span class="field-title">Department(s): <span class="required">*</span></span>
 			<div class="check-row" class:invalid-group={fieldErr.department}>
 				{#each DEPARTMENTS as dept (dept)}
@@ -533,7 +533,7 @@
 				{/each}
 			</div>
 			{#if fieldErr.department}<span class="field-err">{fieldErr.department}</span>{/if}
-		</div>
+		</div> -->
 		<label>
 			<span class="label-text">Position: <span class="required">*</span></span>
 			<input type="text" bind:value={editForm.position} class:invalid={fieldErr.position} />
@@ -639,11 +639,11 @@
 			<input type="text" bind:value={addForm.employee_no} autocomplete="off" class:invalid={fieldErr.employee_no} />
 			{#if fieldErr.employee_no}<span class="field-err">{fieldErr.employee_no}</span>{/if}
 		</label>
-		<label>
+		<!-- <label>
 			<span class="label-text">Nickname: <span class="required">*</span></span>
 			<input type="text" bind:value={addForm.nickname} autocomplete="off" class:invalid={fieldErr.nickname} />
 			{#if fieldErr.nickname}<span class="field-err">{fieldErr.nickname}</span>{/if}
-		</label>
+		</label> -->
 		<label>
 			<span class="label-text">E-mail Address: <span class="required">*</span></span>
 			<input type="email" bind:value={addForm.email} autocomplete="off" class:invalid={fieldErr.email} />
@@ -653,7 +653,7 @@
 			<span class="label-text">Phone Number:</span>
 			<input type="text" bind:value={addForm.phone} autocomplete="off" />
 		</label>
-		<div class="field">
+		<!-- <div class="field">
 			<span class="field-title">Department(s): <span class="required">*</span></span>
 			<div class="check-row" class:invalid-group={fieldErr.department}>
 				{#each DEPARTMENTS as dept (dept)}
@@ -664,7 +664,7 @@
 				{/each}
 			</div>
 			{#if fieldErr.department}<span class="field-err">{fieldErr.department}</span>{/if}
-		</div>
+		</div> -->
 		<label>
 			<span class="label-text">Position: <span class="required">*</span></span>
 			<input type="text" bind:value={addForm.position} autocomplete="off" class:invalid={fieldErr.position} />
@@ -791,6 +791,10 @@
 		background-color: #c62828c7;
 	}
 
+	.filter-input {
+		width: 500px;
+	}
+
 	.filter-actions {
 		margin-left: auto;
 	}
@@ -811,17 +815,16 @@
 		gap: 6px;
 	}
 
-	.field > label,
-	.field-title {
+	.field > label { /*, .field-title */
 		font-size: 13px;
 		font-weight: 600;
 	}
 
-	.check-row {
+	/* .check-row {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px 22px;
-	}
+	} */
 
 	.edit-form .check-option {
 		display: inline-flex;
@@ -840,11 +843,11 @@
 		cursor: pointer;
 	}
 
-	.check-row.invalid-group {
+	/* .check-row.invalid-group {
 		padding: 8px 10px;
 		border: 1px solid var(--danger);
 		border-radius: var(--r-md);
-	}
+	} */
 
 	.password-row {
 		display: flex;
@@ -879,13 +882,13 @@
 		background-color: var(--mist);
 	}
 
-	.department-select {
+	/* .department-select {
 		height: 40px;
 		width: 150px;
 		padding: 0 10px;
 		font-size: 14px;
 		cursor: pointer;
-	}
+	} */
 
 	.card-grid {
 		display: grid;
@@ -992,9 +995,9 @@
 	}
 
 	@media (max-width: 1024px) {
-		.department-select {
+		/* .department-select {
 			width: 100%;
-		}
+		} */
 
 		.filter-actions {
 			margin-left: 0;
@@ -1044,7 +1047,7 @@
 	}
 
 	@media (max-width: 600px) {
-		.department-select,
+		/* .department-select, */
 		.filter-input {
 			width: 100%;
 			box-sizing: border-box;
