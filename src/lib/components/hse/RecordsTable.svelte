@@ -1,12 +1,18 @@
 <script>
 	import History from '@lucide/svelte/icons/history';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import PhotoThumb from '$lib/components/hse/PhotoThumb.svelte';
+	import PhotoCompareModal from '$lib/components/hse/PhotoCompareModal.svelte';
 	import { formatDMY, formatDMYTime, isIsoDate } from '$lib/hse/dates';
+	import { hseProfile } from '$lib/hse/context';
+	import { photoChecks, loadPhotoChecks, canReviewPhotos } from '$lib/hse/photo-check';
 
 	/**
 	 * @type {{
 	 *   rows: any[], cols: any[], title?: string, loading?: boolean, error?: string,
-	 *   initial?: number, empty?: string, actions?: any, statusClass?: (v: any) => string
+	 *   initial?: number, empty?: string, actions?: any, statusClass?: (v: any) => string,
+	 *   photoCheck?: string
 	 * }}
 	 */
 	let {
@@ -18,12 +24,25 @@
 		initial = 6,
 		empty = 'No records yet for this site and area.',
 		actions = undefined,
+		photoCheck = '',
 		statusClass = (v) => (/open|pending|overdue|unsatisfactory/i.test(String(v)) ? 'bad' : /closed|lifted|approved|active|satisfactory|submitted/i.test(String(v)) ? 'ok' : 'info')
 	} = $props();
 
 	let shown = $state(0);
 	const limit = $derived(shown || initial);
 	const visible = $derived(rows.slice(0, limit));
+
+	const canReview = $derived(Boolean(photoCheck) && canReviewPhotos($hseProfile));
+	const checks = $derived(canReview ? ($photoChecks[photoCheck] ?? {}) : {});
+	const pendingCount = $derived(rows.filter((r) => checks[String(r.id)]?.status === 'pending').length);
+	let openId = $state(null);
+	const openCheck = $derived(openId == null ? null : (checks[openId] ?? null));
+
+	$effect(() => {
+		if (canReview) loadPhotoChecks(photoCheck, { force: true });
+	});
+
+	const ALERT_TEXT = { pending: 'Similar photo', confirmed: 'Re-used photo', dismissed: 'Cleared' };
 
 	function value(row, col) {
 		if (col.format) return col.format(row);
@@ -38,7 +57,12 @@
 
 <section class="hse-card records">
 	<div class="head">
-		<h3 class="hse-card-title"><History size={18} /> {title} <span class="count">{rows.length} total</span></h3>
+		<h3 class="hse-card-title">
+			<History size={18} /> {title} <span class="count">{rows.length} total</span>
+			{#if pendingCount}
+				<span class="flag-count"><TriangleAlert size={13} /> {pendingCount} similar photo{pendingCount === 1 ? '' : 's'} to review</span>
+			{/if}
+		</h3>
 	</div>
 
 	{#if error}
@@ -72,6 +96,7 @@
 								<td class:num={col.type === 'num'}>
 									{#if col.type === 'photo'}
 										{@const list = row[col.key] ?? []}
+										{@const check = checks[String(row.id)]}
 										{#if list.length}
 											<span class="thumbs">
 												{#each list.slice(0, 3) as item (item.path)}
@@ -81,6 +106,17 @@
 											</span>
 										{:else}
 											-
+										{/if}
+										{#if check}
+											<button
+												type="button"
+												class="sim-alert {check.status}"
+												title="{check.score ?? '-'}% similar to the photo from {formatDMY(check.compared_date) || 'an earlier day'}. Click to compare."
+												onclick={() => (openId = String(row.id))}
+											>
+												{#if check.status === 'dismissed'}<CircleCheck size={13} />{:else}<TriangleAlert size={13} />{/if}
+												{ALERT_TEXT[check.status] ?? 'Similar photo'}
+											</button>
 										{/if}
 									{:else if col.type === 'status'}
 										<span class="hse-tag {statusClass(row[col.key])}">{value(row, col)}</span>
@@ -115,6 +151,10 @@
 	{/if}
 </section>
 
+{#if photoCheck}
+	<PhotoCompareModal open={openCheck != null} check={openCheck} {canReview} onclose={() => (openId = null)} />
+{/if}
+
 <style>
 	.records {
 		animation-delay: 120ms;
@@ -132,6 +172,67 @@
 		color: var(--link);
 		font-size: 12px;
 		font-weight: 800;
+	}
+
+	.flag-count {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 2px 9px;
+		border-radius: 999px;
+		background: var(--danger-bg);
+		color: var(--danger);
+		font-size: 12px;
+		font-weight: 800;
+	}
+
+	.sim-alert {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		margin: 4px 0 0 6px;
+		padding: 3px 9px;
+		border: 1px solid transparent;
+		border-radius: 999px;
+		font: inherit;
+		font-size: 11.5px;
+		font-weight: 800;
+		white-space: nowrap;
+		cursor: pointer;
+		vertical-align: middle;
+		transition: transform 0.15s var(--ease);
+	}
+
+	.sim-alert:hover {
+		transform: translateY(-1px);
+	}
+
+	.sim-alert.pending {
+		background: var(--danger-bg);
+		border-color: var(--danger);
+		color: var(--danger);
+		animation: sim-pulse 1.8s ease-in-out infinite;
+	}
+
+	.sim-alert.confirmed {
+		background: var(--danger-solid);
+		color: #fff;
+	}
+
+	.sim-alert.dismissed {
+		background: transparent;
+		border-color: var(--line-strong);
+		color: var(--muted);
+	}
+
+	@keyframes sim-pulse {
+		0%,
+		100% {
+			box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.35);
+		}
+		50% {
+			box-shadow: 0 0 0 4px rgba(220, 38, 38, 0);
+		}
 	}
 
 	.thumbs {
@@ -182,7 +283,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.row-in {
+		.row-in,
+		.sim-alert.pending {
 			animation: none;
 		}
 	}

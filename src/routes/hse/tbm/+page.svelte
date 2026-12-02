@@ -154,6 +154,7 @@
 			rows={D.tbm}
 			loading={$loadState.tbm !== 'ready'}
 			error={$loadErrors.tbm}
+			photoCheck="tbm"
 			cols={[
 				{ key: 'date', label: 'Date' },
 				{ key: 'time', label: 'Time' },

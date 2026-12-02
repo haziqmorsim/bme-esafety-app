@@ -101,6 +101,7 @@
 		rows={D.hk}
 		loading={$loadState.hk !== 'ready'}
 		error={$loadErrors.hk}
+		photoCheck="hk"
 		cols={[
 			{ key: 'date', label: 'Date' },
 			{ key: 'site', label: 'Site' },

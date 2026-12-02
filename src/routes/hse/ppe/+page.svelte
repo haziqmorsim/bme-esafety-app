@@ -127,6 +127,7 @@
 		rows={D.ppe}
 		loading={$loadState.ppe !== 'ready'}
 		error={$loadErrors.ppe}
+		photoCheck="ppe"
 		cols={[
 			{ key: 'dept', label: 'Company' },
 			{ key: 'worker', label: 'Worker' },

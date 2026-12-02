@@ -77,7 +77,7 @@
 	<section class="hse-card welcome">
 		<span class="logo-tile"><img src="/images/bme-logo.png" alt="Boilermech" /></span>
 		<div class="welcome-text">
-			<h1>Boilermech Energy – HSE Management System</h1>
+			<h1>HSE Management System</h1>
 			<p>
 				Welcome, <b>{$hseProfile?.name ?? '…'}</b> · {dateLabel} · AI assistant:
 				<span class="hse-tag {$aiStatus.configured ? 'ok' : 'info'}">{$aiStatus.configured ? 'connected' : 'rule-based'}</span>

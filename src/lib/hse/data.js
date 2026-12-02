@@ -2,6 +2,7 @@ import { get, writable } from 'svelte/store';
 import { getSupabase } from '$lib/supabase';
 import { hseProfile, ALL_SITES, ALL_AREAS } from '$lib/hse/context';
 import { classifyIncident } from '$lib/hse/constants';
+import { PHOTO_CHECK_MODULES, requestPhotoCheck } from '$lib/hse/photo-check';
 
 const PAGE = 1000;
 
@@ -647,6 +648,7 @@ export async function createRecord(key, values) {
 	const record = mod.fromRow(data);
 	records.update((r) => ({ ...r, [key]: [record, ...(r[key] ?? [])] }));
 	logAudit('Created record', `${key}:${record.id}`, mod.label);
+	if (PHOTO_CHECK_MODULES.includes(key) && values.photoPaths?.length) requestPhotoCheck(key, record.id);
 	return record;
 }
 
