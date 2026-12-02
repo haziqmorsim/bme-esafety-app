@@ -593,19 +593,23 @@
 
 	@media (max-width: 767px) {
 		.fab {
-			right: 14px;
-			bottom: calc(14px + env(safe-area-inset-bottom, 0px));
-			width: 56px;
-			height: 56px;
-			min-height: 56px;
+			right: 12px;
+			bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+			width: 50px;
+			height: 50px;
+			min-height: 50px;
 			padding: 0;
 			justify-content: center;
+		}
+
+		.fab.open {
+			width: 50px;
 		}
 
 		.panel {
 			right: 8px;
 			left: 8px;
-			bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+			bottom: calc(72px + env(safe-area-inset-bottom, 0px));
 			width: auto;
 			height: min(72dvh, 620px);
 		}

@@ -29,6 +29,46 @@
         };
     }
 
+    const shorten = (text, max) => (text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text);
+
+    function fitSmallScreen(options, type) {
+        options.plugins = { ...(options.plugins ?? {}) };
+        const legend = options.plugins.legend ?? {};
+        options.plugins.legend = {
+            ...legend,
+            labels: { boxWidth: 12, boxHeight: 10, padding: 10, font: { size: 11 }, ...(legend.labels ?? {}) }
+        };
+        if (options.plugins.title) {
+            options.plugins.title = {
+                ...options.plugins.title,
+                font: { ...(options.plugins.title.font ?? {}), size: 13 }
+            };
+        }
+        const horizontal = options.indexAxis === 'y';
+        if (type === 'bar' || type === 'line') {
+            const axis = horizontal ? 'y' : 'x';
+            options.scales = { ...(options.scales ?? {}) };
+            if (!Object.keys(options.scales).some((k) => k.startsWith(axis))) options.scales[axis] = {};
+        }
+        if (!options.scales) return;
+        for (const [key, scale] of Object.entries(options.scales)) {
+            if (!scale || scale.display === false) continue;
+            const isCategory = horizontal ? key.startsWith('y') : key.startsWith('x');
+            const ticks = { ...(scale.ticks ?? {}) };
+            ticks.font = { size: 10, ...(ticks.font ?? {}) };
+            if (isCategory && !ticks.callback) {
+                ticks.autoSkip = true;
+                ticks.maxRotation = horizontal ? 0 : 50;
+                ticks.callback = function (value) {
+                    const label = this.getLabelForValue(value);
+                    const text = Array.isArray(label) ? label.join(' ') : String(label ?? '');
+                    return shorten(text, horizontal ? 14 : 16);
+                };
+            }
+            options.scales[key] = { ...scale, ticks };
+        }
+    }
+
     function draw(config, P) {
 		if (!ChartJs || !canvas) return;
 		try {
@@ -38,15 +78,14 @@
 			ChartJs.defaults.datasets.bar.maxBarThickness = 38;
 			const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 			if (chart) chart.destroy();
-			chart = new ChartJs(canvas, {
-				...config,
-				options: {
-					responsive: true,
-					maintainAspectRatio: false,
-					animation: reduced ? false : { duration: 700, easing: 'easeOutQuart' },
-					...config.options
-				}
-			});
+			const options = {
+				responsive: true,
+				maintainAspectRatio: false,
+				animation: reduced ? false : { duration: 700, easing: 'easeOutQuart' },
+				...config.options
+			};
+			if ((canvas.parentElement?.clientWidth ?? 999) < 520) fitSmallScreen(options, config.type);
+			chart = new ChartJs(canvas, { ...config, options });
 			error = '';
 		} catch (e) {
 			error = String(e?.message ?? e);
@@ -75,7 +114,7 @@
     });
 </script>
 
-<div class="chart" style="height:{height}px">
+<div class="chart" style="--h:{height}px">
     {#if error}
         <p class="err">Chart error: {error}</p>
     {/if}
@@ -88,7 +127,14 @@
 <style>
 	.chart {
 		position: relative;
+		height: var(--h);
 		min-width: 0;
+	}
+
+	@media (max-width: 640px) {
+		.chart {
+			height: min(var(--h), 280px);
+		}
 	}
 
 	canvas {

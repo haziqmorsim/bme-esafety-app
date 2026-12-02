@@ -14,6 +14,7 @@
 	import { aiStatus, checkAiStatus } from '$lib/hse/assistant';
 	import { toast } from '$lib/stores/toast';
 	import { formatDMYTime } from '$lib/hse/dates';
+	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 
 	const PAGE = 1000;
 	const isAdmin = $derived(Boolean($hseProfile?.isAdmin));
@@ -22,6 +23,8 @@
 	let trail = $state([]);
 	let trailError = $state('');
 	let trailLoading = $state(true);
+	let trailPage = $state(1);
+	const trailRows = $derived(pageSlice(trail, trailPage, 20));
 	let backingUp = $state(false);
 
 	onMount(async () => {
@@ -207,7 +210,7 @@
 						{#if trailLoading}
 							<tr><td colspan="5"><span class="hse-skeleton" style="display:block;height:16px"></span></td></tr>
 						{:else}
-							{#each trail as a (a.id)}
+							{#each trailRows as a (a.id)}
 								<tr>
 									<td class="nowrap">{formatDMYTime(a.at, true)}</td>
 									<td>{a.user_name ?? '-'}</td>
@@ -222,6 +225,9 @@
 					</tbody>
 				</table>
 			</div>
+			{#if !trailLoading}
+				<Pagination bind:page={trailPage} totalItems={trail.length} pageSize={20} itemLabel="entries" />
+			{/if}
 		{/if}
 	</section>
 
@@ -269,9 +275,8 @@
 		cursor: pointer;
 	}
 
-	.trail {
-		max-height: 520px;
-		overflow: auto;
+	.trail td:nth-child(5) {
+		min-width: 220px;
 	}
 
 	.nowrap {

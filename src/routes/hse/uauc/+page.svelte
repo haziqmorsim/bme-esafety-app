@@ -17,6 +17,7 @@
 	import { mytToday } from '$lib/hse/deadlines';
 	import { formatDMY } from '$lib/hse/dates';
 	import DateInput from '$lib/components/hse/DateInput.svelte';
+	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { toast } from '$lib/stores/toast';
 
 	onMount(async () => {
@@ -231,7 +232,19 @@
 		)
 	);
 
-	let limit = $state(25);
+	const PAGE_SIZE = 20;
+	let regPage = $state(1);
+	let register = $state();
+	const pageRows = $derived(pageSlice(visible, regPage, PAGE_SIZE));
+	const regKey = $derived(`${visible.length}:${visible[0]?.id ?? ''}`);
+	$effect(() => {
+		regKey;
+		regPage = 1;
+	});
+
+	function regPageChanged() {
+		if ((register?.getBoundingClientRect().top ?? 0) < 0) register.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
 
 	const COLS = [
 		['date', 'Date / ID'],
@@ -255,7 +268,7 @@
 		</div>
 	</div>
 
-	<div class="hse-grid-3">
+	<div class="hse-kpis three">
 		{#each [['Total', scoped.length, ''], ['Open', scoped.filter((r) => r.status === 'Open').length, 'danger'], ['Closed', scoped.filter((r) => r.status === 'Closed').length, 'good']] as [label, n, tone], i (label)}
 			<div class="hse-kpi {tone}" style="--i:{i}"><b use:countUp={n}>{n}</b><span>{label}</span></div>
 		{/each}
@@ -340,7 +353,7 @@
 		</form>
 	{/if}
 
-	<section class="hse-card register">
+	<section class="hse-card register" bind:this={register}>
 		<div class="reg-head">
 			<h2 class="hse-card-title">UAUC Register — Filter by column</h2>
 			<div class="reg-tools">
@@ -382,7 +395,7 @@
 					{#if $loadState.uauc !== 'ready' && !scoped.length}
 						<tr><td colspan="8"><span class="hse-skeleton" style="display:block;height:18px"></span></td></tr>
 					{:else}
-						{#each visible.slice(0, limit) as r (r.id)}
+						{#each pageRows as r (r.id)}
 							<tr>
 								<td class="nowrap">{formatDMY(r.date)}<div class="muted">{r.no}</div></td>
 								<td>{r.site}<div class="muted">{r.area}</div></td>
@@ -413,8 +426,8 @@
 				</tbody>
 			</table>
 		</div>
-		{#if visible.length > limit}
-			<div class="more"><button type="button" class="hse-btn ghost sm" onclick={() => (limit += 25)}>Show more ({visible.length - limit} left)</button></div>
+		{#if !($loadState.uauc !== 'ready' && !scoped.length)}
+			<Pagination bind:page={regPage} totalItems={visible.length} pageSize={PAGE_SIZE} onchange={regPageChanged} />
 		{/if}
 	</section>
 </div>
@@ -498,6 +511,22 @@
 		min-width: 1040px;
 	}
 
+	.wide td:nth-child(2) {
+		min-width: 150px;
+	}
+
+	.wide td:nth-child(4) {
+		min-width: 130px;
+	}
+
+	.wide td:nth-child(5) {
+		min-width: 240px;
+	}
+
+	.wide td:nth-child(6) {
+		min-width: 220px;
+	}
+
 	.nowrap {
 		white-space: nowrap;
 	}
@@ -522,10 +551,8 @@
 		gap: 10px;
 	}
 
-	.more {
-		display: flex;
-		justify-content: center;
-		margin-top: 12px;
+	.register {
+		scroll-margin-top: 80px;
 	}
 
 	@media (max-width: 640px) {
@@ -535,5 +562,10 @@
 		.reg-tools select {
 			width: 100%;
 		}
+
+		.reg-tools :global(.hse-btn) {
+			width: 100%;
+		}
+
 	}
 </style>

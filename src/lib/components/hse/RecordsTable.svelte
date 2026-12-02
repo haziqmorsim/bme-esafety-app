@@ -4,6 +4,7 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import PhotoThumb from '$lib/components/hse/PhotoThumb.svelte';
 	import PhotoCompareModal from '$lib/components/hse/PhotoCompareModal.svelte';
+	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { formatDMY, formatDMYTime, isIsoDate } from '$lib/hse/dates';
 	import { hseProfile } from '$lib/hse/context';
 	import { photoChecks, loadPhotoChecks, canReviewPhotos } from '$lib/hse/photo-check';
@@ -11,7 +12,7 @@
 	/**
 	 * @type {{
 	 *   rows: any[], cols: any[], title?: string, loading?: boolean, error?: string,
-	 *   initial?: number, empty?: string, actions?: any, statusClass?: (v: any) => string,
+	 *   pageSize?: number, empty?: string, actions?: any, statusClass?: (v: any) => string,
 	 *   photoCheck?: string
 	 * }}
 	 */
@@ -21,16 +22,32 @@
 		title = 'Recent Records',
 		loading = false,
 		error = '',
-		initial = 6,
+		pageSize = 20,
 		empty = 'No records yet for this site and area.',
 		actions = undefined,
 		photoCheck = '',
 		statusClass = (v) => (/open|pending|overdue|unsatisfactory/i.test(String(v)) ? 'bad' : /closed|lifted|approved|active|satisfactory|submitted/i.test(String(v)) ? 'ok' : 'info')
 	} = $props();
 
-	let shown = $state(0);
-	const limit = $derived(shown || initial);
-	const visible = $derived(rows.slice(0, limit));
+	let page = $state(1);
+	let card = $state();
+	const visible = $derived(pageSlice(rows, page, pageSize));
+
+	const listKey = $derived(`${rows.length}:${rows[0]?.id ?? ''}`);
+	$effect(() => {
+		listKey;
+		page = 1;
+	});
+
+	function changedPage() {
+		const top = card?.getBoundingClientRect().top ?? 0;
+		if (top < 0) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+
+	// date and time columns stay on one line
+	const DATE_KEYS = /^(date|time|due|when|issued|validfrom|validto|expiry)$/i;
+	const ONE_LINE = /^(\d{2}-\d{2}-\d{4}( \d{2}:\d{2}(:\d{2})?)?|\d{4}-\d{2}(-\d{2})?|\d{1,2}:\d{2}(\s?[AP]M)?)$/i;
+	const oneLine = (col, text) => Boolean(col.nowrap) || DATE_KEYS.test(col.key) || ONE_LINE.test(String(text).trim());
 
 	const canReview = $derived(Boolean(photoCheck) && canReviewPhotos($hseProfile));
 	const checks = $derived(canReview ? ($photoChecks[photoCheck] ?? {}) : {});
@@ -55,10 +72,10 @@
 	}
 </script>
 
-<section class="hse-card records">
+<section class="hse-card records" bind:this={card}>
 	<div class="head">
 		<h3 class="hse-card-title">
-			<History size={18} /> {title} <span class="count">{rows.length} total</span>
+			<History size={18} /> {title}
 			{#if pendingCount}
 				<span class="flag-count"><TriangleAlert size={13} /> {pendingCount} similar photo{pendingCount === 1 ? '' : 's'} to review</span>
 			{/if}
@@ -74,7 +91,7 @@
 			<thead>
 				<tr>
 					{#each cols as col (col.key)}
-						<th class:num={col.type === 'num'}>{col.label}</th>
+						<th class:num={col.type === 'num'} class:datecol={oneLine(col, '')}>{col.label}</th>
 					{/each}
 					{#if actions}<th>Action</th>{/if}
 				</tr>
@@ -93,7 +110,7 @@
 					{#each visible as row, i (row.id ?? i)}
 						<tr class="row-in" style="--i:{i}">
 							{#each cols as col (col.key)}
-								<td class:num={col.type === 'num'}>
+								<td class:num={col.type === 'num'} class:photo={col.type === 'photo'} class:clipcol={col.clip} class:datecell={oneLine(col, '')}>
 									{#if col.type === 'photo'}
 										{@const list = row[col.key] ?? []}
 										{@const check = checks[String(row.id)]}
@@ -122,7 +139,7 @@
 										<span class="hse-tag {statusClass(row[col.key])}">{value(row, col)}</span>
 									{:else}
 										{@const text = value(row, col)}
-										<span class:clip={col.clip} class:nowrap={/^\d{4}-\d{2}(-\d{2})?$/.test(text)}>{text}</span>
+										<span class:clip={col.clip} class:nowrap={oneLine(col, text)}>{text}</span>
 										{#if col.sub && col.sub(row)}<div class="sub">{col.sub(row)}</div>{/if}
 									{/if}
 								</td>
@@ -137,17 +154,8 @@
 		</table>
 	</div>
 
-	{#if rows.length > initial}
-		<div class="more-bar">
-			{#if limit < rows.length}
-				<button type="button" class="hse-btn ghost sm" onclick={() => (shown = Math.min(rows.length, limit + 20))}>
-					Show more ({rows.length - limit} left)
-				</button>
-			{/if}
-			{#if limit > initial}
-				<button type="button" class="hse-btn ghost sm" onclick={() => (shown = 0)}>Show less</button>
-			{/if}
-		</div>
+	{#if !(loading && !rows.length)}
+		<Pagination bind:page totalItems={rows.length} {pageSize} onchange={changedPage} />
 	{/if}
 </section>
 
@@ -162,16 +170,6 @@
 
 	.head h3 {
 		margin-bottom: 12px;
-	}
-
-	.count {
-		margin-left: 4px;
-		padding: 2px 9px;
-		border-radius: 999px;
-		background: var(--brand-tint);
-		color: var(--link);
-		font-size: 12px;
-		font-weight: 800;
 	}
 
 	.flag-count {
@@ -235,6 +233,18 @@
 		}
 	}
 
+	.records {
+		scroll-margin-top: 80px;
+	}
+
+	th.datecol {
+		min-width: 92px;
+	}
+
+	td.photo {
+		white-space: nowrap;
+	}
+
 	.thumbs {
 		display: inline-flex;
 		align-items: center;
@@ -272,14 +282,30 @@
 
 	.row-in {
 		animation: hse-rise 0.35s var(--ease) both;
-		animation-delay: calc(var(--i) * 30ms);
+		animation-delay: calc(min(var(--i), 10) * 25ms);
 	}
 
-	.more-bar {
-		display: flex;
-		justify-content: center;
-		gap: 8px;
-		margin-top: 12px;
+	@media (max-width: 767px) {
+		td:not(.num):not(.photo):not(.actions):not(.datecell) {
+			min-width: 132px;
+		}
+
+		td.clipcol:not(.num):not(.photo):not(.actions):not(.datecell) {
+			min-width: 210px;
+		}
+
+		.clip {
+			max-width: 260px;
+		}
+
+		td.photo {
+			min-width: 72px;
+			white-space: normal;
+		}
+
+		.sim-alert {
+			margin: 6px 0 0;
+		}
 	}
 
 	@media (prefers-reduced-motion: reduce) {

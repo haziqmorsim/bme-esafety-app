@@ -106,13 +106,46 @@
 	}
 
 	@media (max-width: 640px) {
+		.target {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 10px;
+			padding: 12px;
+		}
+
+		.site {
+			flex-wrap: wrap;
+			row-gap: 4px;
+		}
+
+		.site strong {
+			flex-basis: 100%;
+			font-size: 14px;
+			line-height: 1.35;
+		}
+
+		.missing {
+			align-items: flex-start;
+			font-size: 13px !important;
+			line-height: 1.35;
+		}
+
+		.missing :global(svg) {
+			flex-shrink: 0;
+			margin-top: 2px;
+			color: var(--danger);
+		}
+
 		.area {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 6px;
 			width: 100%;
-			justify-content: space-between;
 		}
 
 		select {
-			flex: 1;
+			width: 100%;
+			min-width: 0;
 			min-height: 44px;
 			font-size: 16px;
 		}

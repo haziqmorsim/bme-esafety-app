@@ -507,8 +507,8 @@
 
 	const GROUPS = [
 		{ key: 'daily', label: 'Daily Submissions' },
-		{ key: 'reports', label: 'Reports & Monitoring' },
-		{ key: 'legacy', label: 'Legacy e-Forms' }
+		{ key: 'reports', label: 'Reports & Monitoring' }
+		// { key: 'legacy', label: 'Legacy e-Forms' }
 	];
 
 	const sectionRoute = (s) => `/osh/e-${s.key.toLowerCase()}`;

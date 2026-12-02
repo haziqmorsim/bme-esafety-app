@@ -166,7 +166,7 @@
 			]}
 		/>
 	{:else}
-		<div class="hse-grid-3">
+		<div class="hse-kpis three">
 			{#each [['Latest Daily Manhours', stats.daily], ['Cumulative Monthly', stats.month], ['Safe Manhours w/o LTI', stats.safe]] as [label, value], i (label)}
 				<div class="hse-kpi {i === 2 ? 'good' : ''}" style="--i:{i}">
 					<b use:countUp={value}>{value.toLocaleString('en-MY')}</b>

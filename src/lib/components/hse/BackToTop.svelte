@@ -56,8 +56,8 @@
 
 	@media (max-width: 767px) {
 		.to-top {
-			right: 82px;
-			bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+			right: 72px;
+			bottom: calc(17px + env(safe-area-inset-bottom, 0px));
 			width: 40px;
 			height: 40px;
 		}

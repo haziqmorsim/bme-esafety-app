@@ -8,6 +8,7 @@
 	import { selectedSite, selectedArea, ALL_SITES } from '$lib/hse/context';
 	import { exportRows, exportCsv, exportExcel, exportPdf, flatten, categoryCounts } from '$lib/hse/export';
 	import DateInput from '$lib/components/hse/DateInput.svelte';
+	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { toast } from '$lib/stores/toast';
 
 	onMount(async () => {
@@ -51,7 +52,13 @@
 	const data = $derived(exportRows(scoped, keys));
 	const counts = $derived(Object.entries(categoryCounts(data)).sort((a, b) => b[1] - a[1]));
 	const max = $derived(Math.max(1, ...counts.map((c) => c[1])));
-	const preview = $derived(data.slice(0, 100).map(flatten));
+	let previewPage = $state(1);
+	const preview = $derived(pageSlice(data, previewPage, 20).map(flatten));
+	const previewKey = $derived(`${data.length}:${mod}`);
+	$effect(() => {
+		previewKey;
+		previewPage = 1;
+	});
 	const name = $derived(
 		`Boilermech-HSE-${mod.replace(/\W+/g, '-')}-${$selectedSite === ALL_SITES ? 'All-Sites' : $selectedSite.replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 10)}`
 	);
@@ -120,7 +127,7 @@
 	</section>
 
 	<section class="hse-card">
-		<h2>Preview {data.length > 100 ? '(first 100)' : ''}</h2>
+		<h2>Preview</h2>
 		<div class="hse-table-wrap preview">
 			<table class="hse-table">
 				<thead><tr>{#each ['Module', 'ID', 'Date', 'Site', 'Area', 'Status', 'Classification', 'Category', 'Description'] as h (h)}<th>{h}</th>{/each}</tr></thead>
@@ -128,7 +135,7 @@
 					{#each preview as r, i (i)}
 						<tr>
 							{#each ['Module', 'ID', 'Date', 'Site', 'Area', 'Status', 'Classification', 'Category', 'Description'] as h (h)}
-								<td class:clip={h === 'Description'}>{r[h] || '-'}</td>
+								<td class:clip={h === 'Description'} class:nowrap={h === 'Date'}>{r[h] || '-'}</td>
 							{/each}
 						</tr>
 					{:else}
@@ -137,6 +144,7 @@
 				</tbody>
 			</table>
 		</div>
+		<Pagination bind:page={previewPage} totalItems={data.length} pageSize={20} />
 		<p class="hse-hint note">Photos are not embedded in exports; exports are not a database backup (use Audit, Backup &amp; Setup for that).</p>
 	</section>
 </div>
@@ -196,9 +204,8 @@
 		}
 	}
 
-	.preview {
-		max-height: 420px;
-		overflow: auto;
+	.preview td {
+		min-width: 90px;
 	}
 
 	.clip {

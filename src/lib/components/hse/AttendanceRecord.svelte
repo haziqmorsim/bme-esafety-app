@@ -227,9 +227,6 @@
 				</div>
 			</div>
 		</div>
-		<p class="records" aria-live="polite">
-			Showing <b>{paginated.length}</b> of <b>{rows.length}</b> records
-		</p>
 	</div>
 
 	{#if errorMsg}
@@ -279,7 +276,7 @@
 		</table>
 	</div>
 
-	<Pagination bind:page={currentPage} totalItems={rows.length} {pageSize} showSummary={false} hideIfSinglePage={false} />
+	<Pagination bind:page={currentPage} totalItems={rows.length} {pageSize} />
 </section>
 
 <style>
@@ -317,16 +314,6 @@
 
 	.filter-date::-webkit-calendar-picker-indicator {
 		cursor: pointer;
-	}
-
-	.records {
-		margin: 0;
-		color: var(--muted);
-		font-size: 12px;
-	}
-
-	.records b {
-		color: var(--ink);
 	}
 
 	.wda-table th.center,
@@ -383,7 +370,10 @@
 			min-width: 0;
 		}
 
-		/* Each record becomes a small card on phones */
+		.wda-table {
+			min-width: 0;
+		}
+
 		.wda-table thead {
 			display: none;
 		}
@@ -394,6 +384,10 @@
 		.wda-table td {
 			display: block;
 			width: 100%;
+		}
+
+		.wda-table .empty {
+			text-align: center;
 		}
 
 		.wda-table tbody tr:not(.empty-row) {

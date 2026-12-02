@@ -15,6 +15,7 @@
 	import { prefill, takePrefill } from '$lib/hse/prefill';
 	import { toast } from '$lib/stores/toast';
 	import { formatDMYTime } from '$lib/hse/dates';
+	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 
 	onMount(async () => {
 		if (!(await requireUser())) return;
@@ -109,7 +110,19 @@
 		)
 	);
 	const approved = $derived(all.filter((h) => h.status === 'Approved').length);
-	let limit = $state(20);
+	const PAGE_SIZE = 20;
+	let page = $state(1);
+	let listEl = $state();
+	const pageRows = $derived(pageSlice(rows, page, PAGE_SIZE));
+	const listKey = $derived(`${rows.length}:${rows[0]?.id ?? ''}`);
+	$effect(() => {
+		listKey;
+		page = 1;
+	});
+
+	function pageChanged() {
+		if ((listEl?.getBoundingClientRect().top ?? 0) < 0) listEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
 
 	async function approve(h) {
 		try {
@@ -215,11 +228,11 @@
 
 	{#if $loadErrors.haz}<p class="hse-notice danger">{$loadErrors.haz}</p>{/if}
 
-	<div class="list">
+	<div class="list" bind:this={listEl}>
 		{#if $loadState.haz !== 'ready' && !all.length}
 			{#each [0, 1, 2] as i (i)}<div class="hse-card"><span class="hse-skeleton" style="display:block;height:60px"></span></div>{/each}
 		{:else}
-			{#each rows.slice(0, limit) as h, i (h.id)}
+			{#each pageRows as h, i (h.id)}
 				<article class="hazard" style="--i:{Math.min(i, 8)}">
 					<div class="top">
 						<b>{h.title}</b>
@@ -243,8 +256,8 @@
 			{:else}
 				<div class="hse-card"><p class="hse-empty">No records match.</p></div>
 			{/each}
-			{#if rows.length > limit}
-				<button type="button" class="hse-btn ghost" onclick={() => (limit += 20)}>Show more ({rows.length - limit} left)</button>
+			{#if rows.length}
+				<Pagination bind:page totalItems={rows.length} pageSize={PAGE_SIZE} onchange={pageChanged} />
 			{/if}
 		{/if}
 	</div>
@@ -308,6 +321,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 10px;
+		scroll-margin-top: 80px;
 	}
 
 	.hazard {

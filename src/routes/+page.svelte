@@ -10,6 +10,7 @@
 	import { requireUser } from '$lib/auth-guard';
 	import ChartBox from '$lib/components/hse/ChartBox.svelte';
 	import AttendanceRecord from '$lib/components/hse/AttendanceRecord.svelte';
+	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { countUp } from '$lib/actions/countUp';
 	import { records, loadModules, filterBySite, loadErrors } from '$lib/hse/data';
 	import { selectedSite, selectedArea, hseProfile, ALL_SITES } from '$lib/hse/context';
@@ -41,6 +42,8 @@
 	const today = $derived(mytToday($clock));
 
 	const actions = $derived(openActions({ uauc, inc, swo }));
+	let actionPage = $state(1);
+	const actionRows = $derived(pageSlice(actions, actionPage, 20));
 	const overdue = $derived(actions.filter((a) => a.due && a.due < today));
 	const pending = $derived(haz.filter((h) => h.status === 'Pending HSE Review'));
 	const insights = $derived(hazardInsights(haz, uauc, inc));
@@ -76,16 +79,17 @@
 <div class="hse-page">
 	<section class="hse-card welcome">
 		<span class="logo-tile"><img src="/images/bme-logo.png" alt="Boilermech" /></span>
-		<div class="welcome-text">
+		<div>
 			<h1>HSE Management System</h1>
-			<p>
-				Welcome, <b>{$hseProfile?.name ?? '…'}</b> · {dateLabel} · AI assistant:
-				<span class="hse-tag {$aiStatus.configured ? 'ok' : 'info'}">{$aiStatus.configured ? 'connected' : 'rule-based'}</span>
-				· Storage: <span class="hse-tag ok">shared database</span>
-			</p>
-			<!-- <p class="site-line">
-				Showing <b>{site === ALL_SITES ? 'all sites' : site}</b>{area !== 'All Areas' ? ` · ${area}` : ''}
-			</p> -->
+			<div class="hse-welcome">
+				<p>Welcome, <b>{$hseProfile?.name ?? '…'}</b></p>
+				<p>{dateLabel}</p>
+				<p>AI assistant:	<span class="hse-tag {$aiStatus.configured ? 'ok' : 'info'}">{$aiStatus.configured ? 'connected' : 'rule-based'}</span></p>
+				<p>Storage: <span class="hse-tag ok">shared database</span></p>
+				<!-- <p class="site-line">
+					Showing <b>{site === ALL_SITES ? 'all sites' : site}</b>{area !== 'All Areas' ? ` · ${area}` : ''}
+				</p> -->
+			</div>
 		</div>
 	</section>
 
@@ -168,7 +172,7 @@
 					<table class="hse-table">
 						<thead><tr><th>Source</th><th>Action</th><th>Due</th></tr></thead>
 						<tbody>
-							{#each actions.slice(0, 8) as a, i (i)}
+							{#each actionRows as a, i (i)}
 								<tr>
 									<td><a href={a.href}>{a.source}</a></td>
 									<td>{a.text}</td>
@@ -178,7 +182,7 @@
 						</tbody>
 					</table>
 				</div>
-				{#if actions.length > 8}<p class="hse-hint more">Showing 8 of {actions.length}.</p>{/if}
+				<Pagination bind:page={actionPage} totalItems={actions.length} pageSize={20} itemLabel="actions" />
 			{:else}
 				<p class="hse-empty">No outstanding corrective actions.</p>
 			{/if}
@@ -353,9 +357,6 @@
 		font-weight: 800;
 	}
 
-	.more {
-		margin-top: 8px;
-	}
 
 	@media (max-width: 900px) {
 		.today {

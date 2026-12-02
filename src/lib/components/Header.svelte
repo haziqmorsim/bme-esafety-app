@@ -160,18 +160,22 @@
 	}
 
 	.brand-name {
+		overflow: hidden;
 		font-size: 16px;
 		font-weight: 800;
 		letter-spacing: 0.04em;
 		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 
 	.brand-sub {
+		overflow: hidden;
 		margin-top: 3px;
 		color: rgba(255, 255, 255, 0.78);
 		font-size: 11.5px;
 		font-weight: 500;
 		white-space: nowrap;
+		text-overflow: ellipsis;
 	}
 
 	.right {
@@ -265,7 +269,9 @@
 		}
 
 		.brand {
+			flex: 1 1 auto;
 			gap: 8px;
+			margin-right: 4px;
 		}
 
 		.logo-tile {
@@ -302,9 +308,13 @@
 		}
 	}
 
-	@media (max-width: 380px) {
+	@media (max-width: 400px) {
 		.brand-sub {
 			display: none;
+		}
+
+		.brand-name {
+			font-size: 14px;
 		}
 	}
 </style>
