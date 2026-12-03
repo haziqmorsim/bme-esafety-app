@@ -15,8 +15,8 @@
 
 	const allLabel = $derived(tr('All Projects', $language));
 	const options = $derived([
-		...(allowAll ? [{ value: ALL_SITES, label: allLabel }] : []),
-		...$projectOptions.map((p) => ({ value: p.name, label: projectLabel(p) }))
+		...(allowAll ? [{ key: '__all__', value: ALL_SITES, label: allLabel }] : []),
+		...$projectOptions.map((p, i) => ({ key: `${p.id ?? p.name}-${i}`, value: p.name, label: projectLabel(p) }))
 	]);
 	const current = $derived(options.find((o) => o.value === $selectedSite)?.label ?? $selectedSite);
 	const matches = $derived(
@@ -95,7 +95,7 @@
 		<ChevronDown size={16} class="chev" />
 		{#if opened}
 			<ul id="{id}-list" class="list" role="listbox">
-				{#each matches as option, i (option.value)}
+				{#each matches as option, i (option.key)}
 					<li role="option" aria-selected={option.value === $selectedSite}>
 						<button
 							type="button"
