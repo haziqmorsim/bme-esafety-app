@@ -192,8 +192,6 @@
 	<section class="hse-card">
 		<div class="toolbar">
 			<button type="button" class="hse-btn navy" onclick={() => (draft = blank())}><Plus size={16} /> New Project</button>
-			<button type="button" class="hse-btn" class:navy={view === 'cards'} class:ghost={view !== 'cards'} onclick={() => (view = 'cards')}><LayoutGrid size={16} /> Card View</button>
-			<button type="button" class="hse-btn" class:navy={view === 'timeline'} class:ghost={view !== 'timeline'} onclick={() => (view = 'timeline')}><GanttChart size={16} /> Timeline View</button>
 		</div>
 		<div class="filters">
 			<label class="search"><Search size={15} /><input class="hse-input" placeholder="Search projects or personnel" bind:value={query} oninput={() => (page = 1)} /></label>
@@ -207,6 +205,11 @@
 			</select>
 		</div>
 	</section>
+
+	<div class="view-toggle">
+		<button type="button" class="hse-btn" class:navy={view === 'cards'} class:ghost={view !== 'cards'} onclick={() => (view = 'cards')}><LayoutGrid size={16} /> Card View</button>
+		<button type="button" class="hse-btn" class:navy={view === 'timeline'} class:ghost={view !== 'timeline'} onclick={() => (view = 'timeline')}><GanttChart size={16} /> Timeline View</button>
+	</div>
 
 	{#if loading}
 		<p class="hse-hint">Loading projects…</p>
@@ -328,10 +331,21 @@
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
 
+    .hse-btn.sm {
+        width: 50%;
+    }
+
 	.toolbar,
 	.filters {
 		display: flex;
 		flex-wrap: wrap;
+		gap: 10px;
+	}
+
+	.view-toggle {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
 		gap: 10px;
 	}
 
@@ -525,5 +539,9 @@
 		.person-grid.four {
 			grid-template-columns: minmax(0, 1fr);
 		}
+
+        .view-toggle .hse-btn {
+            width: 48%;
+        }
 	}
 </style>
