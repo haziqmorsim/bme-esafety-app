@@ -2,15 +2,22 @@
 	import { tick } from 'svelte';
 	import { fly, scale } from 'svelte/transition';
 	import { goto } from '$app/navigation';
-	import Bot from '@lucide/svelte/icons/bot';
 	import X from '@lucide/svelte/icons/x';
-	import SendHorizontal from '@lucide/svelte/icons/send-horizontal';
+	import Maximize2 from '@lucide/svelte/icons/maximize-2';
+	import Minimize2 from '@lucide/svelte/icons/minimize-2';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import TableIcon from '@lucide/svelte/icons/table';
+	import FileBadge from '@lucide/svelte/icons/file-badge';
+	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+	import GraduationCap from '@lucide/svelte/icons/graduation-cap';
+	import Siren from '@lucide/svelte/icons/siren';
+	import Search from '@lucide/svelte/icons/search';
 	import FileSpreadsheet from '@lucide/svelte/icons/file-spreadsheet';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Download from '@lucide/svelte/icons/download';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
-	import { respond, words, checkAiStatus, aiStatus, QUICK_PROMPTS } from '$lib/hse/assistant';
+	import { respond, words, checkAiStatus, aiStatus, QUICK_TILES } from '$lib/hse/assistant';
+	import { hseProfile } from '$lib/hse/context';
 	import { createRecord, MODULES } from '$lib/hse/data';
 	import { selectedSite, selectedArea } from '$lib/hse/context';
 	import { setPrefill } from '$lib/hse/prefill';
@@ -18,6 +25,7 @@
 	import { toast } from '$lib/stores/toast';
 
 	let open = $state(false);
+	let expanded = $state(false);
 	let lang = $state('auto');
 	let input = $state('');
 	let busy = $state(false);
@@ -27,6 +35,19 @@
 	let field = $state();
 
 	const w = $derived(words(lang === 'ms' ? 'ms' : 'en'));
+	const bm = $derived(lang === 'ms');
+	const greeting = $derived.by(() => {
+		const hour = new Date().getHours();
+		if (bm) return hour < 12 ? 'Selamat pagi' : hour < 19 ? 'Selamat petang' : 'Selamat malam';
+		return hour < 12 ? 'Good morning' : hour < 19 ? 'Good afternoon' : 'Good evening';
+	});
+	const TIPS = {
+		en: ['Report unsafe conditions to your supervisor.', 'Keep emergency access routes clear.', 'Review safety requirements before starting work.'],
+		ms: ['Laporkan keadaan tidak selamat kepada penyelia.', 'Pastikan laluan kecemasan tidak terhalang.', 'Semak keperluan keselamatan sebelum memulakan kerja.']
+	};
+	const tip = $derived(TIPS[bm ? 'ms' : 'en'][Math.floor(Date.now() / 86400000) % 3]);
+	const TILE_ICONS = { uauc: TableIcon, ptw: FileBadge, insp: ClipboardCheck, trn: GraduationCap, inc: Siren, all: Search };
+	const PREVIEW_COLS = ['Module', 'ID', 'Date', 'Site', 'Area', 'Status', 'Classification'];
 
 	async function toggle() {
 		open = !open;
@@ -119,8 +140,13 @@
 		if (message?.table && action.kind === 'export') exportTable(message.table, action.format);
 	}
 
+	function tableData(table) {
+		if (table.byModule) return exportRows(table.byModule, Object.keys(table.byModule));
+		return exportRows({ [table.module]: table.rows }, [table.module]);
+	}
+
 	function exportTable(table, format) {
-		const data = exportRows({ [table.module]: table.rows }, [table.module]);
+		const data = tableData(table);
 		const name = `Boilermech-${table.label.replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 10)}`;
 		if (format === 'xlsx') exportExcel(data, name).catch(() => toast.error('Excel export failed. Try CSV.'));
 		else if (format === 'pdf') {
@@ -129,10 +155,16 @@
 	}
 
 	function preview(table) {
-		return exportRows({ [table.module]: table.rows.slice(0, 8) }, [table.module]).map(flatten);
+		return tableData(table).slice(0, 8).map(flatten);
+	}
+
+	function tableCount(table) {
+		return table.byModule ? Object.values(table.byModule).reduce((n, l) => n + l.length, 0) : table.rows.length;
 	}
 
 	function reset() {
+		if (busy) return;
+		if (messages.length && !confirm(bm ? 'Kosongkan perbualan ini?' : 'Clear this conversation?')) return;
 		messages = [];
 	}
 
@@ -143,41 +175,50 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="assistant noprint">
+<div class="assistant noprint" data-no-translate>
 	{#if open}
 		<div
 			id="hse-assistant"
 			class="panel"
+			class:expanded
 			role="dialog"
-			aria-label={w.title}
+			aria-label="SIAGA"
 			transition:scale={{ duration: 220, start: 0.9, opacity: 0 }}
 		>
 			<header class="head">
-				<span class="bot"><Bot size={20} /></span>
-				<div class="title">
-					<b>{w.title}</b>
-					<!-- <small>{$aiStatus.configured ? 'AI connected' : 'Rule-based mode'}</small> -->
-				</div>
+				<img class="mascot" src="/images/siaga.png" alt="" />
+				<b class="title">SIAGA</b>
 				<div class="lang" role="group" aria-label="Language">
 					{#each [['auto', 'Auto'], ['en', 'EN'], ['ms', 'BM']] as [key, label] (key)}
 						<button type="button" class:on={lang === key} onclick={() => (lang = key)}>{label}</button>
 					{/each}
 				</div>
-				<button type="button" class="icon" onclick={reset} aria-label="Clear conversation" title="Clear conversation"><RotateCcw size={16} /></button>
-				<button type="button" class="icon" onclick={() => (open = false)} aria-label="Close assistant"><X size={18} /></button>
+				<button type="button" class="icon" onclick={() => (expanded = !expanded)} aria-label="Expand or restore" title="Expand or restore">
+					{#if expanded}<Minimize2 size={15} />{:else}<Maximize2 size={15} />{/if}
+				</button>
+				<button type="button" class="icon" onclick={reset} aria-label="Clear conversation" title="Clear conversation"><RotateCcw size={15} /></button>
+				<button type="button" class="icon" onclick={() => (open = false)} aria-label="Close assistant"><X size={17} /></button>
 			</header>
 
 			<div class="msgs" bind:this={list} aria-live="polite">
-				<div class="m a" in:fly={{ y: 8, duration: 200 }}>
-					{w.hello}
-					<div class="chips">
-						{#each QUICK_PROMPTS as chip (chip)}
-							<button type="button" title={chip} onclick={() => ask(chip)}>
-									<Sparkles size={14} aria-hidden="true" />
-									<span class="chip-text">{chip}</span>
-								</button>
-						{/each}
-					</div>
+				<div class="welcome" in:fly={{ y: 8, duration: 200 }}>
+					<strong>{greeting}! 👋</strong>
+					<p>{bm ? 'Saya SIAGA, pembantu HSE anda.' : 'I’m SIAGA, your HSE assistant.'}</p>
+					<small>
+						{#if $aiStatus.configured}
+							{bm ? 'Pembantu rekod HSE dengan AI' : 'HSE record assistant with AI'}
+						{:else}
+							{bm ? 'Pembantu berasaskan rekod HSE' : 'HSE record-based assistant'}
+						{/if}
+						{#if $hseProfile} · {$hseProfile.name}{/if}
+					</small>
+				</div>
+				<div class="tip">💡 {tip}</div>
+				<div class="tiles">
+					{#each QUICK_TILES as [key, prompt, en, ms] (key)}
+						{@const Icon = TILE_ICONS[key]}
+						<button type="button" onclick={() => ask(prompt)} disabled={busy}><Icon size={20} /><span>{bm ? ms : en}</span></button>
+					{/each}
 				</div>
 
 				{#each messages as m, i (i)}
@@ -188,17 +229,17 @@
 							{@const rows = preview(m.table)}
 							<div class="tbl">
 								<table>
-									<thead><tr>{#each ['Date', 'Site', 'Status', 'Category', 'Description'] as h (h)}<th>{h}</th>{/each}</tr></thead>
+									<thead><tr>{#each PREVIEW_COLS as h (h)}<th>{h}</th>{/each}</tr></thead>
 									<tbody>
 										{#each rows as r, j (j)}
-											<tr><td>{r.Date}</td><td>{r.Site}</td><td>{r.Status || '-'}</td><td>{r.Category || '-'}</td><td>{String(r.Description).slice(0, 60)}</td></tr>
+											<tr>{#each PREVIEW_COLS as h (h)}<td>{String(r[h] ?? '-').slice(0, 40) || '-'}</td>{/each}</tr>
 										{/each}
 									</tbody>
 								</table>
 							</div>
-							{#if m.table.rows.length > 8}<small class="note">Showing 8 of {m.table.rows.length}. Download for the full list.</small>{/if}
+							{#if tableCount(m.table) > 8}<small class="note">{bm ? `Memaparkan 8 daripada ${tableCount(m.table)}. Muat turun untuk senarai penuh.` : `Showing 8 of ${tableCount(m.table)}. Download for the full list.`}</small>{/if}
 							<div class="acts">
-								<button type="button" onclick={() => exportTable(m.table, 'xlsx')}><FileSpreadsheet size={14} /> Excel</button>
+								<button type="button" onclick={() => exportTable(m.table, 'xlsx')}><FileSpreadsheet size={14} /> Download Excel</button>
 								<button type="button" onclick={() => exportTable(m.table, 'pdf')}><FileText size={14} /> PDF + Graph</button>
 								<button type="button" onclick={() => exportTable(m.table, 'csv')}><Download size={14} /> CSV</button>
 							</div>
@@ -215,10 +256,7 @@
 						{#if m.chips?.length}
 							<div class="chips">
 								{#each m.chips as chip (chip)}
-									<button type="button" title={chip} onclick={() => ask(chip)}>
-									<Sparkles size={14} aria-hidden="true" />
-									<span class="chip-text">{chip}</span>
-								</button>
+									<button type="button" title={chip} onclick={() => ask(chip)}><Sparkles size={13} aria-hidden="true" /> <span>{chip}</span></button>
 								{/each}
 							</div>
 						{/if}
@@ -226,19 +264,26 @@
 				{/each}
 
 				{#if busy}
-					<div class="m a typing" aria-label={w.thinking}><span></span><span></span><span></span></div>
+					<div class="m a typing" aria-label={w.thinking}><i></i><i></i><i></i></div>
 				{/if}
 			</div>
 
 			<form class="ask" onsubmit={(e) => { e.preventDefault(); ask(); }}>
-				<input bind:this={field} bind:value={input} placeholder={w.placeholder} autocomplete="off" aria-label="Message" />
-				<button type="submit" disabled={busy || !input.trim()} aria-label={w.send}><SendHorizontal size={18} /></button>
+				<input
+					bind:this={field}
+					bind:value={input}
+					placeholder={bm ? 'Terangkan bahaya, insiden atau tanya soalan…' : 'Describe a hazard, incident or ask a question…'}
+					autocomplete="off"
+					aria-label="Message"
+				/>
+				<button type="submit" disabled={busy || !input.trim()}>{bm ? 'Hantar' : 'Send'}</button>
 			</form>
 		</div>
 	{/if}
 
-	<button type="button" class="fab" class:open onclick={toggle} aria-expanded={open} aria-controls="hse-assistant" aria-label="HSE Assistant">
-		{#if open}<X size={22} />{:else}<Bot size={24} />{/if}
+	<button type="button" class="fab" class:open onclick={toggle} aria-expanded={open} aria-controls="hse-assistant" aria-label="HSE Assistant SIAGA">
+		<img class="mascot" src="/images/siaga.png" alt="" />
+		<span>SIAGA</span>
 	</button>
 </div>
 
@@ -250,123 +295,110 @@
 		z-index: 80;
 		display: inline-flex;
 		align-items: center;
-		gap: 8px;
-		min-height: 54px;
-		padding: 0 20px;
+		gap: 10px;
+		min-height: 58px;
+		padding: 6px 22px 6px 8px;
 		border: 2px solid rgba(255, 255, 255, 0.35);
 		border-radius: 999px;
-		background: linear-gradient(120deg, var(--bm-blue), var(--bm-navy));
+		background: linear-gradient(120deg, #0f4c5c, #0b2039);
 		color: #ffffff;
-		font-size: 15px;
+		font-size: 17px;
 		font-weight: 800;
-		box-shadow: 0 10px 26px rgba(5, 46, 86, 0.32);
-		animation:
-			fab-in 0.5s var(--ease) both,
-			hse-pulse 2.2s 1s 2;
+		letter-spacing: 0.02em;
+		box-shadow: 0 10px 26px rgba(5, 32, 58, 0.35);
 		transition:
 			transform 0.2s var(--ease),
-			box-shadow 0.2s ease;
+			box-shadow 0.2s var(--ease);
 	}
 
 	.fab:hover:not(:disabled) {
-		background: linear-gradient(120deg, var(--bm-blue), var(--bm-navy));
-		transform: translateY(-3px);
-		box-shadow: 0 14px 32px rgba(5, 46, 86, 0.38);
+		transform: translateY(-2px);
+		background: linear-gradient(120deg, #136077, #0b2039);
+		box-shadow: 0 14px 30px rgba(5, 32, 58, 0.42);
 	}
 
 	.fab.open {
-		width: 54px;
-		padding: 0;
+		opacity: 0.9;
 	}
 
-	@keyframes fab-in {
-		from {
-			opacity: 0;
-			transform: translateY(20px) scale(0.8);
-		}
+	.mascot {
+		width: 42px;
+		height: 42px;
+		border-radius: 50%;
+		object-fit: cover;
+		background: #ffffff;
 	}
 
 	.panel {
 		position: fixed;
 		right: 18px;
-		bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-		z-index: 80;
+		bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+		z-index: 85;
 		display: flex;
 		flex-direction: column;
-		width: min(420px, calc(100vw - 24px));
-		height: min(600px, calc(100dvh - 170px));
+		width: min(470px, calc(100vw - 24px));
+		height: min(680px, calc(100dvh - 120px));
 		overflow: hidden;
-		border: 1px solid var(--line);
+		border: 1px solid var(--line-soft);
 		border-radius: 18px;
 		background: var(--surface);
-		box-shadow: 0 22px 65px rgba(3, 37, 70, 0.3);
-		transform-origin: bottom right;
+		box-shadow: 0 24px 60px rgba(5, 32, 58, 0.32);
+	}
+
+	.panel.expanded {
+		top: calc(var(--header-h) + 16px);
+		left: max(16px, calc(var(--sidebar-w, 0px) + 16px));
+		width: auto;
+		height: auto;
 	}
 
 	.head {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 10px 10px 10px 12px;
-		border-bottom: 3px solid var(--bm-cyan);
-		background: linear-gradient(105deg, var(--chrome-from), var(--chrome-mid));
+		padding: 12px 14px;
+		border-bottom: 3px solid #18b39b;
+		background: linear-gradient(120deg, #0b2039, #124c5d);
 		color: #ffffff;
 	}
 
-	.bot {
-		display: grid;
-		place-items: center;
+	.head .mascot {
 		width: 36px;
 		height: 36px;
-		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.14);
 	}
 
 	.title {
-		display: flex;
-		flex-direction: column;
 		flex: 1;
-		margin: 4px 0;
-		min-width: 0;
-		line-height: 1.15;
-	}
-
-	.title b {
 		font-size: 18px;
+		letter-spacing: 0.02em;
 	}
-
-	/* .title small {
-		color: #9fe3f1;
-		font-size: 12px;
-		font-weight: normal;
-	} */
 
 	.lang {
-		display: inline-flex;
-		gap: 2px;
-		padding: 2px;
-		border: 1px solid rgba(255, 255, 255, 0.3);
-		border-radius: 8px;
+		display: flex;
+		gap: 3px;
 	}
 
 	.lang button {
-		min-height: 24px;
-		padding: 0 6px;
-		border: 0;
-		border-radius: 6px;
+		min-height: 26px;
+		padding: 0 7px;
+		border: 1px solid rgba(255, 255, 255, 0.45);
+		border-radius: 5px;
 		background: transparent;
 		color: #ffffff;
 		font-size: 11px;
+		font-weight: 700;
 	}
 
 	.lang button.on {
-		background: var(--bm-cyan);
-		color: #052e56;
+		border-color: #c64d4d;
+		background: #c64d4d;
 	}
 
 	.icon {
-		width: 32px;
-		height: 32px;
+		display: grid;
+		place-items: center;
+		width: 30px;
+		height: 30px;
 		padding: 0;
 		border: 0;
 		border-radius: 8px;
@@ -380,180 +412,197 @@
 	}
 
 	.msgs {
+		display: flex;
 		flex: 1;
+		flex-direction: column;
+		gap: 10px;
+		padding: 14px;
 		overflow-y: auto;
-		padding: 12px;
-		background: var(--mist);
-		overscroll-behavior: contain;
+		background: var(--page-bg, #f4f7fb);
+	}
+
+	.welcome {
+		padding: 14px 16px;
+		border: 1px solid var(--line-soft);
+		border-radius: 14px;
+		background: var(--surface);
+	}
+
+	.welcome strong {
+		color: var(--heading);
+		font-size: 16px;
+	}
+
+	.welcome p {
+		margin: 6px 0;
+		color: var(--ink);
+		font-size: 15px;
+	}
+
+	.welcome small {
+		color: var(--muted);
+		font-size: 12.5px;
+	}
+
+	.tip {
+		padding: 10px 12px;
+		border-radius: 10px;
+		background: rgba(24, 179, 155, 0.12);
+		color: var(--ink);
+		font-size: 13px;
+	}
+
+	.tiles {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 8px;
+	}
+
+	.tiles button {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		min-height: 70px;
+		padding: 10px 6px;
+		border: 1px solid var(--line-soft);
+		border-radius: 12px;
+		background: var(--surface);
+		color: var(--ink);
+		font-size: 12.5px;
+		font-weight: 600;
+	}
+
+	.tiles button :global(svg) {
+		color: #18a08b;
+	}
+
+	.tiles button:hover:not(:disabled) {
+		border-color: #18b39b;
+		background: rgba(24, 179, 155, 0.07);
 	}
 
 	.m {
 		max-width: 92%;
-		margin: 0 0 10px;
-		padding: 9px 12px;
-		border-radius: 14px;
-		font-size: 13px;
+		padding: 10px 12px;
+		border-radius: 12px;
+		font-size: 13.5px;
 		line-height: 1.45;
-		white-space: pre-wrap;
-		overflow-wrap: anywhere;
 	}
 
 	.m p {
 		margin: 0;
+		white-space: pre-wrap;
 	}
 
 	.m.a {
+		align-self: flex-start;
 		border: 1px solid var(--line-soft);
-		border-top-left-radius: 4px;
 		background: var(--surface);
 		color: var(--ink);
 	}
 
 	.m.u {
-		margin-left: auto;
-		border-top-right-radius: 4px;
-		background: var(--fill);
+		align-self: flex-end;
+		background: #0b2039;
 		color: #ffffff;
 	}
 
-	.acts {
+	.acts,
+	.chips {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
 		margin-top: 8px;
-		white-space: normal;
 	}
 
-	.chips {
-		display: flex;
-		flex-direction: column;
-		align-items: stretch;
-		gap: 6px;
-		margin-top: 10px;
-		white-space: normal;
-	}
-
-	.acts button {
+	.acts button,
+	.chips button {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
 		min-height: 30px;
 		padding: 0 10px;
-		border: 1px solid var(--fill);
-		border-radius: 8px;
-		background: var(--fill);
+		border: 0;
+		border-radius: 7px;
+		background: #0b2039;
 		color: #ffffff;
 		font-size: 12px;
+		font-weight: 700;
 	}
 
 	.acts button.ghost {
-		background: var(--surface);
-		color: var(--heading);
-		border-color: var(--line);
+		border: 1px solid var(--line);
+		background: transparent;
+		color: var(--ink);
 	}
 
 	.chips button {
-		display: flex;
-		align-items: center;
-		justify-content: flex-start;
-		gap: 9px;
-		width: 100%;
-		min-height: 36px;
-		padding: 7px 12px;
 		border: 1px solid var(--line);
-		border-radius: 10px;
-		background: var(--surface-tint);
-		color: var(--link);
-		font-size: 13px;
+		background: var(--surface);
+		color: var(--ink);
 		font-weight: 600;
-		line-height: 1.3;
-		text-align: left;
-		transition:
-			border-color 0.15s var(--ease),
-			background 0.15s var(--ease),
-			transform 0.15s var(--ease);
-	}
-
-	.chips button :global(svg) {
-		flex: none;
-		color: var(--bm-cyan);
-	}
-
-	.chip-text {
-		flex: 1;
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-
-	.chips button:hover:not(:disabled),
-	.chips button:focus-visible {
-		border-color: var(--bm-blue);
-		background: var(--brand-tint);
-		transform: translateX(2px);
 	}
 
 	.tbl {
-		max-height: 220px;
+		max-width: 100%;
 		margin-top: 8px;
-		overflow: auto;
-		border-radius: 8px;
-		white-space: normal;
+		overflow-x: auto;
 	}
 
 	.tbl table {
-		min-width: 460px;
+		min-width: 420px;
 		border-collapse: collapse;
-		font-size: 11px;
+		font-size: 11.5px;
 	}
 
 	.tbl th {
-		position: sticky;
-		top: 0;
-		padding: 5px 6px;
-		background: var(--table-head);
+		padding: 5px 7px;
+		background: #0b2039;
 		color: #ffffff;
 		text-align: left;
+		white-space: nowrap;
 	}
 
 	.tbl td {
-		padding: 5px 6px;
+		padding: 5px 7px;
 		border-bottom: 1px solid var(--line-soft);
+		white-space: nowrap;
 	}
 
 	.note {
 		display: block;
-		margin-top: 4px;
+		margin-top: 6px;
 		color: var(--muted);
+		font-size: 11.5px;
 	}
 
 	.typing {
-		display: inline-flex;
+		display: flex;
 		gap: 4px;
 	}
 
-	.typing span {
+	.typing i {
 		width: 7px;
 		height: 7px;
 		border-radius: 50%;
-		background: var(--bm-blue);
-		animation: dots 1.1s infinite ease-in-out;
+		background: var(--muted);
+		animation: dot 1s infinite ease-in-out;
 	}
 
-	.typing span:nth-child(2) {
+	.typing i:nth-child(2) {
 		animation-delay: 0.15s;
 	}
 
-	.typing span:nth-child(3) {
+	.typing i:nth-child(3) {
 		animation-delay: 0.3s;
 	}
 
-	@keyframes dots {
-		0%,
-		80%,
-		100% {
-			transform: translateY(0);
-			opacity: 0.45;
-		}
-		40% {
-			transform: translateY(-5px);
-			opacity: 1;
+	@keyframes dot {
+		50% {
+			opacity: 0.3;
+			transform: translateY(-3px);
 		}
 	}
 
@@ -567,62 +616,65 @@
 
 	.ask input {
 		flex: 1;
-		min-width: 0;
 		min-height: 42px;
 		padding: 0 12px;
 		border: 1px solid var(--line);
-		border-radius: 12px;
+		border-radius: 10px;
 		background: var(--surface);
 		color: var(--ink);
 		font-size: 14px;
 	}
 
 	.ask input:focus {
-		border-color: var(--bm-blue);
-		box-shadow: var(--ring);
-		outline: none;
+		outline: 2px solid #18b39b;
+		outline-offset: 0;
 	}
 
 	.ask button {
-		width: 44px;
-		min-height: 42px;
-		padding: 0;
-		border-radius: 12px;
-		background: var(--bm-blue);
+		min-width: 70px;
+		border: 0;
+		border-radius: 10px;
+		background: #11806f;
+		color: #ffffff;
+		font-weight: 800;
 	}
 
-	@media (max-width: 767px) {
+	.ask button:disabled {
+		opacity: 0.55;
+	}
+
+	@media (max-width: 1023px) {
+		.panel.expanded {
+			left: 12px;
+		}
+	}
+
+	@media (max-width: 640px) {
 		.fab {
 			right: 12px;
-			bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-			width: 50px;
-			height: 50px;
 			min-height: 50px;
-			padding: 0;
-			justify-content: center;
+			padding: 4px 16px 4px 5px;
+			font-size: 15px;
 		}
 
-		.fab.open {
-			width: 50px;
+		.mascot {
+			width: 38px;
+			height: 38px;
 		}
 
 		.panel {
 			right: 8px;
 			left: 8px;
-			bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+			bottom: calc(74px + env(safe-area-inset-bottom, 0px));
 			width: auto;
-			height: min(72dvh, 620px);
+			height: calc(100dvh - var(--header-h) - 100px);
 		}
 
-		.ask input {
-			font-size: 16px;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.fab,
-		.typing span {
-			animation: none;
+		.panel.expanded {
+			top: calc(var(--header-h) + 8px);
+			left: 8px;
+			right: 8px;
+			bottom: calc(74px + env(safe-area-inset-bottom, 0px));
 		}
 	}
 </style>

@@ -119,6 +119,15 @@ export function words(lang) {
 	return TX[lang === 'ms' ? 'ms' : 'en'];
 }
 
+export const QUICK_TILES = [
+	['uauc', 'Show UAUC records', 'UAUC', 'UAUC'],
+	['ptw', 'Show PTW records', 'PTW', 'PTW'],
+	['insp', 'Show inspection records', 'Inspections', 'Pemeriksaan'],
+	['trn', 'Show training records', 'Training', 'Latihan'],
+	['inc', 'Show incident records', 'Incidents', 'Insiden'],
+	['all', 'Show all HSE records', 'All records', 'Semua rekod']
+];
+
 export const QUICK_PROMPTS = [
 	'What is due today?',
 	'How many open UAUC?',
@@ -311,8 +320,8 @@ async function dueTodayAnswer(lang) {
 	const settings = get(appSettings);
 	const checks = [
 		['tbm', 'tbm', 'Toolbox Meeting', '/hse/tbm'],
-		['ppe', 'ppe', 'Daily PPE Checklist', '/hse/ppe'],
-		['hk', 'hkp', 'Housekeeping', '/hse/hkp']
+		['ppe', 'ppe', 'Weekly PPE Checklist', '/hse/ppe'],
+		['hk', 'hkp', 'Housekeeping Inspection', '/hse/hkp']
 	];
 	const lines = [];
 	const actions = [];
@@ -356,6 +365,32 @@ async function dataAnswer(t, module, lang) {
 	return msg(text, {
 		table: list.length ? { module, label, rows: list } : null,
 		actions: [navAction(MODULE_PAGE[module], `${words(lang).open} ${label}`)]
+	});
+}
+
+async function allRecordsAnswer(t, lang) {
+	const site = get(selectedSite);
+	const area = get(selectedArea);
+	const keys = ['tbm', 'ptw', 'ppe', 'hk', 'inc', 'swo', 'uauc', 'insp', 'trn'];
+	const lists = await Promise.all(keys.map((k) => loadModule(k)));
+	const time = timeFilter(t, mytToday());
+	let total = 0;
+	const lines = [];
+	const rows = {};
+	keys.forEach((k, i) => {
+		let list = filterBySite(lists[i], site, area).filter((r) => !r.deletedAt);
+		if (time) list = list.filter((r) => time.test(r.date));
+		rows[k] = list;
+		total += list.length;
+		if (list.length) lines.push(`• ${MODULES[k].label}: ${list.length}`);
+	});
+	const where = `${site === ALL_SITES ? (lang === 'ms' ? 'semua projek' : 'all projects') : site}${area !== ALL_AREAS ? ' / ' + area : ''}`;
+	const head =
+		lang === 'ms'
+			? `Semua rekod HSE${time ? ` (${time.label})` : ''} — ${total} rekod · ${where}.`
+			: `All HSE records${time ? ` (${time.label})` : ''} — ${total} record${total === 1 ? '' : 's'} · ${where}.`;
+	return msg(`${head}${lines.length ? '\n' + lines.join('\n') : ''}`, {
+		table: total ? { module: 'all', label: 'All HSE Records', rows: [], byModule: rows } : null
 	});
 }
 
@@ -516,6 +551,7 @@ export async function respond(input, history = [], langSetting = 'auto') {
 		return hazardAnswer(text, lang);
 	}
 
+	if (/\b(all (hse )?records|semua rekod)\b/i.test(text)) return allRecordsAnswer(text, lang);
 	if (module && RE.data.test(text)) return dataAnswer(text, module, lang);
 
 	const page = detectPage(text);

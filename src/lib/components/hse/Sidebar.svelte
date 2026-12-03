@@ -11,13 +11,15 @@
 	/** @type {{ open?: boolean, onclose?: () => void }} */
 	let { open = false, onclose } = $props();
 
-	const items = $derived(navFor(Boolean($hseProfile?.isAdmin), Boolean($hseProfile?.isAdminDept)));
+	const items = $derived(
+		navFor(Boolean($hseProfile?.isAdmin), Boolean($hseProfile?.isAdminDept), Boolean($hseProfile?.isPortal))
+	);
 	const path = $derived($page.url.pathname);
 
 	let expanded = $state({});
 
 	function groupActive(item) {
-		return isActive(item.href, path) || (item.children ?? []).some((c) => isActive(c.href, path));
+		return isActive(item.href, path) || (item.children ?? []).some((c) => groupActive(c));
 	}
 
 	function isOpen(item) {
@@ -42,66 +44,69 @@
 	<button type="button" class="scrim" aria-label="Close menu" onclick={() => onclose?.()}></button>
 {/if}
 
+{#snippet entry(item, depth)}
+	{@const Icon = item.icon}
+	{@const cd = countdown(item.deadline)}
+	{@const hasChildren = (item.children ?? []).length > 0}
+	<div class="row">
+		<a
+			href={item.href}
+			class="link"
+			class:child={depth > 0}
+			class:grandchild={depth > 1}
+			class:active={exact(item.href)}
+			class:within={!exact(item.href) && groupActive(item)}
+			aria-current={exact(item.href) ? 'page' : undefined}
+			onclick={() => {
+				if (hasChildren && !isOpen(item)) toggle(item);
+				onclose?.();
+			}}
+		>
+			<Icon size={depth ? 16 : 18} />
+			<span class="label">
+				<span>{item.label}</span>
+				{#if cd}
+					<span class="countdown" class:over={cd.over} class:soon={cd.soon} title="{cd.label} · deadline {cd.deadline}">
+						<span class="dot"></span>{cd.text}
+					</span>
+				{/if}
+			</span>
+		</a>
+		{#if hasChildren}
+			<button
+				type="button"
+				class="caret"
+				class:small={depth > 0}
+				aria-label="{isOpen(item) ? 'Collapse' : 'Expand'} {item.label}"
+				aria-expanded={isOpen(item)}
+				onclick={() => toggle(item)}
+			>
+				{#if isOpen(item)}
+					<ChevronDown size={16} />
+				{:else}
+					<ChevronLeft size={16} />
+				{/if}
+			</button>
+		{/if}
+	</div>
+
+	{#if hasChildren && isOpen(item)}
+		<div class="children" class:deep={depth > 0} transition:slide={{ duration: 220 }}>
+			{#each item.children as child (child.href)}
+				{@render entry(child, depth + 1)}
+			{/each}
+		</div>
+	{/if}
+{/snippet}
+
 <aside id="hse-sidebar" class="sidebar" class:open aria-label="HSE modules">
 	<nav>
 		{#each items as item, i (item.href)}
-			{@const Icon = item.icon}
-			{@const cd = countdown(item.deadline)}
-			{@const hasChildren = (item.children ?? []).length > 0}
+			{#if item.group}
+				<div class="nav-group" style="--i:{i}">{item.group}</div>
+			{/if}
 			<div class="group" style="--i:{i}">
-				<div class="row">
-					<a
-						href={item.href}
-						class="link"
-						class:active={exact(item.href)}
-						class:within={!exact(item.href) && groupActive(item)}
-						aria-current={exact(item.href) ? 'page' : undefined}
-						onclick={() => onclose?.()}
-					>
-						<Icon size={18} />
-						<span class="label">
-							<span>{item.label}</span>
-							{#if cd}
-								<span class="countdown" class:over={cd.over} class:soon={cd.soon} title="{cd.label} · deadline {cd.deadline}">
-									<span class="dot"></span>{cd.text}
-								</span>
-							{/if}
-						</span>
-					</a>
-					{#if hasChildren}
-						<button
-							type="button"
-							class="caret"
-							aria-label="{isOpen(item) ? 'Collapse' : 'Expand'} {item.label}"
-							aria-expanded={isOpen(item)}
-							onclick={() => toggle(item)}
-						>
-							{#if isOpen(item)}
-								<ChevronDown size={16} />
-							{:else}
-								<ChevronLeft size={16} />
-							{/if}
-						</button>
-					{/if}
-				</div>
-
-				{#if hasChildren && isOpen(item)}
-					<div class="children" transition:slide={{ duration: 220 }}>
-						{#each item.children as child (child.href)}
-							{@const ChildIcon = child.icon}
-							<a
-								href={child.href}
-								class="link child"
-								class:active={isActive(child.href, path)}
-								aria-current={isActive(child.href, path) ? 'page' : undefined}
-								onclick={() => onclose?.()}
-							>
-								<ChildIcon size={16} />
-								<span class="label"><span>{child.label}</span></span>
-							</a>
-						{/each}
-					</div>
-				{/if}
+				{@render entry(item, 0)}
 			</div>
 		{/each}
 	</nav>
@@ -120,7 +125,7 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding: 10px 0 14px;
-		background: linear-gradient(165deg, var(--side-from), var(--side-mid) 65%, var(--side-to));
+		background: linear-gradient(135deg, #0b2039 50%, #124c5d);
 		box-shadow: 4px 0 20px rgba(5, 46, 86, 0.1);
 		scrollbar-width: thin;
 		scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
@@ -244,6 +249,38 @@
 	.link.child.active {
 		font-weight: 800;
 		color: #ffffff;
+	}
+
+	.link.grandchild {
+		padding-top: 7px;
+		padding-bottom: 7px;
+		font-size: 12.5px;
+	}
+
+	.children.deep {
+		margin-left: 20px;
+	}
+
+	.caret.small {
+		top: 4px;
+		width: 26px;
+		height: 26px;
+	}
+
+	.nav-group {
+		margin: 14px 0 4px;
+		padding: 0 18px;
+		color: rgba(255, 255, 255, 0.62);
+		font-size: 10.5px;
+		font-weight: 800;
+		letter-spacing: 0.18em;
+		text-transform: uppercase;
+		animation: side-in 0.35s var(--ease) both;
+		animation-delay: calc(var(--i) * 25ms);
+	}
+
+	.nav-group:first-child {
+		margin-top: 6px;
 	}
 
 	.countdown {

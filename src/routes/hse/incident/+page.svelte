@@ -7,7 +7,7 @@
 	import { requireUser } from '$lib/auth-guard';
 	import FieldGrid from '$lib/components/hse/FieldGrid.svelte';
 	import SubmitTarget from '$lib/components/hse/SubmitTarget.svelte';
-	import PhotoCapture from '$lib/components/hse/PhotoCapture.svelte';
+	import PhotoPicker from '$lib/components/hse/PhotoPicker.svelte';
 	import ChartBox from '$lib/components/hse/ChartBox.svelte';
 	import RecordsTable from '$lib/components/hse/RecordsTable.svelte';
 	import { countUp } from '$lib/actions/countUp';
@@ -48,7 +48,7 @@
 	});
 	let form = $state(blank());
 	let area = $state('');
-	let photo = $state(null);
+	let photos = $state([]);
 	let saving = $state(false);
 	let filled = $state([]);
 
@@ -104,11 +104,11 @@
 			requireSite($selectedSite);
 			if (form.due && form.due < form.date) throw new Error('The target completion date cannot be before the incident date.');
 			saving = true;
-			const photoPaths = photo ? await uploadImages('inc', [photo.blob]) : [];
+			const photoPaths = await uploadImages('inc', photos);
 			const record = await createRecord('inc', { ...form, site: $selectedSite, area, photoPaths });
 			toast.success(`Investigation report submitted (${record.cls}).`);
 			form = blank();
-			photo = null;
+			photos = [];
 			filled = [];
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
@@ -130,12 +130,7 @@
 </script>
 
 <div class="hse-page">
-	<div class="hse-head">
-		<div>
-			<h1>Incident / Accident Investigation Report</h1>
-			<p class="hse-sub">Investigation details, root cause and corrective actions, with LTI tracking.</p>
-		</div>
-	</div>
+	<h2 class="hse-title">Incident / Accident Investigation Report</h2>
 
 	<section class="hse-card accent-cyan">
 		<h2 class="hse-card-title"><Gauge size={18} /> Lost Time Injury (LTI) & Frequency Rate</h2>
@@ -167,24 +162,27 @@
 			<p class="cls">Classification: <span class="hse-tag {clsTone(cls)}">{cls}</span></p>
 		</div>
 		<div class="hse-form-section">
-			<p class="hse-form-label"><Camera size={14} /> Photo Evidence</p>
-			<PhotoCapture bind:value={photo} title="Incident Photo" />
+			<p class="hse-form-label"><Camera size={14} /> Attachment(s)</p>
+			<PhotoPicker bind:value={photos} />
 		</div>
 		<button class="hse-btn red lg block" disabled={saving || !canSubmit}>
 			<Send size={17} /> {saving ? 'Submitting…' : 'Submit Investigation Report'}
 		</button>
 	</form>
 
-	<div class="hse-grid-2">
-		<section class="hse-card" style="--i:1"><ChartBox build={(P) => CHARTS.inc(D, P)[0]} label="Severity breakdown" /></section>
-		<section class="hse-card" style="--i:2"><ChartBox build={(P) => CHARTS.inc(D, P)[1]} label="Monthly incident trend" /></section>
-	</div>
+	{#if $hseProfile?.isAdmin}
+		<div class="hse-grid-2">
+			<section class="hse-card" style="--i:1"><ChartBox build={(P) => CHARTS.inc(D, P)[0]} label="Severity breakdown" /></section>
+			<section class="hse-card" style="--i:2"><ChartBox build={(P) => CHARTS.inc(D, P)[1]} label="Monthly incident trend" /></section>
+		</div>
+	{/if}
 
 	<RecordsTable
 		rows={D.inc}
 		loading={$loadState.inc !== 'ready'}
 		error={$loadErrors.inc}
 		statusClass={clsTone}
+		exportName="Incident Report"
 		cols={[
 			{ key: 'cls', label: 'Class', type: 'status' },
 			{ key: 'itype', label: 'Incident Type', sub: (r) => (r.injsev && r.injsev !== 'None' ? r.injsev : '') },
@@ -192,7 +190,7 @@
 			{ key: 'vname', label: 'Person Involved' },
 			{ key: 'desc', label: 'Description', clip: true },
 			{ key: 'actionStatus', label: 'Action', sub: (r) => (r.due ? `Due ${formatDMY(r.due)}` : '') },
-			{ key: 'photos', label: 'Photo', type: 'photo' }
+			{ key: 'photos', label: 'Attachment(s)', type: 'photo' }
 		]}
 	>
 		{#snippet actions(row)}

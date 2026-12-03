@@ -28,14 +28,14 @@
 		height: 40px;
 		padding: 0;
 		overflow: hidden;
-		border: 1px solid rgba(255, 255, 255, 0.28);
+		border: 1px solid var(--hd-line, rgba(255, 255, 255, 0.28));
 		border-radius: 50%;
-		background: rgba(255, 255, 255, 0.08);
-		color: #ffffff;
+		background: var(--hd-chip, rgba(255, 255, 255, 0.08));
+		color: var(--hd-ink, #ffffff);
 	}
 
 	.theme-toggle:hover:not(:disabled) {
-		background: rgba(255, 255, 255, 0.18);
+		background: var(--hd-chip-hover, rgba(255, 255, 255, 0.18));
 	}
 
 	.icon {
@@ -60,7 +60,7 @@
 	.dark .sun {
 		transform: translateY(0) rotate(0);
 		opacity: 1;
-		color: #ffd166;
+		color: var(--hd-sun, #ffd166);
 	}
 
 	.dark .moon {

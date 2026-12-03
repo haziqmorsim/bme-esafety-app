@@ -144,7 +144,7 @@
 		{
 			key: 'PPE',
 			group: 'daily',
-			title: 'Daily PPE Checklist',
+			title: 'Weekly PPE Checklist',
 			module: 'ppe',
 			extra: 'project_no, submit_location',
 			location: true,
@@ -167,7 +167,7 @@
 		{
 			key: 'HKP',
 			group: 'daily',
-			title: 'Housekeeping',
+			title: 'Housekeeping Inspection',
 			module: 'hk',
 			extra: 'project_no, submit_location',
 			location: true,

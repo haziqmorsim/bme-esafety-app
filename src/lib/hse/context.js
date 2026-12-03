@@ -6,7 +6,8 @@ import { appSettings } from '$lib/settings';
 
 export const ALL_SITES = 'All Sites';
 export const ALL_AREAS = 'All Areas';
-export const HSE_ROLES = ['Viewer', 'Submitter', 'Site Admin', 'HSE Admin'];
+export const HSE_ROLES = ['Viewer', 'Submitter', 'Site Admin', 'HSE Admin', 'Subcontractor', 'Project Engineer'];
+export const PTW_PORTAL_ROLES = ['Subcontractor', 'Project Engineer'];
 
 export const hseProfile = writable(null);
 
@@ -35,12 +36,36 @@ function persisted(key, initial) {
 export const selectedSite = persisted('bme-hse-site', ALL_SITES);
 export const selectedArea = persisted('bme-hse-area', ALL_AREAS);
 
-export const siteOptions = derived([appSettings, hseProfile], ([$settings, $profile]) => {
-	const all = $settings.hse_sites ?? [];
-	if (!$profile || $profile.isAdmin || !$profile.sites?.length) return all;
-	const allowed = all.filter((site) => $profile.sites.includes(site));
-	return allowed.length ? allowed : all;
+export const projectList = writable([]);
+
+function isCurrent(start, end, day) {
+	return (!start || String(start).slice(0, 10) <= day) && (!end || String(end).slice(0, 10) >= day);
+}
+
+export function assignedTo(project, profile, day = new Date().toISOString().slice(0, 10)) {
+	if (!project || !profile) return false;
+	const name = String(profile.name ?? '').trim().toLowerCase();
+	const people = [
+		...(project.people ?? []),
+		...(project.additional ?? []).map((p) => ({ ...p, role: 'Additional' }))
+	];
+	return people.some(
+		(p) =>
+			((p.profileId && p.profileId === profile.id) || (name && String(p.name ?? '').trim().toLowerCase() === name)) &&
+			isCurrent(p.start, p.end, day)
+	);
+}
+
+export const projectOptions = derived([projectList, hseProfile, appSettings], ([$projects, $profile, $settings]) => {
+	const list = $projects.length
+		? $projects.filter((p) => p.status !== 'Completed')
+		: ($settings.hse_sites ?? []).map((name) => ({ id: name, code: '', name, people: [], additional: [] }));
+	if (!$profile || $profile.isAdmin) return list;
+	const allowed = list.filter((p) => assignedTo(p, $profile) || ($profile.sites ?? []).includes(p.name));
+	return allowed.length ? allowed : list;
 });
+
+export const siteOptions = derived(projectOptions, ($options) => [...new Set($options.map((p) => p.name))]);
 
 export const areaOptions = derived([appSettings, hseProfile], ([$settings, $profile]) => {
 	const all = $settings.hse_areas ?? [];
@@ -83,6 +108,7 @@ export async function loadHseProfile(user) {
 	const row = data ?? {};
 	const adminDept = hasAdminDepartment(row.department);
 	const role = HSE_ROLES.includes(row.hse_role) ? row.hse_role : 'Submitter';
+	const portal = PTW_PORTAL_ROLES.includes(role);
 	const profile = {
 		id: user.id,
 		email: row.email ?? user.email ?? '',
@@ -91,10 +117,16 @@ export async function loadHseProfile(user) {
 		name: displayName(row, user.email ?? 'User'),
 		department: row.department ?? [],
 		position: row.position ?? '',
-		role: adminDept && role !== 'HSE Admin' ? 'HSE Admin' : role,
-		isAdmin: adminDept || role === 'HSE Admin',
+		role: adminDept && role !== 'HSE Admin' && !portal ? 'HSE Admin' : role,
+		rawRole: role,
+		isAdmin: (adminDept && !portal) || role === 'HSE Admin',
 		isAdminDept: adminDept,
+		isAdministration: adminDept,
+		isHod: role === 'HSE Admin',
 		isSiteAdmin: role === 'Site Admin',
+		isSubcontractor: role === 'Subcontractor',
+		isProjectEngineer: role === 'Project Engineer',
+		isPortal: portal,
 		canSubmit: role !== 'Viewer',
 		sites: Array.isArray(row.hse_sites) ? row.hse_sites : [],
 		areas: Array.isArray(row.hse_areas) ? row.hse_areas : []

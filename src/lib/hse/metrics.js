@@ -160,8 +160,8 @@ export const CHARTS = {
 	},
 
 	ptw: (D, P) => {
-		const S = ['Active', 'Pending', 'Closed'];
-		const ptw = D.ptw ?? [];
+		const S = ['Active', 'Pending', 'Declined', 'Closed'];
+		const ptw = (D.ptw ?? []).map((r) => ({ ...r, status: r.status === 'Pending Project Engineer' ? 'Pending' : r.status }));
 		return [
 			cfg(
 				'bar',
@@ -289,9 +289,12 @@ export const CHARTS = {
 			cfg(
 				'bar',
 				k,
-				[ds('Completion %', k.map((x) => Math.round((sum(g[x], (r) => r.attendees) / Math.max(1, sum(g[x], (r) => r.enrolled))) * 100)), P.navy, { borderRadius: 6 })],
-				'Training Completion Rate (%)',
-				{ scales: { y: { min: 0, max: 100 } } }
+				[
+					ds('Attended', k.map((x) => sum(g[x], (r) => r.attendees)), P.navy, { borderRadius: 6 }),
+					ds('Sessions', k.map((x) => g[x].length), P.cyan, { borderRadius: 6 })
+				],
+				'Training Attendance & Sessions per Topic',
+				{ scales: { y: { beginAtZero: true } } }
 			),
 			cfg(
 				'bar',

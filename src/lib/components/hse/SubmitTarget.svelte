@@ -20,9 +20,9 @@
 <div class="target" class:warn={noSite}>
 	<div class="site">
 		<Building2 size={16} />
-		<span>Site</span>
+		<span>Project</span>
 		{#if noSite}
-			<strong class="missing"><TriangleAlert size={14} /> Select a specific site at the top of the page</strong>
+			<strong class="missing"><TriangleAlert size={14} /> Select a specific project in the page banner</strong>
 		{:else}
 			<strong>{$selectedSite}</strong>
 		{/if}

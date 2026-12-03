@@ -35,7 +35,7 @@ MODULES = {
         "flag_on": ["duplicate", "reused"],
     },
     "ppe": {
-        "label": "Daily PPE Checklist",
+        "label": "Weekly PPE Checklist",
         "table": "ppe_submissions",
         "bucket": "ppe_uploads",
         "date_col": "activity_date",
@@ -44,7 +44,7 @@ MODULES = {
         "flag_on": ["duplicate", "reused"],
     },
     "hk": {
-        "label": "Housekeeping",
+        "label": "Housekeeping Inspection",
         "table": "hkp_submissions",
         "bucket": "hkp_uploads",
         "date_col": "activity_date",

@@ -1,4 +1,6 @@
 import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
+import FolderKanban from '@lucide/svelte/icons/folder-kanban';
+import BadgeCheck from '@lucide/svelte/icons/badge-check';
 import Users from '@lucide/svelte/icons/users';
 import FileBadge from '@lucide/svelte/icons/file-badge';
 import HardHat from '@lucide/svelte/icons/hard-hat';
@@ -11,6 +13,15 @@ import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 import GraduationCap from '@lucide/svelte/icons/graduation-cap';
 import ShieldCheck from '@lucide/svelte/icons/shield-check';
 import FileChartColumn from '@lucide/svelte/icons/file-chart-column';
+import Plane from '@lucide/svelte/icons/plane';
+import FilePenLine from '@lucide/svelte/icons/file-pen-line';
+import Receipt from '@lucide/svelte/icons/receipt';
+import Wallet from '@lucide/svelte/icons/wallet';
+import Inbox from '@lucide/svelte/icons/inbox';
+import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business';
+import Stamp from '@lucide/svelte/icons/stamp';
+import ListChecks from '@lucide/svelte/icons/list-checks';
+import BookOpenCheck from '@lucide/svelte/icons/book-open-check';
 import Wrench from '@lucide/svelte/icons/wrench';
 import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 import Download from '@lucide/svelte/icons/download';
@@ -22,19 +33,22 @@ import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 import History from '@lucide/svelte/icons/history';
 
 export const NAV = [
-	{ href: '/', label: 'Dashboard', icon: LayoutDashboard, keywords: ['dashboard', 'home', 'overview', 'papan pemuka', 'utama'] },
+	{ href: '/', label: 'Dashboard', icon: LayoutDashboard, group: 'WORKSPACE', keywords: ['dashboard', 'home', 'overview', 'papan pemuka', 'utama'] },
+	{ href: '/projects', label: 'Project Management', icon: FolderKanban, admin: true, keywords: ['project management', 'projects', 'project command centre', 'pengurusan projek'] },
+	{ href: '/sss-certification', label: 'SSS Certification Register', icon: BadgeCheck, admin: true, keywords: ['sss certification', 'sho certification', 'certification register', 'cidb', 'validity'] },
 	{
 		href: '/hse/tbm',
 		label: 'Toolbox Meeting',
 		icon: Users,
+		group: 'FIELD OPERATIONS',
 		deadline: 'tbm',
-		keywords: ['toolbox', 'tbm', 'tool box', 'manhour', 'manpower', 'mesyuarat'],
+		keywords: ['toolbox', 'tbm', 'tool box', 'manhour', 'manpower', 'mesyuarat', 'taklimat'],
 		children: [
 			{ href: '/hse/ptw', label: 'Permit To Work (PTW)', icon: FileBadge, keywords: ['permit', 'ptw', 'permit to work', 'permit kerja'] }
 		]
 	},
-	{ href: '/hse/ppe', label: 'Daily PPE Checklist', icon: HardHat, deadline: 'ppe', keywords: ['ppe', 'personal protective', 'helmet', 'harness', 'kelengkapan'] },
-	{ href: '/hse/hkp', label: 'Housekeeping', icon: BrushCleaning, deadline: 'hkp', keywords: ['hkp', 'kebersihan', 'kemas'] },
+	{ href: '/hse/ppe', label: 'Weekly PPE Checklist', icon: HardHat, deadline: 'ppe', keywords: ['ppe', 'personal protective', 'helmet', 'harness', 'weekly ppe', 'kelengkapan'] },
+	{ href: '/hse/hkp', label: 'Housekeeping Inspection', icon: BrushCleaning, deadline: 'hkp', keywords: ['hkp', 'housekeeping', 'kebersihan', 'kemas'] },
 	{ href: '/submission-history', label: 'Submission History', icon: History, keywords: ['submission history', 'my submissions', 'history', 'past submissions', 'sejarah', 'penghantaran saya'] },
 	{
 		href: '/hse/report-day',
@@ -47,14 +61,48 @@ export const NAV = [
 			{ href: '/hse/uauc', label: 'UAUC Observation Report', icon: Eye, keywords: ['uauc', 'unsafe act', 'unsafe condition', 'observation', 'rectification'] }
 		]
 	},
-	{ href: '/hse/inspection', label: 'HSE Inspection', icon: ClipboardCheck, deadline: 'inspection', keywords: ['inspection', 'checklist', 'forklift', 'crane', 'grinder', 'welding', 'harness inspection', 'pemeriksaan'] },
+	{ href: '/hse/inspection', label: 'HSE Inspection', icon: ClipboardCheck, deadline: 'inspection', keywords: ['inspection', 'checklist', 'forklift', 'crane', 'grinder', 'welding', 'harness inspection', 'first aid', 'spill kit', 'pemeriksaan'] },
 	{ href: '/hse/training', label: 'HSE Training', icon: GraduationCap, deadline: 'training', keywords: ['training', 'course', 'niosh', 'induction', 'latihan'] },
 	{ href: '/hse/she-audit', label: 'SHE Audit', icon: ShieldCheck, deadline: 'she-audit', keywords: ['she audit', 'audit checklist', 'monthly audit', 'audit'] },
-	{ href: '/hse/monthly-report', label: 'HSE Monthly Report', icon: FileChartColumn, keywords: ['monthly report', 'report generator', 'ltifr report', 'laporan bulanan'] },
+	{ href: '/hse/monthly-report', label: 'HSE Monthly Report', icon: FileChartColumn, group: 'REPORTING & MANAGEMENT', keywords: ['monthly report', 'report generator', 'ltifr report', 'she monthly report', 'laporan bulanan'] },
+	{
+		href: '/travel',
+		label: 'Travel & Claims',
+		icon: Plane,
+		keywords: ['travel', 'claims', 'perjalanan', 'tuntutan'],
+		children: [
+			{
+				href: '/travel/applications',
+				label: 'Applications',
+				icon: FilePenLine,
+				keywords: ['travel applications', 'permohonan'],
+				children: [
+					{ href: '/travel/trf', label: 'Travel Requisition Form', icon: Plane, keywords: ['trf', 'travel requisition', 'travel request', 'business trip'] },
+					{ href: '/travel/claims', label: 'Claims', icon: Receipt, keywords: ['claim', 'site allowance', 'mileage', 'toll', 'tuntutan'] },
+					{ href: '/travel/sss-expenses', label: 'SSS Expenses Request', icon: Wallet, keywords: ['sss expenses', 'sss expense', 'room rental', 'home leave', 'flight'] },
+					{ href: '/travel/my-submissions', label: 'My Submissions', icon: Inbox, keywords: ['my travel submissions', 'my claims', 'travel status'] }
+				]
+			},
+			{
+				href: '/travel/management',
+				label: 'Management',
+				icon: BriefcaseBusiness,
+				admin: true,
+				keywords: ['travel management'],
+				children: [
+					{ href: '/travel/approvals', label: 'Approval Centre', icon: Stamp, admin: true, keywords: ['approval centre', 'approve travel', 'approve claim', 'hod approval'] },
+					{ href: '/travel/processing', label: 'Administration Processing', icon: ListChecks, admin: true, keywords: ['administration processing', 'process claim', 'processing'] },
+					{ href: '/travel/register', label: 'Travel & Claims Register', icon: BookOpenCheck, admin: true, keywords: ['travel register', 'claims register', 'export travel'] },
+					{ href: '/travel/history', label: 'Approval & Deletion History', icon: History, admin: true, keywords: ['approval history', 'deletion history'] }
+				]
+			}
+		]
+	},
 	{
 		href: '/tools',
 		label: 'Additional Tools',
 		icon: Wrench,
+		group: 'SYSTEM TOOLS',
 		keywords: ['additional tools', 'tools'],
 		children: [
 			{ href: '/tools/hazards', label: 'Hazard Database & Review', icon: TriangleAlert, keywords: ['hazard database', 'hazard review', 'hazards', 'suggestion', 'approve hazard'] },
@@ -68,10 +116,15 @@ export const NAV = [
 	}
 ];
 
-export const NAV_FLAT = NAV.flatMap((item) => [
-	{ ...item, parent: null },
-	...(item.children ?? []).map((child) => ({ ...child, parent: item }))
-]);
+export const PORTAL_NAV = [
+	{ href: '/hse/ptw', label: 'Permit To Work (PTW)', icon: FileBadge, group: 'PTW PORTAL', keywords: ['permit', 'ptw', 'permit to work', 'permit kerja'] }
+];
+
+function flatten(items, parent = null) {
+	return items.flatMap((item) => [{ ...item, parent }, ...flatten(item.children ?? [], item)]);
+}
+
+export const NAV_FLAT = flatten(NAV);
 
 function matches(href, pathname) {
 	if (href === '/') return pathname === '/';
@@ -90,11 +143,28 @@ export function isActive(href, pathname) {
 	return matches(href, pathname);
 }
 
-export function navFor(isAdmin, isAdminDept = false) {
-	return NAV.map((item) => ({
-		...item,
-		children: (item.children ?? []).filter(
-			(child) => (!child.admin || isAdmin) && (!child.adminDept || isAdminDept)
-		)
-	}));
+function allowed(item, isAdmin, isAdminDept) {
+	return (!item.admin || isAdmin) && (!item.adminDept || isAdminDept);
+}
+
+function prune(items, isAdmin, isAdminDept) {
+	return items
+		.filter((item) => allowed(item, isAdmin, isAdminDept))
+		.map((item) => ({ ...item, children: prune(item.children ?? [], isAdmin, isAdminDept) }));
+}
+
+export function navFor(isAdmin, isAdminDept = false, isPortal = false) {
+	if (isPortal) return PORTAL_NAV.map((item) => ({ ...item, children: [] }));
+	return prune(NAV, isAdmin, isAdminDept);
+}
+
+export function canOpen(pathname, profile) {
+	if (!profile) return true;
+	if (profile.isPortal) return pathname === '/hse/ptw' || pathname.startsWith('/hse/ptw/');
+	const item = findNav(pathname);
+	if (!item) return true;
+	for (let x = item; x; x = x.parent ? NAV_FLAT.find((n) => n.href === x.parent.href) : null) {
+		if (!allowed(x, profile.isAdmin, profile.isAdminDept)) return false;
+	}
+	return true;
 }

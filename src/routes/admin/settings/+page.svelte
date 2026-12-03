@@ -206,7 +206,7 @@
 				<div class="deadline-row">
 					<div class="deadline-name">
 						<b>{form.label}</b>
-						<span class="hint">{form.kind === 'monthly' ? 'Monthly' : 'Daily'} · {describeDeadline(rule)}</span>
+						<span class="hint">{form.kind === 'monthly' ? 'Monthly' : form.kind === 'weekly' ? 'Weekly' : 'Daily'} · {describeDeadline(rule)}</span>
 					</div>
 					{#if form.kind === 'monthly'}
 						<label class="mini">

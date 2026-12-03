@@ -7,7 +7,8 @@
 	import Spinner from '$lib/components/Spinner.svelte';
 	import Toast from '$lib/components/Toast.svelte';
 	import Sidebar from '$lib/components/hse/Sidebar.svelte';
-	import SiteAreaBar from '$lib/components/hse/SiteAreaBar.svelte';
+	import PageBanner from '$lib/components/hse/PageBanner.svelte';
+	import CertValidityCard from '$lib/components/hse/CertValidityCard.svelte';
 	import DeadlineBanner from '$lib/components/hse/DeadlineBanner.svelte';
 	import PolicyModal from '$lib/components/hse/PolicyModal.svelte';
 	import BackToTop from '$lib/components/hse/BackToTop.svelte';
@@ -23,7 +24,9 @@
 	import { appSettings, loadSettings, settingsLoaded } from '$lib/settings';
 	import { loadHseProfile, clearHseProfile, hseProfile, reconcileSelection } from '$lib/hse/context';
 	import { clearRecords } from '$lib/hse/data';
-	import { findNav } from '$lib/hse/nav';
+	import { findNav, canOpen } from '$lib/hse/nav';
+	import { loadProjects } from '$lib/hse/projects';
+	import { startDomTranslation } from '$lib/i18n';
 	import Info from '@lucide/svelte/icons/info';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import X from '@lucide/svelte/icons/x';
@@ -94,9 +97,35 @@
 	});
 	const pageTitle = $derived(pageName ? `${pageName} | ${APP_TITLE}` : null);
 
-	const showSiteBar = $derived(
-		path === '/' || path.startsWith('/hse/') || path === '/tools/hazards' || path === '/tools/export'
-	);
+	// Navy page banner (prototype): hero on the Dashboard and Project Management, plain elsewhere.
+	const LEGACY = ['/osh', '/project/', '/admin/project-information', '/admin/user-access', '/admin/departments'];
+	const showBanner = $derived(Boolean(nav) && !LEGACY.some((p) => path.startsWith(p)));
+	const banner = $derived.by(() => {
+		if (path === '/') {
+			return {
+				hero: true,
+				title: 'Engineering safety. Empowering sustainability.',
+				subtitle: 'Connecting our people, projects and performance in one integrated workspace.',
+				picker: false
+			};
+		}
+		if (path === '/projects') {
+			return {
+				hero: true,
+				title: 'Project Command Centre',
+				subtitle: 'Connecting our people, projects and performance in one integrated workspace.',
+				picker: false
+			};
+		}
+		const picker =
+			path.startsWith('/hse/') ||
+			(path.startsWith('/travel/') && path !== '/travel/history') ||
+			path === '/tools/hazards' ||
+			path === '/tools/export' ||
+			path === '/submission-history';
+		return { hero: false, title: nav?.label ?? '', subtitle: '', picker };
+	});
+	const showCert = $derived(path === '/' || path === '/hse/tbm');
 	const deadlineKey = $derived(nav?.deadline ?? null);
 
 	const showAnnouncement = $derived(
@@ -128,7 +157,13 @@
 		}
 		if (profileFor === user.id) return;
 		profileFor = user.id;
-		loadHseProfile(user);
+		loadHseProfile(user).then(() => loadProjects({ force: true }));
+	});
+
+	$effect(() => {
+		const profile = $hseProfile;
+		if (!profile || isAuthPage || mustChangePassword) return;
+		if (!canOpen(path, profile)) goto(profile.isPortal ? '/hse/ptw' : '/', { replaceState: true });
 	});
 
 	$effect(() => {
@@ -215,6 +250,7 @@
 
 	onMount(() => {
 		initAuthStore();
+		const stopTranslation = startDomTranslation();
 
 		navUnsub = navigating.subscribe((nav) => {
 			if (barTimer) clearTimeout(barTimer);
@@ -235,6 +271,7 @@
 				window.removeEventListener(name, markActivity, { capture: true });
 			}
 			document.removeEventListener('visibilitychange', onVisibilityChange);
+			stopTranslation();
 		};
 	});
 
@@ -295,10 +332,13 @@
 			{/if}
 
 			<main class="app-main">
-				{#if signedIn && showSiteBar}
-					<SiteAreaBar />
+				{#if signedIn && showBanner}
+					<PageBanner {...banner} />
 				{/if}
-				{#if signedIn && deadlineKey}
+				{#if signedIn && showCert && $hseProfile && !$hseProfile.isPortal}
+					<CertValidityCard />
+				{/if}
+				{#if signedIn && deadlineKey && !$hseProfile?.isPortal}
 					<DeadlineBanner {deadlineKey} label={nav.label} />
 				{/if}
 				<div class="page-enter" bind:this={pageEl}>

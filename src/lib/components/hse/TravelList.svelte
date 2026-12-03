@@ -1,0 +1,388 @@
+<script>
+	import { onMount } from 'svelte';
+	import Eye from '@lucide/svelte/icons/eye';
+	import Download from '@lucide/svelte/icons/download';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Paperclip from '@lucide/svelte/icons/paperclip';
+	import Modal from '$lib/components/Modal.svelte';
+	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
+	import { hseProfile, selectedSite, ALL_SITES } from '$lib/hse/context';
+	import { photoUrl } from '$lib/hse/data';
+	import { formatDMY, formatDMYTime } from '$lib/hse/dates';
+	import {
+		travelRows,
+		travelState,
+		travelError,
+		loadTravel,
+		allowedTransitions,
+		transitionTravel,
+		amendTravel,
+		deleteTravel,
+		exportTravel,
+		claimTotal,
+		sssTotal,
+		CLAIM_AMOUNTS,
+		SSS_AMOUNTS
+	} from '$lib/hse/travel';
+	import { toast } from '$lib/stores/toast';
+
+	/** @type {{ mode: 'my' | 'approvals' | 'processing' | 'register' }} */
+	let { mode } = $props();
+
+	onMount(() => {
+		loadTravel({ force: true });
+	});
+
+	const profile = $derived($hseProfile);
+	const isAdm = $derived(Boolean(profile?.isAdministration));
+	const isHod = $derived(Boolean(profile?.isHod));
+
+	let query = $state('');
+	let kindFilter = $state('All');
+	let statusFilter = $state('All');
+	let page = $state(1);
+
+	const base = $derived(
+		$travelRows.filter(
+			(r) => !r.deletedAt && ($selectedSite === ALL_SITES || r.site === $selectedSite || mode === 'my')
+		)
+	);
+	const queue = $derived(
+		base.filter((r) => {
+			if (mode === 'my') return r.createdBy === profile?.id;
+			if (mode === 'approvals') {
+				return (isAdm && r.status === 'Pending Admin Review') || (isHod && r.status === 'Pending HOD');
+			}
+			if (mode === 'processing') return ['Approved', 'Processing', 'Completed'].includes(r.status);
+			return true;
+		})
+	);
+	const list = $derived(
+		queue.filter(
+			(r) =>
+				(kindFilter === 'All' || r.kind === kindFilter) &&
+				(statusFilter === 'All' || r.status === statusFilter) &&
+				[r.ref, r.requestor, r.site, r.kind, r.status].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+		)
+	);
+
+	let selectedId = $state(null);
+	const r = $derived($travelRows.find((x) => x.id === selectedId) ?? null);
+	let note = $state('');
+	let busy = $state(false);
+	let editing = $state(null);
+
+	function open(x) {
+		selectedId = x.id;
+		note = '';
+		editing = null;
+	}
+
+	async function act(next) {
+		if (!r || busy) return;
+		if (next === 'Approved' && !confirm(`Confirm approval of ${r.ref}?`)) return;
+		busy = true;
+		try {
+			await transitionTravel(r, next, note);
+			toast.success(`${r.ref}: ${next}.`);
+			note = '';
+			if (mode !== 'my' && mode !== 'register') selectedId = null;
+		} catch (error) {
+			toast.error(error?.message ?? String(error));
+		} finally {
+			busy = false;
+		}
+	}
+
+	function startEdit() {
+		editing = JSON.parse(
+			JSON.stringify({
+				requestor: r.requestor,
+				site: r.site,
+				draft: r.kind === 'TRF' ? { travelAmount: '', leakages: '', ...r.draft } : r.draft,
+				legs: r.legs,
+				extra: r.extra
+			})
+		);
+	}
+
+	const NUMERIC = new Set([...CLAIM_AMOUNTS, ...SSS_AMOUNTS, 'travelAmount', 'leakages']);
+	const editLabel = (k) => (k === 'travelAmount' ? 'Hotel / Travel Cost (RM)' : k === 'leakages' ? 'Leakages (RM)' : k);
+
+	async function saveEdit(event) {
+		event.preventDefault();
+		if (!r || !editing || busy) return;
+		if (r.kind === 'TRF' && (!editing.legs.length || editing.legs.some((l) => !String(l['Project name/no.'] ?? '').trim()))) {
+			return toast.error('Project Name/No. is compulsory for every business trip row.');
+		}
+		if ([...NUMERIC].some((k) => k in editing.draft && Number(editing.draft[k] || 0) < 0)) {
+			return toast.error('Amounts cannot be negative.');
+		}
+		if (!editing.requestor.trim()) return toast.error('Requestor is required.');
+		busy = true;
+		try {
+			const total = r.kind === 'Claim' ? claimTotal(editing.draft) : r.kind === 'SSS Expense' ? sssTotal(editing.draft) : 0;
+			await amendTravel(r, { ...editing, total }, note);
+			toast.success('Amendments saved. The record returns to Pending Admin Review.');
+			editing = null;
+			note = '';
+		} catch (error) {
+			toast.error(error?.message ?? String(error));
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function remove() {
+		if (!r || busy) return;
+		if (!note.trim()) return toast.error('Enter the deletion reason in the comments box.');
+		if (!confirm(`Delete ${r.ref}? It will be kept in the Approval & Deletion History.`)) return;
+		busy = true;
+		try {
+			await deleteTravel(r, note);
+			toast.success(`${r.ref} deleted.`);
+			selectedId = null;
+		} catch (error) {
+			toast.error(error?.message ?? String(error));
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function openFile(a) {
+		const url = await photoUrl({ bucket: 'hse_uploads', path: a.path });
+		if (url) window.open(url, '_blank', 'noopener');
+		else toast.error('The file is not available.');
+	}
+
+	let exportScope = $state('Approved / Processing / Completed');
+	let exporting = $state(false);
+	async function runExport(which) {
+		exporting = true;
+		try {
+			const records = base.filter(
+				(x) => exportScope === 'All active statuses' || ['Approved', 'Processing', 'Completed'].includes(x.status)
+			);
+			await exportTravel(which, records);
+		} catch (error) {
+			toast.error(error?.message ?? String(error));
+		} finally {
+			exporting = false;
+		}
+	}
+
+	const showValue = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? formatDMY(v) : v);
+	const amount = (x) => (x.kind === 'TRF' ? '' : ` · RM ${Number(x.total || 0).toFixed(2)}`);
+	const tone = (s) => (/Completed|Approved/.test(s) ? 'ok' : /Rejected|Returned/.test(s) ? 'bad' : 'warn');
+</script>
+
+<section class="hse-card">
+	{#if mode === 'register' && isAdm}
+		<div class="export">
+			<h3 class="hse-card-title"><Download size={17} /> Excel Export</h3>
+			<label class="hse-field">
+				<span>Records to export</span>
+				<select bind:value={exportScope}>
+					<option>Approved / Processing / Completed</option>
+					<option>All active statuses</option>
+				</select>
+			</label>
+			<div class="btns">
+				{#each ['TRF', 'Claims', 'SSS Expenses', 'TRF and Claims'] as w (w)}
+					<button type="button" class="hse-btn navy sm" disabled={exporting} onclick={() => runExport(w)}><Download size={14} /> Export {w} (.xlsx)</button>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
+	{#if mode === 'approvals' && !isAdm && !isHod}
+		<p class="hse-notice warn">Administration (Admin department) or HOD (HSE Admin role) access is required to approve requests.</p>
+	{/if}
+
+	<div class="filters">
+		<input class="hse-input" placeholder="Search reference, requestor or project" bind:value={query} oninput={() => (page = 1)} />
+		<select class="hse-input" bind:value={kindFilter} onchange={() => (page = 1)}>
+			<option value="All">All types</option><option value="TRF">TRF</option><option value="Claim">Claim</option><option value="SSS Expense">SSS Expense</option>
+		</select>
+		{#if mode !== 'approvals'}
+			<select class="hse-input" bind:value={statusFilter} onchange={() => (page = 1)}>
+				<option value="All">All statuses</option>
+				{#each [...new Set(queue.map((x) => x.status))] as s (s)}<option value={s}>{s}</option>{/each}
+			</select>
+		{/if}
+	</div>
+	{#if $travelError}<p class="hse-notice danger">{$travelError}</p>{/if}
+
+	<div class="rows">
+		{#each pageSlice(list, page, 15) as x (x.id)}
+			<div class="hse-list-row">
+				<div>
+					<strong><span data-no-translate>{x.ref || x.kind}</span> · <span data-no-translate>{x.requestor}</span></strong>
+					<p><span class="hse-tag {tone(x.status)}">{x.status}</span> · {x.kind} · <span data-no-translate>{x.site || '—'}</span>{amount(x)} · {formatDMY(x.createdAt)}</p>
+				</div>
+				<button type="button" class="hse-btn navy sm" onclick={() => open(x)}><Eye size={14} /> View record</button>
+			</div>
+		{:else}
+			<p class="hse-empty">{$travelState === 'loading' ? 'Loading…' : 'No records in this queue.'}</p>
+		{/each}
+	</div>
+	<Pagination bind:page totalItems={list.length} pageSize={15} />
+</section>
+
+<Modal open={Boolean(r)} title={r ? `${r.ref} · ${r.status}` : ''} size="lg" busy={busy} onclose={() => (selectedId = null)}>
+	{#if r}
+		{#if editing}
+			<form id="travel-edit" class="hse-form" onsubmit={saveEdit}>
+				<p class="hse-notice warn">Saving amendments returns this record to Pending Admin Review for fresh approval. Existing attachments are retained.</p>
+				<div class="hse-grid2">
+					<label class="hse-field"><span class="req">Requestor</span><input bind:value={editing.requestor} /></label>
+					<label class="hse-field"><span>Project / site</span><input bind:value={editing.site} /></label>
+					{#each Object.keys(editing.draft) as k (k)}
+						<label class="hse-field"><span>{editLabel(k)}</span><input type={NUMERIC.has(k) ? 'number' : 'text'} min="0" step="0.01" bind:value={editing.draft[k]} /></label>
+					{/each}
+				</div>
+				{#each editing.legs as leg, i (i)}
+					<div class="line"><b>Trip {i + 1}</b>
+						<div class="hse-grid2">
+							{#each Object.keys({ 'Project name/no.': '', ...leg }) as k (k)}
+								<label class="hse-field"><span>{k}</span><input bind:value={editing.legs[i][k]} /></label>
+							{/each}
+						</div>
+					</div>
+				{/each}
+				<label class="hse-field"><span class="req">Amendment reason</span><textarea rows="2" bind:value={note} required></textarea></label>
+			</form>
+		{:else}
+			<div class="detail">
+				<div class="hse-detail">
+					<div><div class="k">Type</div><div class="v">{r.kind}</div></div>
+					<div><div class="k">Requestor</div><div class="v" data-no-translate>{r.requestor}</div></div>
+					<div><div class="k">Project / site</div><div class="v" data-no-translate>{[r.projectCode, r.site].filter(Boolean).join(' — ') || '—'}</div></div>
+					<div><div class="k">Submitted</div><div class="v">{formatDMYTime(r.createdAt)}</div></div>
+					{#if r.kind !== 'TRF'}<div><div class="k">Total (RM)</div><div class="v">{Number(r.total || 0).toFixed(2)}</div></div>{/if}
+					{#each Object.entries(r.draft).filter(([, v]) => v !== '' && v != null) as [k, v] (k)}
+						<div><div class="k">{editLabel(k)}</div><div class="v" data-no-translate>{showValue(v)}</div></div>
+					{/each}
+				</div>
+				{#each r.legs as leg, i (i)}
+					<section class="hse-panel"><h4>Business trip {i + 1}</h4>
+						<div class="hse-detail">
+							{#each Object.entries(leg).filter(([, v]) => v) as [k, v] (k)}
+								<div><div class="k">{k}</div><div class="v" data-no-translate>{k === 'Departure date' ? formatDMY(v) : v}</div></div>
+							{/each}
+						</div>
+					</section>
+				{/each}
+				{#each r.extra as person, i (i)}
+					<section class="hse-panel"><h4>Additional traveller {i + 1}</h4>
+						<div class="hse-detail">
+							{#each Object.entries(person).filter(([, v]) => v) as [k, v] (k)}
+								<div><div class="k">{k}</div><div class="v" data-no-translate>{v}</div></div>
+							{/each}
+						</div>
+					</section>
+				{/each}
+				{#if r.attachments.length}
+					<section class="hse-panel"><h4>Supporting attachments</h4>
+						<div class="files">
+							{#each r.attachments as a (a.path)}
+								<button type="button" class="hse-link-btn" onclick={() => openFile(a)}><Paperclip size={14} /> <span data-no-translate>{a.name}</span></button>
+							{/each}
+						</div>
+					</section>
+				{/if}
+				<section class="hse-panel"><h4>History</h4>
+					<ul class="history">
+						{#each r.history as h, i (i)}
+							<li><b>{h.action}</b> · <span data-no-translate>{h.actor}</span>{h.role ? ` (${h.role})` : ''} · {formatDMYTime(h.time)}{h.note ? ` · ${h.note}` : ''}</li>
+						{/each}
+					</ul>
+				</section>
+				{#if allowedTransitions(profile, r).length || isAdm}
+					<label class="hse-field"><span>Review comments / reason</span><textarea rows="2" bind:value={note}></textarea></label>
+				{/if}
+			</div>
+		{/if}
+	{/if}
+	{#snippet footer()}
+		{#if r && editing}
+			<button type="button" class="hse-btn ghost" onclick={() => (editing = null)} disabled={busy}>Cancel edit</button>
+			<button type="submit" form="travel-edit" class="hse-btn green" disabled={busy}>Save amendments</button>
+		{:else if r}
+			{#if isAdm && mode !== 'my' && r.createdBy !== profile?.id && r.status !== 'Completed'}
+				<button type="button" class="hse-btn ghost" onclick={startEdit} disabled={busy}><Pencil size={14} /> Edit record</button>
+				<button type="button" class="hse-btn red" onclick={remove} disabled={busy}><Trash2 size={14} /> Delete record</button>
+			{/if}
+			{#each allowedTransitions(profile, r) as [label, next] (next)}
+				<button type="button" class="hse-btn {next === 'Rejected' ? 'red' : next === 'Returned' ? 'ghost' : 'green'}" onclick={() => act(next)} disabled={busy}>{label}</button>
+			{/each}
+			<button type="button" class="hse-btn ghost" onclick={() => (selectedId = null)} disabled={busy}>Close</button>
+		{/if}
+	{/snippet}
+</Modal>
+
+<style>
+	.export {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		margin-bottom: 16px;
+		padding-bottom: 16px;
+		border-bottom: 1px solid var(--line-soft);
+	}
+
+	.btns {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.filters {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+		gap: 10px;
+		margin-bottom: 12px;
+	}
+
+	.rows {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.detail {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+
+	.files {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 6px;
+		padding: 12px;
+	}
+
+	.history {
+		margin: 0;
+		padding: 10px 12px 10px 28px;
+		font-size: 13px;
+	}
+
+	.line {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding: 10px;
+		border: 1px solid var(--line-soft);
+		border-radius: 10px;
+	}
+
+	@media (max-width: 640px) {
+		.filters {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>

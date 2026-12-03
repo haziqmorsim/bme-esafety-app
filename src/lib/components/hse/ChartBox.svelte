@@ -1,9 +1,40 @@
 <script>
     import { onDestroy, onMount, untrack } from "svelte";
     import { theme } from "$lib/stores/theme";
+    import { language, tr } from "$lib/i18n";
+    import { hseProfile } from "$lib/hse/context";
 
-    /** @type {{ build: (P: any) => any, height?: number, label?: string }} */
-    let { build, height = 260, label = 'Chart' } = $props();
+    /**
+     * @type {{ build: (P: any) => any, height?: number, label?: string, adminOnly?: boolean }}
+     */
+    let { build, height = 260, label = 'Chart', adminOnly = true } = $props();
+
+    const allowed = $derived(!adminOnly || Boolean($hseProfile?.isAdmin));
+
+    function translateConfig(config, lang) {
+        if (lang !== 'ms' || !config) return config;
+        const t = (v) => (typeof v === 'string' ? tr(v, lang) : Array.isArray(v) ? v.map((x) => t(x)) : v);
+        const options = { ...(config.options ?? {}) };
+        if (options.plugins?.title?.text) {
+            options.plugins = { ...options.plugins, title: { ...options.plugins.title, text: t(options.plugins.title.text) } };
+        }
+        if (options.scales) {
+            options.scales = Object.fromEntries(
+                Object.entries(options.scales).map(([k, sc]) => [
+                    k,
+                    sc?.title?.text ? { ...sc, title: { ...sc.title, text: t(sc.title.text) } } : sc
+                ])
+            );
+        }
+        const data = config.data
+            ? {
+                  ...config.data,
+                  labels: (config.data.labels ?? []).map((l) => t(l)),
+                  datasets: (config.data.datasets ?? []).map((d) => ({ ...d, label: t(d.label) }))
+              }
+            : config.data;
+        return { ...config, options, data };
+    }
 
     let canvas = $state();
     let chart = null;
@@ -100,12 +131,13 @@
 
     $effect(() => {
         $theme;
+        const lang = $language;
         if (!ready || !canvas) return;
         let config;
         let P;
         try {
             P = palette();
-            config = build(P);
+            config = translateConfig(build(P), lang);
         } catch (e) {
             error = String(e?.message ?? e);
             return;
@@ -114,6 +146,7 @@
     });
 </script>
 
+{#if allowed}
 <div class="chart" style="--h:{height}px">
     {#if error}
         <p class="err">Chart error: {error}</p>
@@ -123,6 +156,7 @@
     {/if}
     <canvas bind:this={canvas} aria-label={label}></canvas>
 </div>
+{/if}
 
 <style>
 	.chart {

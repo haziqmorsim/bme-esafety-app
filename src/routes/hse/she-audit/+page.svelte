@@ -42,6 +42,7 @@
 	let sectionPage = $state(1);
 	let top = $state();
 
+	const isAdmin = $derived(Boolean($hseProfile?.isAdmin));
 	const summary = $derived(
 		Object.values(answers).reduce(
 			(s, a) => {
@@ -52,6 +53,9 @@
 		)
 	);
 	const answered = $derived(SHE_AUDIT_ITEMS.filter((_, i) => answers[i]?.status).length);
+	const relevant = $derived(summary.Yes + summary.Partial + summary.No);
+	const completed = $derived(relevant + summary['N/A']);
+	const scoreText = $derived(relevant ? `${((100 * summary.Yes) / relevant).toFixed(2)}%` : 'N/A');
 	const progress = $derived(Math.round((answered / SHE_AUDIT_ITEMS.length) * 100));
 	const pagedSections = $derived(
 		SHE_AUDIT_SECTIONS.slice((sectionPage - 1) * SECTIONS_PER_PAGE, sectionPage * SECTIONS_PER_PAGE)
@@ -94,7 +98,7 @@
 			}
 			saving = true;
 			const evidence = await Promise.all(
-				SHE_AUDIT_ITEMS.map((_, i) => uploadImages('sheaudit', (photos[i] ?? []).map((p) => p.blob)))
+				SHE_AUDIT_ITEMS.map((_, i) => uploadImages('sheaudit', photos[i] ?? []))
 			);
 			const items = SHE_AUDIT_ITEMS.map((q, i) => ({
 				...q,
@@ -106,7 +110,7 @@
 				evidence: evidence[i]
 			}));
 			await createRecord('sheaudit', { date, business, project, auditor, items, summary: { ...summary }, site: $selectedSite, area });
-			toast.success('SHE Audit submitted.');
+			toast.success(isAdmin ? `SHE Audit submitted. Final score: ${scoreText}` : 'SHE Audit submitted successfully.');
 			answers = {};
 			photos = {};
 		} catch (error) {
@@ -120,7 +124,7 @@
 <div class="hse-page">
 	<div class="hse-head">
 		<div>
-			<h1>Monthly SHE Audit Checklist 2026</h1>
+			<h2 class="hse-title">Monthly SHE Audit Checklist 2026</h2>
 			<p class="hse-sub">
 				{SHE_AUDIT_ITEMS.length} checklist requirements from the supplied workbook. Compliance: Yes / Partial / No / N/A. Actions are required for Partial or No.
 			</p>
@@ -141,13 +145,15 @@
 				<label class="hse-field"><span class="req">Audited By</span><input bind:value={auditor} required /></label>
 				<label class="hse-field"><span class="req">Audit Date</span><DateInput bind:value={date} required /></label>
 			</div>
-			<div class="summary">
-				<span class="label">Compliance Summary:</span>
-				<span class="hse-tag ok">Yes: {summary.Yes}</span>
-				<span class="hse-tag warn">Partial: {summary.Partial}</span>
-				<span class="hse-tag bad">No: {summary.No}</span>
-				<span class="hse-tag">N/A: {summary['N/A']}</span>
-			</div>
+			{#if isAdmin}
+				<div class="summary">
+					<span class="label">Compliance Summary:</span>
+					<span class="hse-tag ok">Yes: {summary.Yes}</span>
+					<span class="hse-tag warn">Partial: {summary.Partial}</span>
+					<span class="hse-tag bad">No: {summary.No}</span>
+					<span class="hse-tag">N/A: {summary['N/A']}</span>
+				</div>
+			{/if}
 			<div class="progress-row">
 				<div class="progress"><span style="width:{progress}%"></span></div>
 				<span class="hse-hint">{answered}/{SHE_AUDIT_ITEMS.length} answered</span>
@@ -191,7 +197,7 @@
 					<label class="hse-field"><span>PIC</span><input value={a.pic ?? ''} oninput={(e) => update(i, 'pic', e.currentTarget.value)} /></label>
 					<label class="hse-field"><span>Target Date</span><DateInput bind:value={() => a.target ?? '', (v) => update(i, 'target', v)} /></label>
 				</div>
-				<PhotoPicker bind:value={() => photos[i] ?? [], (v) => (photos = { ...photos, [i]: v })} title="Photo evidence" />
+				<PhotoPicker bind:value={() => photos[i] ?? [], (v) => (photos = { ...photos, [i]: v })} />
 			</section>
 		{/each}
 
@@ -203,6 +209,21 @@
 			onchange={scrollToTop}
 		/>
 
+		{#if isAdmin}
+			<section class="hse-card score-card">
+				<h3 class="hse-card-title">SHE Audit Score</h3>
+				<div class="score">{scoreText}</div>
+				<p class="hse-hint">{completed === SHE_AUDIT_ITEMS.length ? 'Final calculation' : 'Provisional calculation'} · {completed} / {SHE_AUDIT_ITEMS.length} items answered</p>
+				<div class="score-grid">
+					{#each Object.entries(summary) as [k, v] (k)}
+						<div><span>{k}</span><b>{v}</b></div>
+					{/each}
+				</div>
+				<p class="hse-hint">Marks achieved: {summary.Yes} / {relevant} applicable items. N/A excluded.</p>
+				<p class="hse-hint">Score = Yes ÷ (Yes + Partial + No) × 100. Partial and No receive zero marks. All N/A: score not applicable.</p>
+			</section>
+		{/if}
+
 		<div class="submit-bar">
 			<span class="hse-hint">{answered}/{SHE_AUDIT_ITEMS.length} items answered</span>
 			<button class="hse-btn navy lg" disabled={saving || !canSubmit}>
@@ -211,25 +232,55 @@
 		</div>
 	</form>
 
-	<RecordsTable
-		title="Submitted SHE Audits"
-		rows={audits}
-		loading={$loadState.sheaudit !== 'ready'}
-		error={$loadErrors.sheaudit}
-		cols={[
-			{ key: 'date', label: 'Date' },
-			{ key: 'project', label: 'Project' },
-			{ key: 'auditor', label: 'Auditor' },
-			{ key: 'site', label: 'Site' },
-			{ key: 'items', label: 'Audit Items' },
-			{ key: 'summary', label: 'Summary', format: (r) => Object.entries(r.summary ?? {}).map(([k, v]) => `${k}: ${v}`).join(' · ') }
-		]}
-	/>
+	{#if isAdmin}
+		<RecordsTable
+			title="Submitted SHE Audits"
+			rows={audits}
+			loading={$loadState.sheaudit !== 'ready'}
+			error={$loadErrors.sheaudit}
+			exportName="SHE Audit"
+			cols={[
+				{ key: 'date', label: 'Date' },
+				{ key: 'project', label: 'Project' },
+				{ key: 'auditor', label: 'Auditor' },
+				{ key: 'site', label: 'Site' },
+				{ key: 'items', label: 'Audit Items' },
+				{ key: 'summary', label: 'Summary', format: (r) => Object.entries(r.summary ?? {}).map(([k, v]) => `${k}: ${v}`).join(' · ') },
+				{ key: 'score', label: 'Score', format: (r) => (r.score == null ? (r.summary ? 'N/A' : 'Not recorded') : `${Number(r.score).toFixed(2)}%`) }
+			]}
+		/>
+	{/if}
 </div>
 
 <style>
 	.details {
 		scroll-margin-top: calc(var(--header-h) + 12px);
+	}
+
+	.score-card .score {
+		color: var(--heading);
+		font-size: 32px;
+		font-weight: 800;
+	}
+
+	.score-grid {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 8px;
+		margin: 8px 0;
+	}
+
+	.score-grid div {
+		display: flex;
+		flex-direction: column;
+		padding: 10px;
+		border: 1px solid var(--line-soft);
+		border-radius: 10px;
+	}
+
+	.score-grid b {
+		color: var(--heading);
+		font-size: 20px;
 	}
 
 	.summary {

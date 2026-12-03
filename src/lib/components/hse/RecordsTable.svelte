@@ -8,12 +8,16 @@
 	import { formatDMY, formatDMYTime, isIsoDate } from '$lib/hse/dates';
 	import { hseProfile } from '$lib/hse/context';
 	import { photoChecks, loadPhotoChecks, canReviewPhotos } from '$lib/hse/photo-check';
+	import Download from '@lucide/svelte/icons/download';
+	import { exportExcel } from '$lib/hse/export';
+	import { mytToday } from '$lib/hse/deadlines';
+	import { toast } from '$lib/stores/toast';
 
 	/**
 	 * @type {{
 	 *   rows: any[], cols: any[], title?: string, loading?: boolean, error?: string,
 	 *   pageSize?: number, empty?: string, actions?: any, statusClass?: (v: any) => string,
-	 *   photoCheck?: string
+	 *   photoCheck?: string, exportName?: string, showTotal?: boolean
 	 * }}
 	 */
 	let {
@@ -26,6 +30,8 @@
 		empty = 'No records yet for this site and area.',
 		actions = undefined,
 		photoCheck = '',
+		exportName = '',
+		showTotal = true,
 		statusClass = (v) => (/open|pending|overdue|unsatisfactory/i.test(String(v)) ? 'bad' : /closed|lifted|approved|active|satisfactory|submitted/i.test(String(v)) ? 'ok' : 'info')
 	} = $props();
 
@@ -44,7 +50,6 @@
 		if (top < 0) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 
-	// date and time columns stay on one line
 	const DATE_KEYS = /^(date|time|due|when|issued|validfrom|validto|expiry)$/i;
 	const ONE_LINE = /^(\d{2}-\d{2}-\d{4}( \d{2}:\d{2}(:\d{2})?)?|\d{4}-\d{2}(-\d{2})?|\d{1,2}:\d{2}(\s?[AP]M)?)$/i;
 	const oneLine = (col, text) => Boolean(col.nowrap) || DATE_KEYS.test(col.key) || ONE_LINE.test(String(text).trim());
@@ -58,6 +63,19 @@
 	$effect(() => {
 		if (canReview) loadPhotoChecks(photoCheck, { force: true });
 	});
+
+	let exporting = $state(false);
+	async function exportAll() {
+		if (exporting) return;
+		exporting = true;
+		try {
+			await exportExcel(rows.map((r) => ({ _module: exportName, ...r })), `Boilermech-${exportName.replace(/[^A-Za-z0-9]+/g, '-')}-${mytToday()}`);
+		} catch (e) {
+			toast.error(e?.message ?? 'Could not export.');
+		} finally {
+			exporting = false;
+		}
+	}
 
 	const ALERT_TEXT = { pending: 'Similar photo', confirmed: 'Re-used photo', dismissed: 'Cleared' };
 
@@ -75,7 +93,7 @@
 <section class="hse-card records" bind:this={card}>
 	<div class="head">
 		<h3 class="hse-card-title">
-			<History size={18} /> {title}
+			<History size={18} /> {title}{#if showTotal && !loading}<span class="total">({rows.length} total)</span>{/if}
 			{#if pendingCount}
 				<span class="flag-count"><TriangleAlert size={13} /> {pendingCount} similar photo{pendingCount === 1 ? '' : 's'} to review</span>
 			{/if}
@@ -157,6 +175,14 @@
 	{#if !(loading && !rows.length)}
 		<Pagination bind:page totalItems={rows.length} {pageSize} onchange={changedPage} />
 	{/if}
+
+	{#if exportName}
+		<div class="export-row">
+			<button type="button" class="hse-btn navy" onclick={exportAll} disabled={exporting || !rows.length}>
+				<Download size={16} /> {exporting ? 'Exporting…' : 'Export to Excel'}
+			</button>
+		</div>
+	{/if}
 </section>
 
 {#if photoCheck}
@@ -170,6 +196,21 @@
 
 	.head h3 {
 		margin-bottom: 12px;
+	}
+
+	.total {
+		margin-left: 4px;
+		color: var(--muted);
+		font-size: 13px;
+		font-weight: 600;
+	}
+
+	.export-row {
+		display: flex;
+		justify-content: flex-end;
+		margin-top: 14px;
+		padding-top: 14px;
+		border-top: 1px solid var(--line-soft);
 	}
 
 	.flag-count {
@@ -242,6 +283,7 @@
 	}
 
 	td.photo {
+		text-align: center;
 		white-space: nowrap;
 	}
 

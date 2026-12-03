@@ -6,7 +6,7 @@
 	import { requireUser } from '$lib/auth-guard';
 	import FieldGrid from '$lib/components/hse/FieldGrid.svelte';
 	import SubmitTarget from '$lib/components/hse/SubmitTarget.svelte';
-	import PhotoCapture from '$lib/components/hse/PhotoCapture.svelte';
+	import PhotoPicker from '$lib/components/hse/PhotoPicker.svelte';
 	import ChartBox from '$lib/components/hse/ChartBox.svelte';
 	import RecordsTable from '$lib/components/hse/RecordsTable.svelte';
 	import Modal from '$lib/components/Modal.svelte';
@@ -25,6 +25,7 @@
 
 	const blank = () => ({
 		date: mytToday(),
+		contractor: '',
 		by: $hseProfile?.name ?? '',
 		status: 'Open',
 		lifted: '',
@@ -42,13 +43,14 @@
 		});
 	});
 	let area = $state('');
-	let photo = $state(null);
+	let photos = $state([]);
 	let saving = $state(false);
 	let filled = $state([]);
 
 	const lifted = $derived(form.status === 'Lifted');
 	const FIELDS = $derived([
 		{ k: 'date', l: 'Date Issued', t: 'date' },
+		{ k: 'contractor', l: 'Contractor Involved' },
 		{ k: 'by', l: 'Issuing Officer' },
 		{ k: 'status', l: 'Status', t: 'select', o: SWO_STATUSES },
 		{ k: 'lifted', l: 'Lift-off Date', t: 'date', opt: !lifted },
@@ -83,14 +85,13 @@
 		if (saving) return;
 		try {
 			requireSite($selectedSite);
-			if (!area) throw new Error('Choose the Area / Zone Affected.');
 			if (lifted && form.lifted < form.date) throw new Error('The lift-off date cannot be before the date issued.');
 			saving = true;
-			const photoPaths = photo ? await uploadImages('swo', [photo.blob]) : [];
+			const photoPaths = await uploadImages('swo', photos);
 			await createRecord('swo', { ...form, site: $selectedSite, area, photoPaths });
 			toast.success('Stop work order submitted.');
 			form = blank();
-			photo = null;
+			photos = [];
 			filled = [];
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
@@ -133,48 +134,46 @@
 </script>
 
 <div class="hse-page">
-	<div class="hse-head">
-		<div>
-			<h1 class="danger">Stop Work Order (SWO)</h1>
-			<p class="hse-sub">Stop unsafe work immediately, then lift the order once the area is verified safe.</p>
-		</div>
-	</div>
+	<h2 class="hse-title danger">Stop Work Order (SWO)</h2>
 
 	{#if !canSubmit}
 		<p class="hse-notice warn">Your HSE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
 	<form id="swo-form" class="hse-card accent-red hse-form" onsubmit={submit}>
-		<SubmitTarget bind:area areaRequired areaLabel="Area / Zone Affected" />
+		<SubmitTarget bind:area />
 		<div class="hse-form-section">
 			<p class="hse-form-label"><OctagonX size={14} /> Stop Work Order Details</p>
 			<FieldGrid fields={FIELDS} bind:values={form} {filled} idPrefix="swo" />
 		</div>
 		<div class="hse-form-section">
-			<p class="hse-form-label"><Camera size={14} /> Photo Evidence</p>
-			<PhotoCapture bind:value={photo} title="Photo of the unsafe work" />
+			<p class="hse-form-label"><Camera size={14} /> Attachment(s)</p>
+			<PhotoPicker bind:value={photos} />
 		</div>
 		<button class="hse-btn red lg block" disabled={saving || !canSubmit}>
 			<Send size={17} /> {saving ? 'Submitting…' : 'Submit Stop Work Order'}
 		</button>
 	</form>
 
-	<section class="hse-card">
-		<ChartBox build={(P) => CHARTS.swo(D, P)[0]} height={300} label="SWO issued vs resolved" />
-	</section>
+	{#if $hseProfile?.isAdmin}
+		<section class="hse-card">
+			<ChartBox build={(P) => CHARTS.swo(D, P)[0]} height={300} label="SWO issued vs resolved" />
+		</section>
+	{/if}
 
 	<RecordsTable
 		rows={D.swo}
 		loading={$loadState.swo !== 'ready'}
 		error={$loadErrors.swo}
+		exportName="Stop Work Order"
 		cols={[
 			{ key: 'date', label: 'Issued' },
-			{ key: 'area', label: 'Area' },
+			{ key: 'contractor', label: 'Contractor Involved' },
 			{ key: 'hazard', label: 'Offence', clip: true },
 			{ key: 'by', label: 'Issued By' },
 			{ key: 'status', label: 'Status', type: 'status' },
 			{ key: 'days', label: 'Days to Lift', type: 'num' },
-			{ key: 'photos', label: 'Photo', type: 'photo' }
+			{ key: 'photos', label: 'Attachment(s)', type: 'photo' }
 		]}
 	>
 		{#snippet actions(row)}
@@ -189,7 +188,7 @@
 
 <Modal open={Boolean(liftRow)} title="Lift Stop Work Order" size="sm" busy={lifting} onclose={() => (liftRow = null)}>
 	{#if liftRow}
-		<p class="lift-text">{liftRow.area || liftRow.site} · issued {formatDMY(liftRow.date)}</p>
+		<p class="lift-text">{liftRow.contractor || liftRow.area || liftRow.site} · issued {formatDMY(liftRow.date)}</p>
 		<div class="hse-fields one">
 			<label class="hse-field"><span class="req">Lift-off Date</span><DateInput bind:value={liftDate} /></label>
 			<label class="hse-field"><span class="req">Clearance Verified By</span><input bind:value={liftVerifier} /></label>

@@ -8,6 +8,7 @@
 	import { DAILY_FORMS, submissionTiming, mergeTiming, MYDateKey } from '$lib/submission-timing';
 	import DateInput from '$lib/components/hse/DateInput.svelte';
 	import { formatDMY } from '$lib/hse/dates';
+	import { weekStart, shiftDay, WEEKLY_PPE_START } from '$lib/hse/weekly';
 
 	let selectedDate = $state('');
 	let searchText = $state('');
@@ -65,6 +66,26 @@
 
 	const cellValue = (timing) => (timing === 'on-time' ? 'Yes' : timing === 'late' ? 'Late' : 'No');
 
+	async function fetchWeeklyPpe(supabase, ids, date) {
+		const map = new Map();
+		if (!ids.length) return map;
+		let query = supabase
+			.from('ppe_submissions')
+			.select('created_by, week_start, on_time')
+			.eq('is_weekly', true)
+			.in('created_by', ids)
+			.limit(5000);
+		if (date) query = query.eq('week_start', weekStart(date));
+		const { data, error } = await query;
+		if (error) throw error;
+		for (const r of data ?? []) {
+			if (!r.week_start) continue;
+			const key = `${r.created_by}|${r.week_start}`;
+			map.set(key, mergeTiming(map.get(key), r.on_time === false ? 'late' : 'on-time'));
+		}
+		return map;
+	}
+
 	async function loadSupervisors(supabase) {
 		if (supervisorCache) return supervisorCache;
 
@@ -107,6 +128,8 @@
 
 			const ids = supervisors.map((u) => u.id);
 
+			const weekly = await fetchWeeklyPpe(supabase, ids, date);
+			const todayKey = MYDateKey(new Date().toISOString());
 			const results = await Promise.all(
 				Object.entries(DAILY_FORMS).map(async ([key, form]) => ({
 					key,
@@ -132,7 +155,14 @@
 
 			const build = (u, day, entry) => {
 				const etbm = cellValue(entry.tbm);
-				const eppe = cellValue(entry.ppe);
+				let eppe;
+				if (day < WEEKLY_PPE_START) {
+					eppe = cellValue(entry.ppe);
+				} else {
+					const week = weekStart(day);
+					const timing = weekly.get(`${u.id}|${week}`);
+					eppe = timing ? cellValue(timing) : todayKey > shiftDay(week, 5) ? 'No' : '-';
+				}
 				const ehkp = cellValue(entry.hkp);
 
 				return {

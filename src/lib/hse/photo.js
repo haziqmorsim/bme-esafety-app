@@ -67,9 +67,17 @@ export async function renderPhoto(source, width, height, { watermark = false, si
 	return { blob, url: URL.createObjectURL(blob) };
 }
 
+export function isPdfFile(file) {
+	return file?.type === 'application/pdf' || /\.pdf$/i.test(String(file?.name ?? ''));
+}
+
 export async function processFile(file, options = {}) {
-	if (!file?.type?.startsWith('image/')) throw new Error(`${file?.name ?? 'File'} is not an image.`);
-	if (file.size > MAX_PHOTO_MB * 1024 * 1024) throw new Error(`${file.name} is larger than ${MAX_PHOTO_MB} MB.`);
+	if (file && file.size > MAX_PHOTO_MB * 1024 * 1024) throw new Error(`${file.name} is larger than ${MAX_PHOTO_MB} MB.`);
+	if (isPdfFile(file)) {
+		const blob = file.type === 'application/pdf' ? file : new Blob([file], { type: 'application/pdf' });
+		return { blob, url: URL.createObjectURL(blob), kind: 'pdf', name: file.name };
+	}
+	if (!file?.type?.startsWith('image/')) throw new Error(`${file?.name ?? 'File'} is not a photo or PDF.`);
 	const src = URL.createObjectURL(file);
 	try {
 		const img = await loadImage(src);

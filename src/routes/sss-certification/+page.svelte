@@ -1,0 +1,269 @@
+<script>
+	import { onMount } from 'svelte';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Download from '@lucide/svelte/icons/download';
+	import Pencil from '@lucide/svelte/icons/pencil';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import { requireUser } from '$lib/auth-guard';
+	import Modal from '$lib/components/Modal.svelte';
+	import DateInput from '$lib/components/hse/DateInput.svelte';
+	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
+	import { getSupabase } from '$lib/supabase';
+	import { displayName } from '$lib/hse/context';
+	import {
+		certifications,
+		certState,
+		certError,
+		loadCertifications,
+		saveCertification,
+		deleteCertification,
+		validity,
+		CERT_TYPES
+	} from '$lib/hse/certifications';
+	import { clock, mytToday } from '$lib/hse/deadlines';
+	import { formatDMY } from '$lib/hse/dates';
+	import { toast } from '$lib/stores/toast';
+
+	let users = $state([]);
+
+	onMount(async () => {
+		if (!(await requireUser())) return;
+		loadCertifications({ force: true });
+		const { data } = (await getSupabase()?.from('profiles').select('id, first_name, last_name, nickname, email').order('first_name')) ?? {};
+		users = (data ?? []).map((p) => ({ id: p.id, name: displayName(p, p.email) }));
+	});
+
+	let query = $state('');
+	let page = $state(1);
+	const rows = $derived(
+		$certifications.filter((c) =>
+			[c.name, c.employee, c.registration, c.type].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+		)
+	);
+
+	let draft = $state(null);
+	let saving = $state(false);
+
+	const blank = () => ({ id: null, profileId: '', name: '', employee: '', type: 'SSS', registration: '', certExpiry: '', cidbExpiry: '' });
+
+	async function save(event) {
+		event.preventDefault();
+		if (!draft || saving) return;
+		if (!draft.name.trim() || !draft.employee.trim()) return toast.error('Employee name and ID are required.');
+		const id = draft.employee.trim().toLowerCase();
+		if (id !== 'outsource' && $certifications.some((c) => c.id !== draft.id && c.employee.trim().toLowerCase() === id)) {
+			return toast.error('Employee ID already exists.');
+		}
+		saving = true;
+		try {
+			await saveCertification(draft);
+			toast.success('Record saved.');
+			draft = null;
+		} catch (error) {
+			toast.error(error?.message ?? String(error));
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function remove(c) {
+		if (!confirm('Delete this profile? Historical HSE records will be retained.')) return;
+		try {
+			await deleteCertification(c);
+			toast.success('Profile deleted.');
+		} catch (error) {
+			toast.error(error?.message ?? String(error));
+		}
+	}
+
+	async function exportExcel() {
+		const mod = await import('exceljs/dist/exceljs.min.js');
+		const ExcelJS = mod.default ?? mod;
+		const wb = new ExcelJS.Workbook();
+		const sheet = wb.addWorksheet('SSS Validity', { views: [{ state: 'frozen', ySplit: 1 }] });
+		sheet.columns = [
+			['Name', 34],
+			['Employee ID', 14],
+			['Certification Type', 18],
+			['Registration Number', 24],
+			['Certification Expiry', 18],
+			['Certification Status', 18],
+			['CIDB Expiry', 14],
+			['CIDB Status', 14]
+		].map(([header, width]) => ({ header, key: header, width }));
+		for (const c of rows) {
+			sheet.addRow({
+				Name: c.name,
+				'Employee ID': c.employee,
+				'Certification Type': c.type,
+				'Registration Number': c.registration,
+				'Certification Expiry': formatDMY(c.certExpiry),
+				'Certification Status': validity(c.certExpiry).label,
+				'CIDB Expiry': formatDMY(c.cidbExpiry),
+				'CIDB Status': validity(c.cidbExpiry).label
+			});
+		}
+		const head = sheet.getRow(1);
+		head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+		head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF073B70' } };
+		const buffer = await wb.xlsx.writeBuffer();
+		const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+		Object.assign(document.createElement('a'), { href: url, download: `SSS_Certification_Register_${mytToday()}.xlsx` }).click();
+		setTimeout(() => URL.revokeObjectURL(url), 3000);
+	}
+</script>
+
+<div class="hse-page">
+	<section class="hse-card">
+		<h2 class="hse-card-title big">SSS / SHO Certification Register</h2>
+		<div class="toolbar">
+			<button type="button" class="hse-btn navy" onclick={() => (draft = blank())}><Plus size={16} /> Add Profile</button>
+			<button type="button" class="hse-btn navy" onclick={exportExcel} disabled={!rows.length}><Download size={16} /> Export register (.xlsx)</button>
+		</div>
+		<input class="hse-input" placeholder="Search name, ID or registration number" bind:value={query} oninput={() => (page = 1)} />
+		{#if $certError}<p class="hse-notice danger">{$certError}</p>{/if}
+
+		<div class="hse-table-wrap">
+			<table class="hse-table">
+				<thead>
+					<tr><th>Employee / ID</th><th>Registration Number</th><th>Certification Expiry</th><th>Certification Status</th><th>CIDB expiry</th><th>CIDB status</th><th>Action</th></tr>
+				</thead>
+				<tbody>
+					{#each pageSlice(rows, page, 20) as c (c.id)}
+						{@const cv = validity(c.certExpiry, $clock)}
+						{@const iv = validity(c.cidbExpiry, $clock)}
+						<tr>
+							<td><span data-no-translate>{c.name}</span><small class="sub" data-no-translate>{c.employee} · {c.type}</small></td>
+							<td class="text-center" data-no-translate>{c.registration || '—'}</td>
+							<td class="nowrap text-center">{formatDMY(c.certExpiry) || '—'}</td>
+							<td class="text-center"><span class="badge {cv.tone}">{cv.label}</span></td>
+							<td class="nowrap text-center">{formatDMY(c.cidbExpiry) || '—'}</td>
+							<td class="text-center"><span class="badge {iv.tone}">{iv.label}</span></td>
+							<td class="actions">
+								<button type="button" class="hse-btn navy sm" onclick={() => (draft = { ...c })}><Pencil size={14} /> Edit</button>
+								<button type="button" class="hse-btn red sm" onclick={() => remove(c)}><Trash2 size={14} /> Delete</button>
+							</td>
+						</tr>
+					{:else}
+						<tr><td colspan="7" class="hse-empty">{$certState === 'loading' ? 'Loading…' : 'No profiles in the register yet.'}</td></tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+		<Pagination bind:page totalItems={rows.length} pageSize={20} />
+		<div class="export-row">
+			<button type="button" class="hse-btn navy" onclick={exportExcel} disabled={!rows.length}><Download size={16} /> Export to Excel</button>
+		</div>
+	</section>
+</div>
+
+<Modal open={Boolean(draft)} title={draft?.id ? `Edit ${draft.name}` : 'Add Profile'} size="lg" busy={saving} onclose={() => (draft = null)}>
+	{#if draft}
+		<form id="cert-form" class="hse-grid2" onsubmit={save}>
+			<label class="hse-field"><span class="req">Employee Name</span><input bind:value={draft.name} required list="cert-users" /></label>
+			<label class="hse-field"><span class="req">Employee / contractor ID</span><input bind:value={draft.employee} required placeholder="e.g. BM00710 or Outsource" /></label>
+			<label class="hse-field"><span>Certification Type</span>
+				<select bind:value={draft.type}>{#each CERT_TYPES as t (t)}<option value={t}>{t}</option>{/each}</select>
+			</label>
+			<label class="hse-field"><span>Linked app user (for the dashboard card)</span>
+				<select bind:value={draft.profileId}>
+					<option value="">Match by name</option>
+					{#each users as u (u.id)}<option value={u.id}>{u.name}</option>{/each}
+				</select>
+			</label>
+			<label class="hse-field"><span>{draft.type} Registration Number</span><input bind:value={draft.registration} /></label>
+			<label class="hse-field"><span>{draft.type} Validity</span><DateInput bind:value={draft.certExpiry} /></label>
+			<label class="hse-field"><span>CIDB validity</span><DateInput bind:value={draft.cidbExpiry} /></label>
+			<datalist id="cert-users">{#each users as u (u.id)}<option value={u.name}></option>{/each}</datalist>
+		</form>
+	{/if}
+	{#snippet footer()}
+		<button type="button" class="hse-btn ghost" onclick={() => (draft = null)} disabled={saving}>Cancel</button>
+		<button type="submit" form="cert-form" class="hse-btn green" disabled={saving}>{saving ? 'Saving…' : 'Save record'}</button>
+	{/snippet}
+</Modal>
+
+<style>
+    .hse-input {
+        margin-bottom: 10px;
+    }
+
+    .hse-btn {
+        min-width: 90px;
+    }
+
+	.big {
+		margin: 0 0 10px;
+		font-size: 22px;
+	}
+
+	.toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		margin-bottom: 12px;
+	}
+
+	.sub {
+		display: block;
+		color: var(--muted);
+		font-size: 11.5px;
+	}
+
+	.nowrap {
+		white-space: nowrap;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+        justify-content: center;
+		gap: 6px;
+	}
+
+	.badge {
+		display: inline-block;
+		padding: 5px 9px;
+		border-radius: 8px;
+		background: var(--mist);
+		font-size: 12.5px;
+		font-weight: 800;
+		white-space: nowrap;
+	}
+
+	.badge.ok {
+		color: #15803d;
+	}
+
+	.badge.warn {
+		color: #a16207;
+	}
+
+	.badge.bad {
+		color: #b91c1c;
+	}
+
+	.badge.muted {
+		color: var(--muted);
+	}
+
+	:global(:root[data-theme='dark']) .badge.ok {
+		color: #4ade80;
+	}
+
+	:global(:root[data-theme='dark']) .badge.warn {
+		color: #fbbf24;
+	}
+
+	:global(:root[data-theme='dark']) .badge.bad {
+		color: #f87171;
+	}
+
+	.export-row {
+		display: flex;
+		justify-content: flex-end;
+		margin-top: 14px;
+		padding-top: 14px;
+		border-top: 1px solid var(--line-soft);
+	}
+</style>

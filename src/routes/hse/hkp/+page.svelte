@@ -48,12 +48,11 @@
 		if (saving) return;
 		try {
 			requireSite($selectedSite);
-			if (!area) throw new Error('Choose the Area / Work Location.');
 			if (form.status !== 'Satisfactory' && !form.remarks.trim()) {
 				throw new Error('Describe the findings and corrective actions when the condition is not satisfactory.');
 			}
 			saving = true;
-			const photoPaths = await uploadImages('hk', photos.map((p) => p.blob));
+			const photoPaths = await uploadImages('hk', photos);
 			await createRecord('hk', { ...form, site: $selectedSite, area, photoPaths });
 			toast.success('Housekeeping inspection submitted.');
 			form = blank();
@@ -67,49 +66,45 @@
 </script>
 
 <div class="hse-page">
-	<div class="hse-head">
-		<div>
-			<h1>Housekeeping Inspection</h1>
-			<p class="hse-sub">Daily housekeeping condition of each work area, with findings and photos.</p>
-		</div>
-	</div>
+	<h2 class="hse-title">Housekeeping Inspection</h2>
 
 	{#if !canSubmit}
 		<p class="hse-notice warn">Your HSE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
-	<div class="hse-split">
-		<form class="hse-card accent hse-form" onsubmit={submit}>
-			<h2 class="hse-card-title"><BrushCleaning size={18} /> New Inspection</h2>
-			<SubmitTarget bind:area areaRequired areaLabel="Area / Work Location" />
-			<FieldGrid fields={FIELDS} bind:values={form} idPrefix="hk" />
-			<PhotoPicker bind:value={photos} title="Photo Evidence" />
-			<button class="hse-btn navy lg block" disabled={saving || !canSubmit}>
-				<Send size={17} /> {saving ? 'Submitting…' : 'Submit Housekeeping Inspection'}
-			</button>
-		</form>
-		<div class="hse-stack">
-			{#each Array(charts) as _, i (i)}
-				<section class="hse-card" style="--i:{i + 1}">
-					<ChartBox build={(P) => CHARTS.hk(D, P)[i]} label="Housekeeping chart" />
-				</section>
-			{/each}
-		</div>
-	</div>
+	<form class="hse-card accent hse-form" onsubmit={submit}>
+		<h2 class="hse-card-title"><BrushCleaning size={18} /> New Inspection</h2>
+		<SubmitTarget bind:area />
+		<FieldGrid fields={FIELDS} bind:values={form} idPrefix="hk" />
+		<PhotoPicker bind:value={photos} />
+		<button class="hse-btn navy lg block" disabled={saving || !canSubmit}>
+			<Send size={17} /> {saving ? 'Submitting…' : 'Submit Housekeeping Inspection'}
+		</button>
+	</form>
 
 	<RecordsTable
 		rows={D.hk}
 		loading={$loadState.hk !== 'ready'}
 		error={$loadErrors.hk}
 		photoCheck="hk"
+		exportName="Housekeeping"
 		cols={[
 			{ key: 'date', label: 'Date' },
-			{ key: 'site', label: 'Site' },
-			{ key: 'area', label: 'Area' },
+			{ key: 'site', label: 'Project' },
 			{ key: 'inspector', label: 'Inspector' },
 			{ key: 'status', label: 'Condition', type: 'status' },
 			{ key: 'remarks', label: 'Findings', clip: true },
-			{ key: 'photos', label: 'Photos', type: 'photo' }
+			{ key: 'photos', label: 'Attachment(s)', type: 'photo' }
 		]}
 	/>
+
+	{#if $hseProfile?.isAdmin}
+		<div class="hse-grid-2">
+			{#each Array(charts) as _, i (i)}
+				<section class="hse-card" style="--i:{i + 1}">
+					<ChartBox build={(P) => CHARTS.hk(D, P)[i]} label="Housekeeping chart" />
+				</section>
+			{/each}
+		</div>
+	{/if}
 </div>

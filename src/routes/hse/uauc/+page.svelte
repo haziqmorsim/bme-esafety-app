@@ -12,7 +12,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import { countUp } from '$lib/actions/countUp';
 	import { records, loadModule, loadState, loadErrors, filterBySite, createRecord, updateRecord, deleteRecord, uploadImages } from '$lib/hse/data';
-	import { selectedSite, selectedArea, siteOptions, areaOptions, hseProfile, canManage, ALL_SITES, ALL_AREAS } from '$lib/hse/context';
+	import { selectedSite, selectedArea, areaOptions, hseProfile, canManage, ALL_SITES, ALL_AREAS } from '$lib/hse/context';
 	import { UAUC_CATEGORIES, UAUC_SHE, UAUC_CLASSIFICATIONS, UAUC_OTHER } from '$lib/hse/constants';
 	import { mytToday } from '$lib/hse/deadlines';
 	import { formatDMY } from '$lib/hse/dates';
@@ -111,8 +111,14 @@
 	async function save(event) {
 		event.preventDefault();
 		if (saving) return;
-		if (!form.site || !form.area || !form.classification || !form.category || !form.description) {
-			toast.error('Complete site, area, classification, category and observation description.');
+		if (!editing) form.site = $selectedSite === ALL_SITES ? '' : $selectedSite;
+		if (!form.site) {
+			toast.error('Select a specific project in the page banner before submitting.');
+			return;
+		}
+		if (!form.area) form.area = 'Unspecified';
+		if (!form.classification || !form.category || !form.description) {
+			toast.error('Complete classification, category and observation description.');
 			return;
 		}
 		if (form.description === UAUC_OTHER && !form.details.trim()) {
@@ -122,8 +128,8 @@
 		saving = true;
 		try {
 			const [obsPaths, recPaths] = await Promise.all([
-				uploadImages('uauc', newObservation.map((p) => p.blob)),
-				uploadImages('uauc', newRectification.map((p) => p.blob))
+				uploadImages('uauc', newObservation),
+				uploadImages('uauc', newRectification)
 			]);
 			const observationPaths = [...keptObservation.map((p) => p.path), ...obsPaths];
 			const rectificationPaths = [...keptRectification.map((p) => p.path), ...recPaths];
@@ -260,7 +266,7 @@
 <div class="hse-page">
 	<div class="hse-head">
 		<div>
-			<h1>UAUC — Unsafe Act &amp; Unsafe Condition</h1>
+			<h2 class="hse-title">UAUC — Unsafe Act &amp; Unsafe Condition</h2>
 			<p class="hse-sub">Dedicated observation and rectification register.</p>
 		</div>
 		<div class="hse-head-actions">
@@ -278,15 +284,12 @@
 		<form id="uauc-form" class="hse-card accent hse-form" onsubmit={save} transition:slide={{ duration: 260 }}>
 			<h2 class="hse-card-title"><Eye size={18} /> {editing ? `Edit UAUC / Submit Rectification · ${editing.no}` : 'New UAUC Observation'}</h2>
 			<div class="hse-fields">
-				<label class="hse-field"><span class="req">Site</span>
-					<select bind:value={form.site} required>
-						<option value="">-- Select --</option>
-						{#each $siteOptions as s (s)}<option value={s}>{s}</option>{/each}
-					</select>
+				<label class="hse-field"><span class="req">Project</span>
+					<input value={editing ? form.site : $selectedSite === ALL_SITES ? 'Select a project in the page banner' : $selectedSite} readonly />
 				</label>
-				<label class="hse-field"><span class="req">Area</span>
-					<select bind:value={form.area} required>
-						<option value="">-- Select --</option>
+				<label class="hse-field"><span>Area</span>
+					<select bind:value={form.area}>
+						<option value="">Unspecified</option>
 						{#each $areaOptions as a (a)}<option value={a}>{a}</option>{/each}
 					</select>
 				</label>
@@ -322,7 +325,7 @@
 					{/each}
 				</div>
 			{/if}
-			<PhotoPicker bind:value={newObservation} title="Observation Photos (optional)" existingCount={keptObservation.length} />
+			<PhotoPicker bind:value={newObservation} title="Observation Attachment(s) (optional)" existingCount={keptObservation.length} />
 
 			<div class="hse-form-section rect">
 				<p class="hse-form-label"><Wrench size={14} /> Rectification / Corrective Action</p>
@@ -338,11 +341,11 @@
 						{/each}
 					</div>
 				{/if}
-				<PhotoPicker bind:value={newRectification} title="Rectification Photo Evidence (required to close)" existingCount={keptRectification.length} />
+				<PhotoPicker bind:value={newRectification} title="Rectification Attachment(s) (required to close)" existingCount={keptRectification.length} />
 				<p class="auto">
 					Automatic status:
 					<strong class={willClose ? 'hse-status-closed' : 'hse-status-open'}>{willClose ? 'Closed' : 'Open'}</strong>
-					— a rectification photo is required for automatic closure.
+					— a rectification attachment is required for automatic closure.
 				</p>
 			</div>
 
@@ -404,7 +407,7 @@
 								<td>{r.description}{#if r.details}<div class="muted">{r.details}</div>{/if}</td>
 								<td>
 									{r.rectification || 'Awaiting rectification'}
-									<div class="muted">{r.observationPhotos.length} observation photo(s) / {r.rectificationPhotos.length} rectification photo(s)</div>
+									<div class="muted">{r.observationPhotos.length} observation attachment(s) / {r.rectificationPhotos.length} rectification attachment(s)</div>
 									{#if r.rectificationPhotos.length}<div class="mini">{#each r.rectificationPhotos.slice(0, 2) as p (p.path)}<PhotoThumb item={p} size={30} />{/each}</div>{/if}
 								</td>
 								<td class={r.status === 'Closed' ? 'hse-status-closed' : 'hse-status-open'}>{r.status}</td>

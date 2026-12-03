@@ -25,8 +25,8 @@
 		['Training', 'HSE Training', ['trn']],
 		['Hazard', 'Hazards & suggestions', ['haz']],
 		['TBM', 'Toolbox Meeting', ['tbm']],
-		['PPE', 'Daily PPE Checklist', ['ppe']],
-		['Housekeeping', 'Housekeeping', ['hk']],
+		['PPE', 'Weekly PPE Checklist', ['ppe']],
+		['Housekeeping', 'Housekeeping Inspection', ['hk']],
 		['SWO', 'Stop Work Order', ['swo']],
 		['Manhours', 'Manhours & Manpower', ['mh']],
 		['SHE Audit', 'SHE Audit', ['sheaudit']]

@@ -8,11 +8,23 @@
 	import { hseProfile, clearHseProfile } from '$lib/hse/context';
 	import { clearRecords } from '$lib/hse/data';
 	import { toast } from '$lib/stores/toast';
+	import { language } from '$lib/i18n';
 
 	/** @type {{ menuOpen?: boolean, onmenu?: () => void }} */
 	let { menuOpen = false, onmenu } = $props();
 
 	let signingOut = $state(false);
+	let menuShown = $state(false);
+	/** @type {HTMLElement | undefined} */
+	let userBox = $state();
+
+	function onDocClick(event) {
+		if (menuShown && userBox && !userBox.contains(event.target)) menuShown = false;
+	}
+
+	function onDocKey(event) {
+		if (event.key === 'Escape') menuShown = false;
+	}
 
 	const initials = $derived.by(() => {
 		const p = $hseProfile;
@@ -41,6 +53,8 @@
 	}
 </script>
 
+<svelte:document onclick={onDocClick} onkeydown={onDocKey} />
+
 <header class="topbar">
 	<button
 		type="button"
@@ -62,17 +76,35 @@
 	</a>
 
 	<div class="right">
-		{#if $hseProfile}
-			<div class="user" title="{$hseProfile.name} · {$hseProfile.role}">
-				<span class="avatar" aria-hidden="true">{initials}</span>
-				<span class="user-text">
-					<span class="user-name">{$hseProfile.name}</span>
-					<span class="user-role">{$hseProfile.role}</span>
-				</span>
-			</div>
-		{/if}
+		<div class="lang" role="group" aria-label="Language / Bahasa" data-no-translate>
+			<button type="button" class:on={$language === 'en'} aria-pressed={$language === 'en'} onclick={() => language.set('en')}>EN</button>
+			<button type="button" class:on={$language === 'ms'} aria-pressed={$language === 'ms'} onclick={() => language.set('ms')}>MY</button>
+		</div>
 
 		<ThemeToggle />
+
+		{#if $hseProfile}
+			<div class="user" bind:this={userBox}>
+				<button
+					type="button"
+					class="avatar"
+					onclick={() => (menuShown = !menuShown)}
+					aria-label="Account"
+					aria-haspopup="true"
+					aria-expanded={menuShown}
+					aria-controls="user-pop"
+					data-no-translate
+				>
+					{initials}
+				</button>
+				{#if menuShown}
+					<div id="user-pop" class="user-pop" role="dialog" aria-label="Account">
+						<span class="user-name" data-no-translate>{$hseProfile.name}</span>
+						<span class="user-role">{$hseProfile.role}</span>
+					</div>
+				{/if}
+			</div>
+		{/if}
 
 		<button type="button" class="signout" onclick={signOut} disabled={signingOut} aria-label="Sign out">
 			<LogOut size={18} />
@@ -93,10 +125,62 @@
 		padding: 0 18px;
 		padding-top: env(safe-area-inset-top, 0px);
 		box-sizing: content-box;
-		background: linear-gradient(105deg, var(--chrome-from) 0%, var(--chrome-mid) 56%, var(--chrome-to) 100%);
+		--hd-ink: #073b70;
+		--hd-sub: #5d7186;
+		--hd-line: rgba(7, 59, 112, 0.16);
+		--hd-chip: #f2f7fb;
+		--hd-chip-hover: #e3eef7;
+		--hd-role: #0876bd;
+		background: #ffffff;
 		border-bottom: 3px solid var(--bm-cyan);
+		box-shadow: 0 7px 24px rgba(3, 37, 70, 0.08);
+		color: var(--hd-ink);
+	}
+
+	:global(:root[data-theme='dark']) .topbar {
+		--hd-ink: #ffffff;
+		--hd-sub: rgba(255, 255, 255, 0.78);
+		--hd-line: rgba(255, 255, 255, 0.22);
+		--hd-chip: rgba(255, 255, 255, 0.08);
+		--hd-chip-hover: rgba(255, 255, 255, 0.16);
+		--hd-role: #9fe3f1;
+		background: linear-gradient(105deg, var(--chrome-from) 0%, var(--chrome-mid) 56%, var(--chrome-to) 100%);
 		box-shadow: 0 7px 24px rgba(3, 37, 70, 0.17);
+	}
+
+	.lang {
+		display: inline-flex;
+		padding: 3px;
+		border: 1px solid var(--hd-line);
+		border-radius: 10px;
+		background: var(--hd-chip);
+	}
+
+	.lang button {
+		min-width: 38px;
+		min-height: 30px;
+		padding: 0 8px;
+		border: 0;
+		border-radius: 7px;
+		background: transparent;
+		color: var(--hd-ink);
+		font-size: 12px;
+		font-weight: 800;
+		letter-spacing: 0.04em;
+	}
+
+	.lang button:hover:not(:disabled) {
+		background: var(--hd-chip-hover);
+	}
+
+	.lang button.on {
+		background: var(--bm-navy, #073b70);
 		color: #ffffff;
+	}
+
+	:global(:root[data-theme='dark']) .lang button.on {
+		background: var(--bm-cyan);
+		color: #052e56;
 	}
 
 	.menu-btn {
@@ -104,14 +188,14 @@
 		width: 44px;
 		height: 44px;
 		padding: 0;
-		border: 1px solid rgba(255, 255, 255, 0.22);
+		border: 1px solid var(--hd-line);
 		border-radius: 12px;
-		background: rgba(255, 255, 255, 0.08);
-		color: #ffffff;
+		background: var(--hd-chip);
+		color: var(--hd-ink);
 	}
 
 	.menu-btn:hover:not(:disabled) {
-		background: rgba(255, 255, 255, 0.16);
+		background: var(--hd-chip-hover);
 	}
 
 	.brand {
@@ -119,12 +203,12 @@
 		align-items: center;
 		gap: 12px;
 		min-width: 0;
-		color: #ffffff;
+		color: var(--hd-ink);
 		text-decoration: none;
 	}
 
 	.brand:hover {
-		color: #ffffff;
+		color: var(--hd-ink);
 		text-decoration: none;
 	}
 
@@ -171,7 +255,7 @@
 	.brand-sub {
 		overflow: hidden;
 		margin-top: 3px;
-		color: rgba(255, 255, 255, 0.78);
+		color: var(--hd-sub);
 		font-size: 11.5px;
 		font-weight: 500;
 		white-space: nowrap;
@@ -186,78 +270,95 @@
 	}
 
 	.user {
-		display: flex;
-		align-items: center;
-		gap: 9px;
-		padding: 4px 12px 4px 4px;
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.07);
+		position: relative;
 	}
 
 	.avatar {
 		display: grid;
 		place-items: center;
-		width: 34px;
-		height: 34px;
+		width: 40px;
+		height: 40px;
+		padding: 0;
+		border: 0;
 		border-radius: 50%;
 		background: linear-gradient(135deg, var(--bm-cyan), #0876bd);
 		color: #ffffff;
-		font-size: 13px;
+		font-size: 14px;
 		font-weight: 800;
-		box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
+		box-shadow: 0 0 0 2px var(--hd-line);
+		cursor: pointer;
 	}
 
-	.user-text {
+	.avatar:hover:not(:disabled),
+	.avatar[aria-expanded='true'] {
+		box-shadow: 0 0 0 3px var(--bm-cyan);
+	}
+
+	.user-pop {
+		position: absolute;
+		top: calc(100% + 12px);
+		right: 0;
+		z-index: 70;
 		display: flex;
 		flex-direction: column;
-		line-height: 1.15;
+		gap: 3px;
+		min-width: 190px;
+		max-width: min(280px, calc(100vw - 24px));
+		padding: 12px 16px;
+		border: 1px solid var(--hd-line);
+		border-radius: 12px;
+		background: #ffffff;
+		color: var(--hd-ink);
+		box-shadow: 0 16px 36px rgba(5, 32, 58, 0.24);
+		animation: user-pop-in 0.14s var(--ease) both;
+	}
+
+	:global(:root[data-theme='dark']) .user-pop {
+		background: #14283d;
+		border-color: rgba(255, 255, 255, 0.18);
+	}
+
+	@keyframes user-pop-in {
+		from {
+			opacity: 0;
+			transform: translateY(-4px);
+		}
 	}
 
 	.user-name {
-		max-width: 170px;
 		overflow: hidden;
-		font-size: 13px;
-		font-weight: 700;
+		font-size: 14px;
+		font-weight: 800;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 
 	.user-role {
-		color: #9fe3f1;
-		font-size: 11px;
+		color: var(--hd-role);
+		font-size: 12px;
 		font-weight: 600;
 	}
 
 	.signout {
 		min-height: 38px;
 		padding: 0 14px;
-		border: 1px solid rgba(255, 255, 255, 0.28);
+		border: 1px solid var(--hd-line);
 		border-radius: 10px;
-		background: rgba(255, 255, 255, 0.08);
-		color: #ffffff;
+		background: var(--hd-chip);
+		color: var(--hd-ink);
 		font-weight: 700;
 	}
 
 	.signout:hover:not(:disabled) {
 		border-color: #ffb3b3;
 		background: var(--bm-red);
+		color: #ffffff;
 	}
 
 	@media (max-width: 1023px) {
 		.menu-btn {
 			display: grid;
 			place-items: center;
-		}
-	}
-
-	@media (max-width: 860px) {
-		.user-text {
-			display: none;
-		}
-
-		.user {
-			padding: 2px;
 		}
 	}
 
@@ -293,10 +394,6 @@
 			font-size: 10px;
 		}
 
-		.user {
-			display: none;
-		}
-
 		.signout {
 			width: 42px;
 			min-height: 42px;
@@ -305,6 +402,11 @@
 
 		.signout span {
 			display: none;
+		}
+
+		.lang button {
+			min-width: 32px;
+			padding: 0 5px;
 		}
 	}
 

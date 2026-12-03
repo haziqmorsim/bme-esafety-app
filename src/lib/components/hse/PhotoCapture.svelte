@@ -2,7 +2,8 @@
 	import { onDestroy } from 'svelte';
 	import Camera from '@lucide/svelte/icons/camera';
 	import Aperture from '@lucide/svelte/icons/aperture';
-	import ImageUp from '@lucide/svelte/icons/image-up';
+	import FileUp from '@lucide/svelte/icons/file-up';
+	import FileText from '@lucide/svelte/icons/file-text';
 	import X from '@lucide/svelte/icons/x';
 	import { processFile, renderPhoto } from '$lib/hse/photo';
 	import { selectedSite } from '$lib/hse/context';
@@ -17,7 +18,7 @@
 	let {
 		value = $bindable(null),
 		required = false,
-		title = 'Field Photo',
+		title = 'Attachment(s)',
 		multiple = false,
 		max = 12,
 		existingCount = 0,
@@ -47,13 +48,13 @@
 	async function openCamera() {
 		error = '';
 		if (!navigator.mediaDevices?.getUserMedia) {
-			error = 'The camera is not available here. Use "Upload a Photo" instead.';
+			error = 'The camera is not available here. Use "Upload a File" instead.';
 			return;
 		}
 		try {
 			stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
 		} catch {
-			error = 'Camera access was blocked or is unavailable. Allow camera access, or use "Upload a Photo" instead.';
+			error = 'Camera access was blocked or is unavailable. Allow camera access, or use "Upload a File" instead.';
 		}
 	}
 
@@ -77,14 +78,14 @@
 		busy = true;
 		error = '';
 		const room = multiple ? Math.max(0, max - list.length) : 1;
-		if (files.length > room) toast.info(`At most ${max} photos.`);
+		if (files.length > room) toast.info(`At most ${max} files.`);
 		const done = [];
 		for (const file of files.slice(0, room)) {
 			try {
 				done.push(await processFile(file, { watermark: stampUploads, site: $selectedSite }));
 			} catch (e) {
 				if (multiple) toast.error(e?.message ?? `Could not use ${file.name}.`);
-				else error = e?.message ?? 'Could not use this photo.';
+				else error = e?.message ?? 'Could not use this file.';
 			}
 		}
 		add(done);
@@ -115,7 +116,7 @@
 		<Camera size={16} />
 		<span class="cap-text">
 			{title}
-			<small>{multiple ? `${list.length + existingCount} attached${max ? ` · up to ${max}` : ''}` : 'camera photo gets an auto date/time/GPS watermark'}</small>
+			<small>Photos or PDF{multiple ? ` · ${list.length + existingCount} attached${max ? ` · up to ${max}` : ''}` : ''}</small>
 		</span>
 		{#if required}<span class="req">Required</span>{/if}
 	</div>
@@ -133,23 +134,30 @@
 				<Camera size={16} /> Take a Photo
 			</button>
 			<label class="hse-btn ghost upload" class:disabled={busy} for={id}>
-				<ImageUp size={16} /> Upload a Photo
+				<FileUp size={16} /> Upload a File
 			</label>
-			<input {id} type="file" accept="image/*" multiple={multiple} onchange={pick} hidden disabled={busy} />
+			<input {id} type="file" accept="image/*,application/pdf,.pdf" multiple={multiple} onchange={pick} hidden disabled={busy} />
 		</div>
 	{:else}
-		<p class="hse-hint">Photo limit reached. Remove a photo to add another.</p>
+		<p class="hse-hint">Attachment limit reached. Remove a file to add another.</p>
 	{/if}
 
-	{#if busy}<p class="hse-hint">Preparing photo…</p>{/if}
+	{#if busy}<p class="hse-hint">Preparing file…</p>{/if}
 	{#if error}<p class="hse-field-error">{error}</p>{/if}
 
 	{#if list.length}
 		<div class="previews" class:single={!multiple}>
 			{#each list as photo, i (photo.url)}
-				<div class="preview">
-					<img src={photo.url} alt="{title} {i + 1}" />
-					<button type="button" onclick={() => remove(i)} aria-label="Remove photo {i + 1}"><X size={14} /></button>
+				<div class="preview" class:pdf={photo.kind === 'pdf'}>
+					{#if photo.kind === 'pdf'}
+						<a href={photo.url} target="_blank" rel="noopener noreferrer" class="pdf-tile" title={photo.name}>
+							<FileText size={26} />
+							<span data-no-translate>{photo.name ?? 'PDF'}</span>
+						</a>
+					{:else}
+						<img src={photo.url} alt="{title} {i + 1}" />
+					{/if}
+					<button type="button" onclick={() => remove(i)} aria-label="Remove file {i + 1}"><X size={14} /></button>
 				</div>
 			{/each}
 		</div>
@@ -226,6 +234,33 @@
 		max-height: 360px;
 		border-radius: 10px;
 		background: #000;
+	}
+
+	.pdf-tile {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		width: 100%;
+		height: 100%;
+		padding: 6px;
+		background: #fdecec;
+		color: #b42318;
+		font-size: 10.5px;
+		font-weight: 700;
+		text-align: center;
+		text-decoration: none;
+		word-break: break-all;
+		box-sizing: border-box;
+	}
+
+	.pdf-tile span {
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
 	}
 
 	.previews {

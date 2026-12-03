@@ -2,7 +2,10 @@ import { downloadCsv } from '$lib/csv';
 import { MODULES } from '$lib/hse/data';
 import { formatDMY, formatDMYTime, isIsoDate } from '$lib/hse/dates';
 
-const SKIP = new Set(['photos', 'observationPhotos', 'rectificationPhotos', 'answers', 'items', 'createdBy', 'legacy']);
+const SKIP = new Set([
+	'photos', 'observationPhotos', 'rectificationPhotos', 'trainingPhotos', 'attendancePhotos', 'answers', 'items',
+	'createdBy', 'legacy', 'signatures', 'contractorSignature', 'engineerSignature', 'documents'
+]);
 const MAIN = ['Module', 'ID', 'Date', 'Site', 'Area', 'Status', 'Classification', 'Category', 'Description'];
 
 function text(v) {
@@ -31,7 +34,7 @@ export function flatten(record) {
 		if (v == null || v === '') continue;
 		o[k] = text(v);
 	}
-	const photoCount = ['photos', 'observationPhotos', 'rectificationPhotos'].reduce((n, k) => n + (record[k]?.length ?? 0), 0);
+	const photoCount = ['photos', 'observationPhotos', 'rectificationPhotos', 'trainingPhotos', 'attendancePhotos'].reduce((n, k) => n + (record[k]?.length ?? 0), 0);
 	if (photoCount) o.photos = String(photoCount);
 	return o;
 }

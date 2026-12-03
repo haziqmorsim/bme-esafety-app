@@ -1,11 +1,13 @@
 <script>
 	import ImageIcon from '@lucide/svelte/icons/image';
-	import { photoUrl } from '$lib/hse/data';
+	import FileText from '@lucide/svelte/icons/file-text';
+	import { photoUrl, isPdfPath } from '$lib/hse/data';
 
 	/** @type {{ item: { bucket: string, path: string }, size?: number }} */
 	let { item, size = 38 } = $props();
 
 	let url = $state('');
+	const pdf = $derived(isPdfPath(item?.path));
 	let failed = $state(false);
 
 	$effect(() => {
@@ -23,7 +25,11 @@
 	});
 </script>
 
-{#if url}
+{#if url && pdf}
+	<a href={url} target="_blank" rel="noopener noreferrer" class="thumb pdf" style="--s:{size}px" title="Open PDF">
+		<FileText size={18} /><small>PDF</small>
+	</a>
+{:else if url}
 	<a href={url} target="_blank" rel="noopener noreferrer" class="thumb" style="--s:{size}px" title="Open photo">
 		<img src={url} alt="Record" loading="lazy" onerror={() => (failed = true)} />
 	</a>
@@ -34,6 +40,19 @@
 {/if}
 
 <style>
+	.thumb.pdf {
+		gap: 0;
+		background: #fdecec;
+		color: #b42318;
+		font-weight: 800;
+		text-decoration: none;
+	}
+
+	.thumb.pdf small {
+		font-size: 9px;
+		line-height: 1;
+	}
+
 	.thumb {
 		display: inline-grid;
 		place-items: center;

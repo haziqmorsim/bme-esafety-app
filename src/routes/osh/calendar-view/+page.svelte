@@ -639,7 +639,7 @@
 
 <div class="project-box">
 	<p>
-		Note: Only submitting Tool Box Meeting, PPE Visual Inspections and Housekeeping forms will
+		Note: Only submitting Tool Box Meeting, PPE Visual Inspections and Housekeeping Inspection forms will
 		become Working Day (Starting from December 2025)
 	</p>
 

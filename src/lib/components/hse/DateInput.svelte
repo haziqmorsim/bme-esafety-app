@@ -46,7 +46,7 @@
     });
 
     function onType(event) {
-        const d = event.currentTarget.value.replace(/\D/g, '').slice(0, timw ? 12 : 8);
+        const d = event.currentTarget.value.replace(/\D/g, '').slice(0, time ? 12 : 8);
         let out = d.slice(0, 2);
         if (d.length > 2) out += '-' + d.slice(2, 4);
         if (d.length > 4) out += '-' + d.slice(4, 8);

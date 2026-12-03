@@ -39,7 +39,11 @@ export function deadlineStatus(rule, now = new Date()) {
 	if (!rule) return null;
 	const [hh, mm] = String(rule.time ?? '23:59').split(':').map(Number);
 	const p = mytParts(now);
-	const day = rule.kind === 'monthly' ? Number(rule.day) || 1 : p.day;
+	let day = rule.kind === 'monthly' ? Number(rule.day) || 1 : p.day;
+	if (rule.kind === 'weekly') {
+		const dow = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+		day = p.day + (6 - dow + (dow === 0 ? -7 : 0));
+	}
 	const target = Date.UTC(p.year, p.month - 1, day, hh - 8, mm);
 	const ms = target - now.getTime();
 	const over = ms < 0;
@@ -51,9 +55,13 @@ export function deadlineStatus(rule, now = new Date()) {
 	const timer = (days ? `${days}d ` : '') + `${twoDigits(hours)}:${twoDigits(mins)}:${twoDigits(secs)}`;
 	const time = `${twoDigits(hh)}:${twoDigits(mm)}`;
 	const deadline =
-		rule.kind === 'monthly' ? `${day} ${MONTHS[p.month - 1]} · ${time} MYT` : `${time} MYT`;
+		rule.kind === 'monthly'
+			? `${day} ${MONTHS[p.month - 1]} · ${time} MYT`
+			: rule.kind === 'weekly'
+				? `Saturday · ${time} MYT (Friday and Saturday only)`
+				: `${time} MYT`;
 	const label =
-		rule.kind === 'monthly' ? 'Monthly submission' : 'Daily submission';
+		rule.kind === 'monthly' ? 'Monthly submission' : rule.kind === 'weekly' ? 'Weekly submission' : 'Daily submission';
 	return {
 		text: over ? `Overdue ${timer}` : timer,
 		over,
@@ -72,5 +80,6 @@ export function describeDeadline(rule) {
 		const suffix = d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th';
 		return `before the ${d}${suffix} of every month (${rule.time} MYT)`;
 	}
+	if (rule.kind === 'weekly') return `weekly on Friday or Saturday, before Saturday ${rule.time} MYT`;
 	return `daily before ${rule.time} MYT`;
 }

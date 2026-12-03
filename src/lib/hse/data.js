@@ -20,6 +20,8 @@ export function mytDate(ts) {
 
 const photo = (bucket, path) => (path ? [{ bucket, path }] : []);
 const photos = (bucket, paths) => (paths ?? []).filter(Boolean).map((path) => ({ bucket, path }));
+const attachments = (bucket, paths, single) => (paths?.length ? photos(bucket, paths) : photo(bucket, single));
+export const isPdfPath = (path) => /\.pdf$/i.test(String(path ?? ''));
 
 function base(r) {
 	return {
@@ -39,7 +41,7 @@ export const MODULES = {
 		dateKey: 'date',
 		upload: { bucket: 'tbm_uploads', folder: 'tbm_session' },
 		select:
-			'id, created_at, created_by, created_by_name, site, area, project_name, location, meeting_date, meeting_time, topic, meeting_topics, other_topic, attendees, attendance, conducted_by, tbm_photo_path, entry_source',
+			'id, created_at, created_by, created_by_name, site, area, project_name, location, meeting_date, meeting_time, topic, meeting_topics, other_topic, attendees, attendance, conducted_by, tbm_photo_path, attachment_paths, entry_source',
 		fromRow: (r) => ({
 			...base(r),
 			area: r.area || '',
@@ -52,7 +54,7 @@ export const MODULES = {
 			location: r.location ?? '',
 			supervisor: r.conducted_by ?? '',
 			attendees: r.attendees ?? sumValues(r.attendance),
-			photos: photo('tbm_uploads', r.tbm_photo_path),
+			photos: attachments('tbm_uploads', r.attachment_paths, r.tbm_photo_path),
 			legacy: r.entry_source !== 'hse'
 		}),
 		toRow: (v) => ({
@@ -67,6 +69,7 @@ export const MODULES = {
 			conducted_by: v.supervisor,
 			attendees: num(v.attendees),
 			tbm_photo_path: v.photoPaths?.[0] ?? null,
+			attachment_paths: v.photoPaths ?? [],
 			acknowledged: true,
 			entry_source: 'hse'
 		})
@@ -77,28 +80,41 @@ export const MODULES = {
 		label: 'Manhours & Manpower',
 		dateKey: 'date',
 		select: '*',
-		fromRow: (r) => ({
-			...base(r),
-			date: r.work_date,
-			staff: num(r.staff),
-			staffH: num(r.staff_hours),
-			direct: num(r.direct),
-			directH: num(r.direct_hours),
-			sub: num(r.subcon),
-			subH: num(r.subcon_hours),
-			total: num(r.total_manhours)
-		}),
-		toRow: (v) => ({
-			site: v.site,
-			area: v.area || null,
-			work_date: v.date,
-			staff: num(v.staff),
-			staff_hours: num(v.staffH),
-			direct: num(v.direct),
-			direct_hours: num(v.directH),
-			subcon: num(v.sub),
-			subcon_hours: num(v.subH)
-		})
+		fromRow: (r) => {
+			const detailed = Array.isArray(r.breakdown) && r.breakdown.length > 0;
+			return {
+				...base(r),
+				date: r.work_date,
+				staff: num(r.staff),
+				staffH: num(r.staff_hours),
+				direct: num(r.direct),
+				directH: num(r.direct_hours),
+				sub: num(r.subcon),
+				subH: num(r.subcon_hours),
+				breakdown: detailed ? r.breakdown : null,
+				heads: detailed ? num(r.breakdown_heads) : num(r.staff) + num(r.direct) + num(r.subcon),
+				total: detailed ? num(r.breakdown_manhours) : num(r.total_manhours),
+				updatedAt: r.updated_at
+			};
+		},
+		toRow: (v) => {
+			const rows = Array.isArray(v.breakdown) ? v.breakdown : null;
+			return {
+				site: v.site,
+				area: v.area || null,
+				work_date: v.date,
+				staff: num(v.staff),
+				staff_hours: num(v.staffH),
+				direct: num(v.direct),
+				direct_hours: num(v.directH),
+				subcon: num(v.sub),
+				subcon_hours: num(v.subH),
+				breakdown: rows,
+				breakdown_heads: rows ? rows.reduce((a, x) => a + num(x.heads), 0) : null,
+				breakdown_manhours: rows ? rows.reduce((a, x) => a + num(x.heads) * num(x.hours), 0) : null,
+				updated_at: new Date().toISOString()
+			};
+		}
 	},
 
 	ptw: {
@@ -112,11 +128,32 @@ export const MODULES = {
 			type: r.workflow,
 			sub: r.category || '-',
 			scope: r.scope ?? '',
+			originalScope: r.original_scope ?? '',
+			controlMeasure: r.control_measures ?? '',
 			date: r.issue_date,
 			status: r.status,
 			vfrom: r.valid_from,
 			vto: r.valid_to,
-			photos: photos('hse_uploads', r.photo_paths)
+			photos: photos('hse_uploads', r.photo_paths),
+			contractorName: r.contractor_company ?? '',
+			supervisorName: r.contractor_rep ?? '',
+			contractorSignature: r.contractor_signature ?? '',
+			submittedAt: r.submitted_at,
+			engineerName: r.engineer_name ?? '',
+			engineerSignature: r.engineer_signature ?? '',
+			reviewedAt: r.reviewed_at,
+			reviewReason: r.review_reason ?? '',
+			liftingTonnes: r.lifting_tonnes,
+			calibrationValidity: r.calibration_validity ?? '',
+			documents: r.documents ?? {},
+			aespWorkers: r.aesp_workers ?? [],
+			approvalHistory: r.approval_history ?? [],
+			closureReason: r.closure_reason ?? '',
+			expiredAt: r.expired_at,
+			deletedAt: r.deleted_at,
+			deletedBy: r.deleted_by_name ?? '',
+			deleteReason: r.delete_reason ?? '',
+			updatedAt: r.updated_at
 		}),
 		toRow: (v) => ({
 			site: v.site,
@@ -129,17 +166,26 @@ export const MODULES = {
 			valid_from: v.vfrom ? new Date(v.vfrom).toISOString() : null,
 			valid_to: v.vto ? new Date(v.vto).toISOString() : null,
 			scope: v.scope || null,
-			photo_paths: v.photoPaths ?? []
+			control_measures: v.controlMeasure || null,
+			photo_paths: v.photoPaths ?? [],
+			contractor_company: v.contractorName || null,
+			contractor_rep: v.supervisorName || null,
+			contractor_signature: v.contractorSignature || null,
+			submitted_at: v.submittedAt || null,
+			calibration_validity: v.calibrationValidity || null,
+			documents: v.documents ?? {},
+			aesp_workers: v.aespWorkers ?? [],
+			approval_history: v.approvalHistory ?? []
 		})
 	},
 
 	ppe: {
 		table: 'ppe_submissions',
-		label: 'Daily PPE Checklist',
+		label: 'Weekly PPE Checklist',
 		dateKey: 'date',
 		upload: { bucket: 'ppe_uploads', folder: 'ppe_site' },
 		select:
-			'id, created_at, created_by, created_by_name, site, area, project_name, location, activity_date, department, inspector, helmet, safety_boots, harness, eye_ear, ppe_issued, qty_issued, worker_name, company, inspection_month, good_count, damaged_count, conducted_by, attendance, ppe_photo_path, entry_source',
+			'id, created_at, created_by, created_by_name, site, area, project_name, location, activity_date, department, inspector, helmet, safety_boots, harness, eye_ear, ppe_issued, qty_issued, worker_name, company, inspection_month, good_count, damaged_count, conducted_by, attendance, ppe_photo_path, attachment_paths, is_weekly, week_start, on_time, entry_source',
 		fromRow: (r) => ({
 			...base(r),
 			area: r.area || '',
@@ -158,10 +204,31 @@ export const MODULES = {
 			good: r.good_count,
 			bad: r.damaged_count,
 			attendance: sumValues(r.attendance),
-			photos: photo('ppe_uploads', r.ppe_photo_path),
+			photos: attachments('ppe_uploads', r.attachment_paths, r.ppe_photo_path),
+			weekly: Boolean(r.is_weekly),
+			week: r.week_start ?? '',
+			onTime: r.on_time !== false,
 			legacy: r.entry_source !== 'hse'
 		}),
 		toRow: (v) => {
+			if (v.weekly) {
+				return {
+					site: v.site,
+					area: v.area || null,
+					project_name: v.site,
+					activity_date: v.date,
+					inspector: v.inspector,
+					conducted_by: v.inspector,
+					is_weekly: true,
+					week_start: v.week,
+					on_time: v.onTime,
+					inspection_month: String(v.date ?? '').slice(0, 7),
+					ppe_photo_path: v.photoPaths?.[0] ?? null,
+					attachment_paths: v.photoPaths ?? [],
+					acknowledged: true,
+					entry_source: 'hse'
+				};
+			}
 			const checks = [v.helmet, v.boots, v.harness, v.eyeear];
 			return {
 				site: v.site,
@@ -191,7 +258,7 @@ export const MODULES = {
 
 	hk: {
 		table: 'hkp_submissions',
-		label: 'Housekeeping',
+		label: 'Housekeeping Inspection',
 		dateKey: 'date',
 		upload: { bucket: 'hkp_uploads', folder: 'hkp_site' },
 		select:
@@ -250,7 +317,7 @@ export const MODULES = {
 			corrective: r.corrective_action ?? '',
 			due: r.corrective_due ?? '',
 			actionStatus: r.corrective_status ?? 'Open',
-			photos: photo('hse_uploads', r.photo_path)
+			photos: attachments('hse_uploads', r.photo_paths, r.photo_path)
 		}),
 		toRow: (v) => ({
 			site: v.site,
@@ -271,7 +338,8 @@ export const MODULES = {
 			corrective_action: v.corrective || null,
 			corrective_due: v.due || null,
 			corrective_status: v.actionStatus || 'Open',
-			photo_path: v.photoPaths?.[0] ?? null
+			photo_path: v.photoPaths?.[0] ?? null,
+			photo_paths: v.photoPaths ?? []
 		})
 	},
 
@@ -292,7 +360,8 @@ export const MODULES = {
 			offence: r.offence ?? '',
 			action: r.corrective_action ?? '',
 			days: r.days_to_lift,
-			photos: photo('hse_uploads', r.photo_path)
+			contractor: r.contractor ?? '',
+			photos: attachments('hse_uploads', r.photo_paths, r.photo_path)
 		}),
 		toRow: (v) => ({
 			site: v.site,
@@ -306,7 +375,9 @@ export const MODULES = {
 			offence: v.offence || null,
 			corrective_action: v.action || null,
 			days_to_lift: daysBetween(v.date, v.lifted, v.status),
-			photo_path: v.photoPaths?.[0] ?? null
+			contractor: v.contractor || null,
+			photo_path: v.photoPaths?.[0] ?? null,
+			photo_paths: v.photoPaths ?? []
 		})
 	},
 
@@ -366,24 +437,41 @@ export const MODULES = {
 			no: num(r.no_count),
 			na: num(r.na_count),
 			score: r.score ?? null,
+			group: r.category_group ?? '',
+			fit: r.fit_status ?? '',
+			signoff: r.signoff ?? [],
+			signatures: r.signatures ?? {},
+			inventory: r.inventory ?? null,
+			details: r.details ?? null,
+			updatedAt: r.updated_at,
+			updatedBy: r.updated_by_name ?? '',
 			photos: photos('hse_uploads', r.photo_paths)
 		}),
 		toRow: (v) => {
-			const yes = v.answers.filter((a) => a.result === 'Yes').length;
-			const no = v.answers.filter((a) => a.result === 'No').length;
+			const answers = v.answers ?? [];
+			const GOOD = ['Yes', 'OK', 'Normal'];
+			const BAD = ['No', 'Not OK', 'Abnormal'];
+			const yes = v.yes ?? answers.filter((a) => GOOD.includes(a.result)).length;
+			const no = v.no ?? answers.filter((a) => BAD.includes(a.result)).length;
 			return {
 				site: v.site,
 				area: v.area || null,
 				checklist: v.cat,
+				category_group: v.group || null,
 				inspection_date: v.date,
 				inspector: v.inspector,
 				reviewer: v.reviewer || null,
 				equipment: v.equipment || null,
-				answers: v.answers,
+				answers,
 				yes_count: yes,
 				no_count: no,
-				na_count: v.answers.filter((a) => a.result === 'N/A').length,
+				na_count: answers.filter((a) => a.result === 'N/A').length,
 				score: yes + no ? Math.round((yes / (yes + no)) * 100) : null,
+				fit_status: v.fit || null,
+				signoff: v.signoff ?? [],
+				signatures: v.signatures ?? {},
+				inventory: v.inventory ?? null,
+				details: v.details ?? null,
 				photo_paths: v.photoPaths ?? []
 			};
 		}
@@ -403,7 +491,10 @@ export const MODULES = {
 			enrolled: num(r.enrolled),
 			attendees: num(r.attended),
 			hours: num(r.hours),
-			expiry: r.expiry_date ?? ''
+			expiry: r.expiry_date ?? '',
+			description: r.description ?? '',
+			trainingPhotos: photos('hse_uploads', r.training_photos),
+			attendancePhotos: photos('hse_uploads', r.attendance_photos)
 		}),
 		toRow: (v) => ({
 			site: v.site,
@@ -412,10 +503,13 @@ export const MODULES = {
 			topic: v.topic,
 			provider_type: v.type || null,
 			trainer: v.trainer || null,
-			enrolled: num(v.enrolled),
+			enrolled: num(v.enrolled ?? v.attendees),
 			attended: num(v.attendees),
 			hours: num(v.hours),
-			expiry_date: v.expiry || null
+			expiry_date: v.expiry || null,
+			description: v.description || null,
+			training_photos: v.trainingPaths ?? [],
+			attendance_photos: v.attendancePaths ?? []
 		})
 	},
 
@@ -431,7 +525,8 @@ export const MODULES = {
 			project: r.project,
 			auditor: r.auditor,
 			items: r.items ?? [],
-			summary: r.summary ?? {}
+			summary: r.summary ?? {},
+			score: r.score_percent ?? auditScore(r.summary)
 		}),
 		toRow: (v) => ({
 			site: v.site,
@@ -441,7 +536,8 @@ export const MODULES = {
 			project: v.project,
 			auditor: v.auditor,
 			items: v.items,
-			summary: v.summary
+			summary: v.summary,
+			score_percent: auditScore(v.summary)
 		})
 	},
 
@@ -485,6 +581,13 @@ export const MODULES = {
 };
 
 export const MODULE_KEYS = Object.keys(MODULES);
+
+export function auditScore(summary) {
+	if (!summary) return null;
+	const yes = num(summary.Yes);
+	const n = yes + num(summary.Partial) + num(summary.No);
+	return n ? Math.round((10000 * yes) / n) / 100 : null;
+}
 
 export function daysBetween(from, to, status = 'Lifted') {
 	if (status !== 'Lifted' || !from || !to) return null;
@@ -602,8 +705,26 @@ function uploadTarget(key, userId) {
 	return { bucket: 'hse_uploads', folder: `${key}/${userId}` };
 }
 
-export async function uploadImages(key, blobs) {
-	const list = (blobs ?? []).filter(Boolean);
+const EXT = {
+	'image/jpeg': 'jpg',
+	'image/png': 'png',
+	'image/webp': 'webp',
+	'application/pdf': 'pdf',
+	'application/msword': 'doc',
+	'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+	'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx'
+};
+
+function extensionOf(blob) {
+	const byType = EXT[blob?.type];
+	if (byType) return byType;
+	const name = String(blob?.name ?? '');
+	const m = name.match(/\.([a-z0-9]{2,5})$/i);
+	return m ? m[1].toLowerCase() : 'jpg';
+}
+
+export async function uploadFiles(key, items) {
+	const list = (items ?? []).map((x) => (x instanceof Blob ? x : x?.blob)).filter(Boolean);
 	if (!list.length) return [];
 	const supabase = getSupabase();
 	const profile = get(hseProfile);
@@ -611,15 +732,22 @@ export async function uploadImages(key, blobs) {
 	const { bucket, folder } = uploadTarget(key, profile.id);
 	return Promise.all(
 		list.map(async (blob) => {
-			const path = `${folder}/${crypto.randomUUID()}.jpg`;
+			const path = `${folder}/${crypto.randomUUID()}.${extensionOf(blob)}`;
 			const { data, error } = await supabase.storage
 				.from(bucket)
 				.upload(path, blob, { contentType: blob.type || 'image/jpeg', upsert: false });
-			if (error) throw error;
+			if (error) {
+				if (/mime|not supported|invalid.*type/i.test(error.message ?? '')) {
+					throw new Error('This file type cannot be uploaded yet. Run hse_v2_migration.sql so the storage accepts PDF files.');
+				}
+				throw error;
+			}
 			return data.path;
 		})
 	);
 }
+
+export const uploadImages = uploadFiles;
 
 export async function logAudit(action, target, detail = '') {
 	const supabase = getSupabase();
@@ -648,7 +776,9 @@ export async function createRecord(key, values) {
 	const record = mod.fromRow(data);
 	records.update((r) => ({ ...r, [key]: [record, ...(r[key] ?? [])] }));
 	logAudit('Created record', `${key}:${record.id}`, mod.label);
-	if (PHOTO_CHECK_MODULES.includes(key) && values.photoPaths?.length) requestPhotoCheck(key, record.id);
+	if (PHOTO_CHECK_MODULES.includes(key) && values.photoPaths?.length && !isPdfPath(values.photoPaths[0])) {
+		requestPhotoCheck(key, record.id);
+	}
 	return record;
 }
 
@@ -679,6 +809,6 @@ export async function deleteRecord(key, id) {
 
 export function requireSite(site) {
 	if (!site || site === ALL_SITES) {
-		throw new Error('Select a specific site at the top of the page before submitting.');
+		throw new Error('Select a specific project in the page banner before submitting.');
 	}
 }

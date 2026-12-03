@@ -23,8 +23,8 @@ export const DEFAULT_ROUTES = [
 
 export const DEADLINE_FORMS = [
 	{ key: 'tbm', label: 'Toolbox Meeting', kind: 'daily' },
-	{ key: 'ppe', label: 'Daily PPE Checklist', kind: 'daily' },
-	{ key: 'hkp', label: 'Housekeeping', kind: 'daily' },
+	{ key: 'ppe', label: 'Weekly PPE Checklist (Friday–Saturday)', kind: 'weekly' },
+	{ key: 'hkp', label: 'Housekeeping Inspection', kind: 'daily' },
 	{ key: 'inspection', label: 'HSE Inspection (equipment & emergency)', kind: 'monthly' },
 	{ key: 'she-audit', label: 'SHE Audit', kind: 'monthly' },
 	{ key: 'training', label: 'HSE Training', kind: 'monthly' }
@@ -32,7 +32,7 @@ export const DEADLINE_FORMS = [
 
 export const DEFAULT_DEADLINES = {
 	tbm: { kind: 'daily', time: '09:30' },
-	ppe: { kind: 'daily', time: '14:00' },
+	ppe: { kind: 'weekly', time: '23:59' },
 	hkp: { kind: 'daily', time: '18:00' },
 	inspection: { kind: 'monthly', day: 5, time: '23:59' },
 	'she-audit': { kind: 'monthly', day: 23, time: '23:59' },
@@ -111,7 +111,7 @@ function normalizeDeadlines(value) {
 			const day = Number(v.day);
 			out[form.key] = { kind: 'monthly', day: Number.isInteger(day) && day >= 1 && day <= 28 ? day : out[form.key].day, time };
 		} else {
-			out[form.key] = { kind: 'daily', time };
+			out[form.key] = { kind: form.kind === 'weekly' ? 'weekly' : 'daily', time };
 		}
 	}
 	return out;

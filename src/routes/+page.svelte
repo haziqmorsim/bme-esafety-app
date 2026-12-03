@@ -4,23 +4,19 @@
 	import ChartBar from '@lucide/svelte/icons/chart-bar';
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
-	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
-	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import { requireUser } from '$lib/auth-guard';
 	import ChartBox from '$lib/components/hse/ChartBox.svelte';
 	import AttendanceRecord from '$lib/components/hse/AttendanceRecord.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { countUp } from '$lib/actions/countUp';
-	import { records, loadModules, filterBySite, loadErrors } from '$lib/hse/data';
-	import { selectedSite, selectedArea, hseProfile, ALL_SITES } from '$lib/hse/context';
+	import { records, loadModules, loadErrors } from '$lib/hse/data';
+	import { hseProfile } from '$lib/hse/context';
 	import { openActions, hazardInsights, incidentTrend, hazardCategoryChart } from '$lib/hse/metrics';
-	import { appSettings } from '$lib/settings';
-	import { clock, deadlineStatus, mytToday } from '$lib/hse/deadlines';
+	import { clock, mytToday } from '$lib/hse/deadlines';
 	import { formatDMY, formatLocalDMY } from '$lib/hse/dates';
 	import { aiStatus, checkAiStatus } from '$lib/hse/assistant';
 
-	const KEYS = ['inc', 'haz', 'uauc', 'swo', 'tbm', 'ppe', 'hk'];
+	const KEYS = ['inc', 'haz', 'uauc', 'swo'];
 	let ready = $state(false);
 
 	onMount(async () => {
@@ -31,9 +27,9 @@
 		ready = true;
 	});
 
-	const site = $derived($selectedSite);
-	const area = $derived($selectedArea);
-	const pick = (key) => filterBySite($records[key], site, area);
+	// Admins see every record; everyone else sees the records they submitted (as in the prototype).
+	const isAdmin = $derived(Boolean($hseProfile?.isAdmin));
+	const pick = (key) => ($records[key] ?? []).filter((r) => isAdmin || r.createdBy === $hseProfile?.id);
 
 	const inc = $derived(pick('inc'));
 	const uauc = $derived(pick('uauc'));
@@ -51,24 +47,13 @@
 	const kpis = $derived([
 		{ label: 'Total incidents', value: inc.length },
 		{ label: 'Near misses', value: inc.filter((r) => r.cls === 'Near Miss').length },
+		{ label: 'Total UAUC', value: uauc.length },
 		{ label: 'Hazards submitted', value: haz.filter((h) => h.kind === 'hazard').length },
 		{ label: 'Pending hazard approvals', value: pending.length, tone: 'alert' },
 		{ label: 'HSE suggestions', value: haz.filter((h) => h.kind === 'suggestion').length },
 		{ label: 'Open corrective actions', value: actions.length, tone: 'alert' },
 		{ label: 'Overdue actions', value: overdue.length, tone: 'danger' }
 	]);
-
-	const daily = $derived(
-		[
-			{ key: 'tbm', label: 'Toolbox Meeting', href: '/hse/tbm', module: 'tbm' },
-			{ key: 'ppe', label: 'Daily PPE Checklist', href: '/hse/ppe', module: 'ppe' },
-			{ key: 'hkp', label: 'Housekeeping', href: '/hse/hkp', module: 'hk' }
-		].map((d) => ({
-			...d,
-			done: pick(d.module).filter((r) => r.date === today).length,
-			status: deadlineStatus($appSettings.hse_deadlines?.[d.key], $clock)
-		}))
-	);
 
 	const errors = $derived(KEYS.map((k) => $loadErrors[k]).filter(Boolean));
 	const dateLabel = $derived(
@@ -86,9 +71,6 @@
 				<p>{dateLabel}</p>
 				<p>AI assistant:	<span class="hse-tag {$aiStatus.configured ? 'ok' : 'info'}">{$aiStatus.configured ? 'connected' : 'rule-based'}</span></p>
 				<p>Storage: <span class="hse-tag ok">shared database</span></p>
-				<!-- <p class="site-line">
-					Showing <b>{site === ALL_SITES ? 'all sites' : site}</b>{area !== 'All Areas' ? ` · ${area}` : ''}
-				</p> -->
 			</div>
 		</div>
 	</section>
@@ -96,29 +78,6 @@
 	{#if errors.length}
 		<p class="hse-notice warn">{errors[0]}</p>
 	{/if}
-
-	<section class="today">
-		{#each daily as d, i (d.key)}
-			<a class="today-card" class:done={d.done > 0} class:over={!d.done && d.status?.over} href={d.href} style="--i:{i}">
-				<span class="today-icon">
-					{#if d.done > 0}<CircleCheck size={22} />{:else}<CalendarCheck size={22} />{/if}
-				</span>
-				<span class="today-text">
-					<b>{d.label}</b>
-					<small>
-						{#if d.done > 0}
-							Submitted today ({d.done})
-						{:else if d.status?.over}
-							Not submitted · {d.status.text}
-						{:else}
-							Due in {d.status?.text ?? '-'}
-						{/if}
-					</small>
-				</span>
-				<ArrowRight size={18} class="today-go" />
-			</a>
-		{/each}
-	</section>
 
 	<section class="hse-kpis" aria-label="Key figures">
 		{#each kpis as k, i (k.label)}
@@ -129,8 +88,7 @@
 		{/each}
 	</section>
 
-	<AttendanceRecord />
-
+	{#if isAdmin}
 	<div class="hse-grid-2">
 		<section class="hse-card" style="--i:1">
 			<h2 class="hse-card-title"><TrendingUp size={18} /> Monthly Incident Trend</h2>
@@ -149,6 +107,7 @@
 			{/if}
 		</section>
 	</div>
+	{/if}
 
 	<div class="hse-grid-2">
 		<section class="hse-card insights" style="--i:3">
@@ -188,9 +147,15 @@
 			{/if}
 		</section>
 	</div>
+
+	<AttendanceRecord />
 </div>
 
 <style>
+	.hse-kpis {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
 	.welcome {
 		display: flex;
 		align-items: center;
@@ -237,95 +202,6 @@
 		margin-top: 2px !important;
 	}
 
-	.today {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 12px;
-	}
-
-	.today-card {
-		display: flex;
-		align-items: center;
-		gap: 12px;
-		padding: 13px 14px;
-		border: 1px solid var(--line-soft);
-		border-left: 4px solid var(--bm-blue);
-		border-radius: 13px;
-		background: var(--surface);
-		box-shadow: var(--card-shadow);
-		color: var(--ink);
-		text-decoration: none;
-		animation: hse-rise 0.4s var(--ease) both;
-		animation-delay: calc(var(--i) * 60ms);
-		transition:
-			transform 0.2s var(--ease),
-			box-shadow 0.2s var(--ease);
-	}
-
-	.today-card:hover {
-		transform: translateY(-2px);
-		box-shadow: var(--card-shadow-hover);
-		color: var(--ink);
-		text-decoration: none;
-	}
-
-	.today-card.done {
-		border-left-color: var(--bm-green);
-	}
-
-	.today-card.over {
-		border-left-color: var(--bm-red);
-	}
-
-	.today-icon {
-		display: grid;
-		place-items: center;
-		width: 40px;
-		height: 40px;
-		flex-shrink: 0;
-		border-radius: 12px;
-		background: var(--brand-tint);
-		color: var(--link);
-	}
-
-	.done .today-icon {
-		background: var(--success-bg);
-		color: var(--success);
-	}
-
-	.over .today-icon {
-		background: var(--danger-bg);
-		color: var(--danger);
-	}
-
-	.today-text {
-		display: flex;
-		flex-direction: column;
-		flex: 1;
-		min-width: 0;
-	}
-
-	.today-text b {
-		color: var(--heading);
-		font-size: 14px;
-	}
-
-	.today-text small {
-		color: var(--muted);
-		font-size: 12px;
-		font-variant-numeric: tabular-nums;
-	}
-
-	.today-card :global(.today-go) {
-		color: var(--muted);
-		transition: transform 0.2s var(--ease);
-	}
-
-	.today-card:hover :global(.today-go) {
-		transform: translateX(4px);
-		color: var(--link);
-	}
-
 	.insights dl {
 		margin: 0;
 	}
@@ -358,13 +234,12 @@
 	}
 
 
-	@media (max-width: 900px) {
-		.today {
-			grid-template-columns: minmax(0, 1fr);
-		}
-	}
 
 	@media (max-width: 640px) {
+		.hse-kpis {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
 		.welcome {
 			align-items: flex-start;
 		}
