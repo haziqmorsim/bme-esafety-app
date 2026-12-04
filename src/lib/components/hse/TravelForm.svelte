@@ -115,10 +115,6 @@
 {/snippet}
 
 <form class="hse-card accent hse-form travel" onsubmit={submit} use:validation>
-	<h2 class="hse-card-title">
-		{kind === 'trf' ? 'Travel Requisition Form' : kind === 'claim' ? 'Claims' : 'SSS Expenses Request'}
-	</h2>
-
 	<section class="hse-panel">
 		<h4>Session & access</h4>
 		<div class="panel-body">

@@ -9,6 +9,5 @@
 </script>
 
 <div class="hse-page">
-	<h2 class="hse-title">Approval Centre</h2>
 	<TravelList mode="approvals" />
 </div>

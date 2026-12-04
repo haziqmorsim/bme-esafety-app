@@ -97,7 +97,6 @@
 	});
 	const pageTitle = $derived(pageName ? `${pageName} | ${APP_TITLE}` : null);
 
-	// Navy page banner (prototype): hero on the Dashboard and Project Management, plain elsewhere.
 	const LEGACY = ['/osh', '/project/', '/admin/project-information', '/admin/user-access', '/admin/departments'];
 	const showBanner = $derived(Boolean(nav) && !LEGACY.some((p) => path.startsWith(p)));
 	const banner = $derived.by(() => {
@@ -109,16 +108,8 @@
 				picker: false
 			};
 		}
-		if (path === '/projects') {
-			return {
-				hero: true,
-				title: 'Project Command Centre',
-				subtitle: 'Connecting our people, projects and performance in one integrated workspace.',
-				picker: false
-			};
-		}
 		const picker =
-			path.startsWith('/hse/') ||
+			(path.startsWith('/hse/') && path !== '/hse/calendar-view') ||
 			(path.startsWith('/travel/') && path !== '/travel/history') ||
 			path === '/tools/hazards' ||
 			path === '/tools/export' ||

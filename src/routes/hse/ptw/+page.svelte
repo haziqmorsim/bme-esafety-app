@@ -97,8 +97,6 @@
 </script>
 
 <div class="hse-page">
-	<h2 class="hse-title">Permit To Work (PTW)</h2>
-
 	{#if role === 'subcontractor'}
 		<section class="hse-card">
 			<p class="intro">Subcontractor PTW Portal — choose the project in the banner above, complete the permit and sign it. The Project Engineer reviews and approves it.</p>

@@ -31,11 +31,12 @@ import UserCog from '@lucide/svelte/icons/user-cog';
 import Settings from '@lucide/svelte/icons/settings';
 import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 import History from '@lucide/svelte/icons/history';
+import CalendarDays from '@lucide/svelte/icons/calendar-days';
 
 export const NAV = [
 	{ href: '/', label: 'Dashboard', icon: LayoutDashboard, group: 'WORKSPACE', keywords: ['dashboard', 'home', 'overview', 'papan pemuka', 'utama'] },
 	{ href: '/projects', label: 'Project Management', icon: FolderKanban, admin: true, keywords: ['project management', 'projects', 'project command centre', 'pengurusan projek'] },
-	{ href: '/sss-certification', label: 'SSS Certification Register', icon: BadgeCheck, admin: true, keywords: ['sss certification', 'sho certification', 'certification register', 'cidb', 'validity'] },
+	{ href: '/sss-certification', label: 'SSS/SHO Certification Register', icon: BadgeCheck, admin: true, keywords: ['sss certification', 'sho certification', 'certification register', 'cidb', 'validity'] },
 	{
 		href: '/hse/tbm',
 		label: 'Toolbox Meeting',
@@ -49,7 +50,8 @@ export const NAV = [
 	},
 	{ href: '/hse/ppe', label: 'Weekly PPE Checklist', icon: HardHat, deadline: 'ppe', keywords: ['ppe', 'personal protective', 'helmet', 'harness', 'weekly ppe', 'kelengkapan'] },
 	{ href: '/hse/hkp', label: 'Housekeeping Inspection', icon: BrushCleaning, deadline: 'hkp', keywords: ['hkp', 'housekeeping', 'kebersihan', 'kemas'] },
-	{ href: '/submission-history', label: 'Submission History', icon: History, keywords: ['submission history', 'my submissions', 'history', 'past submissions', 'sejarah', 'penghantaran saya'] },
+	{ href: '/hse/calendar-view', label: 'Calendar View', icon: CalendarDays, keywords: ['calendar', 'calendar view', 'working day', 'working days', 'submission status', 'holiday', 'holidays', 'kalendar', 'hari bekerja', 'cuti'] },
+	{ href: '/submission-history', label: 'Submission History', icon: History, hidden: true, keywords: ['submission history', 'my submissions', 'history', 'past submissions', 'sejarah', 'penghantaran saya'] },
 	{
 		href: '/hse/report-day',
 		label: 'Report of the Day',
@@ -147,9 +149,10 @@ function allowed(item, isAdmin, isAdminDept) {
 	return (!item.admin || isAdmin) && (!item.adminDept || isAdminDept);
 }
 
+// Items flagged `hidden` stay routable and searchable but are not listed in the sidebar.
 function prune(items, isAdmin, isAdminDept) {
 	return items
-		.filter((item) => allowed(item, isAdmin, isAdminDept))
+		.filter((item) => !item.hidden && allowed(item, isAdmin, isAdminDept))
 		.map((item) => ({ ...item, children: prune(item.children ?? [], isAdmin, isAdminDept) }));
 }
 

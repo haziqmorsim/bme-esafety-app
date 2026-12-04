@@ -79,15 +79,11 @@
 
 <div class="hse-page report">
 	<div class="hse-head noprint">
-		<div>
-			<h1>Monthly HSE Report Generator</h1>
-			<p class="hse-sub">{$selectedSite === ALL_SITES ? 'All sites' : $selectedSite} · choose a month, then print or save as PDF.</p>
-		</div>
 		<div class="hse-head-actions">
 			<select class="hse-input month" bind:value={month} aria-label="Report month">
 				{#each months as m (m)}<option value={m}>{m}</option>{/each}
 			</select>
-			<button type="button" class="hse-btn red" onclick={() => window.print()}><Printer size={17} /> Print / Export Official PDF Report</button>
+			<button type="button" class="hse-btn navy" onclick={() => window.print()}><Printer size={17} /> Print / Export Official PDF Report</button>
 		</div>
 	</div>
 
@@ -147,6 +143,10 @@
 </div>
 
 <style>
+	.hse-head {
+		justify-content: end;
+	}
+
 	.month {
 		width: 150px;
 	}

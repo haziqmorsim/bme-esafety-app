@@ -9,6 +9,5 @@
 </script>
 
 <div class="hse-page">
-	<h2 class="hse-title">Administration Processing</h2>
 	<TravelList mode="processing" />
 </div>

@@ -158,7 +158,6 @@
 <div class="hse-page">
 	<div class="hse-head">
 		<div>
-			<h1>Hazard Database &amp; HSE Review</h1>
 			<p class="hse-sub">Shared hazard knowledge. Approved records are used by the HSE Assistant for recommendations.</p>
 		</div>
 	</div>

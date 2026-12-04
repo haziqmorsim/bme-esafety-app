@@ -32,7 +32,6 @@
 </script>
 
 <div class="hse-page">
-	<h2 class="hse-title">Approval & Deletion History</h2>
 	<section class="hse-card">
 		<div class="filters">
 			<input class="hse-input" placeholder="Search reference, person or reason" bind:value={query} oninput={() => (page = 1)} />

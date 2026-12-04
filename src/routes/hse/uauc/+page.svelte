@@ -254,13 +254,7 @@
 
 <div class="hse-page">
 	<div class="hse-head">
-		<div>
-			<h2 class="hse-title">UAUC — Unsafe Act &amp; Unsafe Condition</h2>
-			<p class="hse-sub">Dedicated observation and rectification register.</p>
-		</div>
-		<div class="hse-head-actions">
-			<button type="button" class="hse-btn navy lg" onclick={startNew} disabled={!canSubmit}><Plus size={18} /> New UAUC Observation</button>
-		</div>
+		<button type="button" class="hse-btn navy lg" onclick={startNew} disabled={!canSubmit}><Plus size={18} /> New UAUC Observation</button>
 	</div>
 
 	<div class="hse-kpis three">
@@ -445,6 +439,10 @@
 </Modal>
 
 <style>
+	.hse-head {
+		justify-content: end;
+	}
+
 	.kept {
 		display: flex;
 		flex-direction: column;

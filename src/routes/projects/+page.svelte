@@ -172,8 +172,6 @@
 </script>
 
 <div class="hse-page">
-	<section class="hse-card"><h2 class="hse-card-title big">Project Management</h2></section>
-
 	<div class="hse-kpis four">
 		{#each kpis as [label, value], i (label)}
 			<div class="hse-kpi left" style="--i:{i}"><span>{label}</span><b>{value}</b></div>
@@ -313,11 +311,6 @@
 </Modal>
 
 <style>
-	.big {
-		margin: 0;
-		font-size: 22px;
-	}
-
 	.hse-kpis.four {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}

@@ -298,13 +298,6 @@ footer{font-size:8pt;color:#555;margin-top:6px}@media print{.bar{display:none}}
 </script>
 
 <div class="hse-page">
-	<div class="hse-head">
-		<div>
-			<h1>HSE Inspections</h1>
-			<p class="hse-sub">Tools, PPE, machinery and emergency equipment checklists, with sign-off and attachments.</p>
-		</div>
-	</div>
-
 	{#if !canSubmit}
 		<p class="hse-notice warn">Your HSE role is Viewer, so you can read records but not submit them.</p>
 	{/if}

@@ -117,7 +117,6 @@
 
 <div class="hse-page">
 	<section class="hse-card">
-		<h2 class="hse-card-title big">SSS / SHO Certification Register</h2>
 		<div class="toolbar">
 			<button type="button" class="hse-btn navy" onclick={() => (draft = blank())}><Plus size={16} /> Add Profile</button>
 			<button type="button" class="hse-btn navy" onclick={exportExcel} disabled={!rows.length}><Download size={16} /> Export register (.xlsx)</button>
@@ -128,7 +127,7 @@
 		<div class="hse-table-wrap">
 			<table class="hse-table">
 				<thead>
-					<tr><th>Employee / ID</th><th>Registration Number</th><th>Certification Expiry</th><th>Certification Status</th><th>CIDB expiry</th><th>CIDB status</th><th>Action</th></tr>
+					<tr><th>Employee / ID</th><th>Registration Number</th><th>Certification Expiry</th><th>Certification Status</th><th>CIDB expiry</th><th>CIDB status</th><th>Actions</th></tr>
 				</thead>
 				<tbody>
 					{#each pageSlice(rows, page, 20) as c (c.id)}
@@ -143,7 +142,7 @@
 							<td><span class="badge {iv.tone}">{iv.label}</span></td>
 							<td class="actions">
 								<button type="button" class="hse-btn navy sm" onclick={() => (draft = { ...c })}><Pencil size={14} /> Edit</button>
-								<button type="button" class="hse-btn red sm" onclick={() => remove(c)}><Trash2 size={14} /> Delete Profile</button>
+								<button type="button" class="hse-btn red sm" onclick={() => remove(c)}><Trash2 size={14} /> Delete</button>
 							</td>
 						</tr>
 					{:else}
@@ -191,6 +190,10 @@
 		font-size: 22px;
 	}
 
+	.hse-input {
+		margin-bottom: 10px;
+	}
+
 	.toolbar {
 		display: flex;
 		flex-wrap: wrap;
@@ -212,6 +215,11 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
+		justify-content: center;
+	}
+
+	.hse-btn {
+		min-width: 90px;
 	}
 
 	.badge {

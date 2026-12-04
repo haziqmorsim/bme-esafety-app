@@ -123,8 +123,6 @@
 </script>
 
 <div class="hse-page">
-	<h2 class="hse-title">Weekly PPE Checklist</h2>
-
 	<section class="hse-card window" class:open>
 		<strong>
 			{#if exempt}Exempt — Anytime Submission{:else if open}Submission Open{:else}Submission Closed{/if}
@@ -163,7 +161,7 @@
 	{/if}
 
 	<section class="hse-card">
-		<h3 class="hse-card-title">Weekly Submission Records</h3>
+		<h3 class="hse-card-title">Recent Records</h3>
 		{#if $loadErrors.ppe}<p class="hse-notice danger">{$loadErrors.ppe}</p>{/if}
 		<div class="hse-table-wrap">
 			<table class="hse-table">

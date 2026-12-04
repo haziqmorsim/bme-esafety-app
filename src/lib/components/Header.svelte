@@ -385,13 +385,8 @@
 			width: 41px;
 		}
 
-		.brand-name {
-			font-size: 13px;
-			letter-spacing: 0.02em;
-		}
-
-		.brand-sub {
-			font-size: 10px;
+		.brand-text {
+			display: none;
 		}
 
 		.signout {
@@ -410,13 +405,4 @@
 		}
 	}
 
-	@media (max-width: 400px) {
-		.brand-sub {
-			display: none;
-		}
-
-		.brand-name {
-			font-size: 14px;
-		}
-	}
 </style>

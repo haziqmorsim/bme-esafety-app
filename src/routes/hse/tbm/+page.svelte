@@ -207,7 +207,6 @@
 	{/if}
 
 	{#if tab === 'tbm'}
-		<h2 class="hse-title">Toolbox Meeting (TBM)</h2>
 		<form class="hse-card accent hse-form" onsubmit={submitTbm} use:validation>
 			<SubmitTarget bind:area={tbmArea} />
 			<FieldGrid fields={TBM_FIELDS} bind:values={tbm} idPrefix="tbm" />
@@ -241,7 +240,6 @@
 			</section>
 		{/if}
 	{:else}
-		<h2 class="hse-title">Manhours & Manpower</h2>
 		<div class="hse-kpis three">
 			{#each [['Latest Daily Manhours', stats.daily], ['Cumulative Monthly', stats.month], ['Recorded Safe Manhours', stats.safe]] as [label, value], i (label)}
 				<div class="hse-kpi {i === 2 ? 'good' : ''}" style="--i:{i}">
@@ -327,7 +325,7 @@
 
 		<RecordsTable
 			rows={D.mh}
-			title="Daily Records"
+			title="Recent Records"
 			loading={$loadState.mh !== 'ready'}
 			error={$loadErrors.mh}
 			exportName="Manhours"

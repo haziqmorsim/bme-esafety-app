@@ -72,8 +72,6 @@
 </script>
 
 <div class="hse-page">
-	<h2 class="hse-title">Housekeeping Inspection</h2>
-
 	{#if !canSubmit}
 		<p class="hse-notice warn">Your HSE role is Viewer, so you can read records but not submit them.</p>
 	{/if}

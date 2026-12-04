@@ -132,15 +132,6 @@
 </script>
 
 <div class="hse-page">
-	<div class="hse-head">
-		<div>
-			<h2 class="hse-title">Monthly SHE Audit Checklist 2026</h2>
-			<p class="hse-sub">
-				{SHE_AUDIT_ITEMS.length} checklist requirements from the supplied workbook. Compliance: Yes / Partial / No / N/A. Actions are required for Partial or No.
-			</p>
-		</div>
-	</div>
-
 	{#if !canSubmit}
 		<p class="hse-notice warn">Your HSE role is Viewer, so you can read records but not submit them.</p>
 	{/if}

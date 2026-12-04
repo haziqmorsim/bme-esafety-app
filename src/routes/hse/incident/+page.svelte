@@ -133,8 +133,6 @@
 </script>
 
 <div class="hse-page">
-	<h2 class="hse-title">Incident / Accident Investigation Report</h2>
-
 	<section class="hse-card accent-cyan">
 		<h2 class="hse-card-title"><Gauge size={18} /> Lost Time Injury (LTI) & Frequency Rate</h2>
 		<p class="hse-hint">LTIFR = (Number of lost time injuries × Multiplier) ÷ Total hours worked. Default multiplier: 1,000,000 hours.</p>

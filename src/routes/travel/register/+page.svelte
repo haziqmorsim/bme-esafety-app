@@ -9,6 +9,5 @@
 </script>
 
 <div class="hse-page">
-	<h2 class="hse-title">Travel & Claims Register</h2>
 	<TravelList mode="register" />
 </div>

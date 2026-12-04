@@ -89,7 +89,6 @@
 <div class="hse-page">
 	<div class="hse-head">
 		<div>
-			<h1>HSE Data Export Centre</h1>
 			<p class="hse-sub">Export records as Excel, CSV or printable PDF with a category graph. Excel includes chart-ready summary sheets.</p>
 		</div>
 	</div>

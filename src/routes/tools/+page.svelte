@@ -23,7 +23,6 @@
 <div class="hse-page">
 	<div class="hse-head">
 		<div>
-			<h1>Additional Tools</h1>
 			<p class="hse-sub">Hazard knowledge, exports, backups and administration.</p>
 		</div>
 	</div>

@@ -90,7 +90,6 @@
 		}
 	}
 
-	// ---- Restore (adds missing records only, never deletes) ----
 	let restoreFile = $state(null);
 	let restoring = $state(false);
 	const GENERATED = new Set(['total_manhours']);
@@ -160,7 +159,6 @@
 <div class="hse-page">
 	<div class="hse-head">
 		<div>
-			<h1>Audit Trail, Backup &amp; Setup</h1>
 			<p class="hse-sub">System status, backups and the record of every change.</p>
 		</div>
 	</div>

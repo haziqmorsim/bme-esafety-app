@@ -9,6 +9,5 @@
 </script>
 
 <div class="hse-page">
-	<h2 class="hse-title">My Submissions</h2>
 	<TravelList mode="my" />
 </div>

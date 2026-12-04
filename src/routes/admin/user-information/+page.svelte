@@ -430,8 +430,6 @@
 	<title>User Management | Integrated HSE Management System</title>
 </svelte:head>
 
-<h1 class="title">Admin — User Management</h1>
-
 <div class="filter-bar">
 	<!-- <div>
 		<p>Department</p>

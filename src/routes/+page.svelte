@@ -63,9 +63,7 @@
 
 <div class="hse-page">
 	<section class="hse-card welcome">
-		<span class="logo-tile"><img src="/images/bme-logo.png" alt="Boilermech" /></span>
 		<div>
-			<h1>HSE Management System</h1>
 			<div class="hse-welcome">
 				<p>Welcome, <b>{$hseProfile?.name ?? '…'}</b></p>
 				<p>{dateLabel}</p>
@@ -174,19 +172,6 @@
 		box-shadow: 0 6px 18px rgba(7, 59, 112, 0.16);
 	}
 
-	.logo-tile img {
-		width: 70px;
-		max-width: none;
-	}
-
-	.welcome h1 {
-		margin: 0 0 4px;
-		color: var(--heading);
-		font-size: 21px;
-		font-weight: 800;
-		letter-spacing: -0.02em;
-	}
-
 	.welcome p {
 		margin: 0;
 		color: var(--muted);
@@ -247,14 +232,6 @@
 		.logo-tile {
 			width: 54px;
 			height: 48px;
-		}
-
-		.logo-tile img {
-			width: 52px;
-		}
-
-		.welcome h1 {
-			font-size: 17px;
 		}
 	}
 </style>

@@ -131,7 +131,6 @@
 	<div class="hse-page">
 		<div class="hse-head">
 			<div>
-				<h1>Admin — Access Control</h1>
 				<p class="hse-sub">Sites, areas and each user's HSE role. Roles are enforced by the database on every change.</p>
 			</div>
 		</div>

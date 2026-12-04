@@ -179,8 +179,6 @@
 <svelte:window onbeforeunload={onBeforeUnload} />
 
 {#if access === 'granted' && draft}
-	<h1 class="title">Settings</h1>
-
 	{#if loadFailed}
 		<p class="notice warn" role="alert">
 			<TriangleAlert size={18} />

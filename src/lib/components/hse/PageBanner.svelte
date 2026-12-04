@@ -4,7 +4,7 @@
 	/**
 	 * @type {{ title: string, hero?: boolean, caption?: string, subtitle?: string, picker?: boolean }}
 	 */
-	let { title, hero = false, caption = 'INTEGRATED HSE MANAGEMENT', subtitle = '', picker = false } = $props();
+	let { title, hero = false, caption = 'INTEGRATED HSE MANAGEMENT SYSTEM', subtitle = '', picker = false } = $props();
 </script>
 
 <section class="banner noprint" class:hero>
@@ -14,9 +14,7 @@
 		{#if hero && subtitle}<p>{subtitle}</p>{/if}
 		{#if hero && picker}<div class="pick-hero"><ProjectPicker /></div>{/if}
 	</div>
-	{#if hero}
-		<span class="logo" aria-hidden="true"><img src="/images/bme-logo.png" alt="" /></span>
-	{:else if picker}
+	{#if picker}
 		<ProjectPicker />
 	{/if}
 </section>
@@ -84,7 +82,7 @@
 		margin-top: 16px;
 	}
 
-	.logo {
+	/* .logo {
 		display: grid;
 		place-items: center;
 		flex-shrink: 0;
@@ -98,7 +96,7 @@
 	.logo img {
 		width: 118px;
 		max-width: none;
-	}
+	} */
 
 	@media (max-width: 767px) {
 		.banner {
@@ -119,7 +117,7 @@
 			max-width: calc(100% - 82px);
 		}
 
-		.logo {
+		/* .logo {
 			position: absolute;
 			top: 12px;
 			right: 12px;
@@ -130,6 +128,6 @@
 
 		.logo img {
 			width: 60px;
-		}
+		} */
 	}
 </style>

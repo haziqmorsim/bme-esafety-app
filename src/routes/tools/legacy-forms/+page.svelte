@@ -154,8 +154,6 @@
 {/if}
 
 <div class="page-head">
-	<h1 class="title">Legacy e-Forms</h1>
-
 	{#if !loading && visibleSections.length > 0}
 		<label class="finder">
 			<Search size={18} />
@@ -230,15 +228,10 @@
 <style>
 	.page-head {
 		display: flex;
-		align-items: flex-start;
-		justify-content: space-between;
+		justify-content: end;
 		flex-wrap: wrap;
 		gap: 16px 24px;
 		margin-bottom: 28px;
-	}
-
-	.page-head .title {
-		margin-bottom: 0;
 	}
 
 	.finder {
