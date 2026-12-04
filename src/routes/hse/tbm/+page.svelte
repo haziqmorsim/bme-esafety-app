@@ -34,6 +34,7 @@
 	import { formatDMY } from '$lib/hse/dates';
 	import { appSettings } from '$lib/settings';
 	import { toast } from '$lib/stores/toast';
+	import { validation, flagInvalid } from '$lib/validation';
 
 	const tab = $derived($page.url.searchParams.get('tab') === 'mh' ? 'mh' : 'tbm');
 
@@ -79,7 +80,6 @@
 		if (savingTbm) return;
 		try {
 			requireSite($selectedSite);
-			if (!files.length) throw new Error('Add at least one attachment (photo or PDF).');
 			savingTbm = true;
 			const photoPaths = await uploadFiles('tbm', files);
 			await createRecord('tbm', { ...tbm, site: $selectedSite, area: tbmArea, photoPaths });
@@ -156,15 +156,8 @@
 		if (savingMh) return;
 		try {
 			if (!editing) requireSite($selectedSite);
-			const bad = mhRows.some(
-				(x) => !Number.isInteger(n(x.heads)) || n(x.heads) < 0 || n(x.hours) < 0 || n(x.hours) > 24
-			);
-			if (bad) throw new Error('Check headcounts and working hours (0–24 hours per person).');
-			if (mhRows.slice(MH_ROLES.length).some((x) => !String(x.designation).trim())) {
-				throw new Error('Enter the additional designation.');
-			}
 			if (!editing && D.mh.some((r) => r.createdBy === $hseProfile?.id && r.date === mhDate && r.site === $selectedSite)) {
-				throw new Error('An entry already exists for this date. Edit the existing entry.');
+				return flagInvalid('#mh-date', 'An entry already exists for this date. Edit the existing entry.');
 			}
 			savingMh = true;
 			const breakdown = mhRows.map((x) => ({
@@ -215,21 +208,14 @@
 
 	{#if tab === 'tbm'}
 		<h2 class="hse-title">Toolbox Meeting (TBM)</h2>
-		<form class="hse-card accent hse-form" onsubmit={submitTbm}>
+		<form class="hse-card accent hse-form" onsubmit={submitTbm} use:validation>
 			<SubmitTarget bind:area={tbmArea} />
 			<FieldGrid fields={TBM_FIELDS} bind:values={tbm} idPrefix="tbm" />
 			<PhotoPicker bind:value={files} required />
 			<button class="hse-btn navy lg block" disabled={savingTbm || !canSubmit}>
-				<Send size={17} /> {savingTbm ? 'Submitting…' : 'Submit Toolbox Meeting'}
+				<Send size={17} /> {savingTbm ? 'Submitting…' : 'Submit Entry'}
 			</button>
 		</form>
-
-		{#if isAdmin}
-			<!-- <h2 class="hse-title">Toolbox Meeting Performance</h2> -->
-			<section class="hse-card">
-				<ChartBox build={(P) => CHARTS.tbm(D, P)[0]} height={320} label="Toolbox meeting chart" />
-			</section>
-		{/if}
 
 		<RecordsTable
 			rows={D.tbm}
@@ -247,6 +233,13 @@
 				{ key: 'photos', label: 'Attachment(s)', type: 'photo' }
 			]}
 		/>
+
+		{#if isAdmin}
+			<h2 class="hse-title">Toolbox Meeting Performance</h2>
+			<section class="hse-card">
+				<ChartBox build={(P) => CHARTS.tbm(D, P)[0]} height={320} label="Toolbox meeting chart" />
+			</section>
+		{/if}
 	{:else}
 		<h2 class="hse-title">Manhours & Manpower</h2>
 		<div class="hse-kpis three">
@@ -258,18 +251,18 @@
 			{/each}
 		</div>
 
-		<form class="hse-card accent hse-form" onsubmit={submitMh}>
+		<form class="hse-card accent hse-form" onsubmit={submitMh} use:validation>
 			<h2 class="hse-card-title"><Timer size={18} /> {editing ? 'Correct Daily Entry' : 'Daily Manhours by Designation'}</h2>
 			{#if !editing}<SubmitTarget bind:area={mhArea} />{/if}
 			<div class="mh-top">
 				<label class="hse-field">
 					<span class="req">Reporting date</span>
-					<DateInput bind:value={mhDate} required disabled={Boolean(editing)} />
+					<DateInput id="mh-date" bind:value={mhDate} required disabled={Boolean(editing)} />
 				</label>
 				<div class="set-all">
 					<label class="hse-field">
 						<span>Set all hours</span>
-						<input type="number" min="0" max="24" step="any" bind:value={allHours} />
+						<input type="number" min="0" max="24" step="any" bind:value={allHours} data-no-validate />
 					</label>
 					<button
 						type="button"
@@ -295,7 +288,7 @@
 										{r.designation}
 									{:else}
 										<span class="extra">
-											<input placeholder="Designation" required bind:value={r.designation} />
+											<input placeholder="Designation" required data-label="Designation" bind:value={r.designation} />
 											<button type="button" class="hse-btn ghost sm" aria-label="Remove designation" onclick={() => (mhRows = mhRows.filter((_, j) => j !== i))}><X size={14} /></button>
 										</span>
 									{/if}
@@ -321,7 +314,7 @@
 			</div>
 
 			<button class="hse-btn navy lg block" disabled={savingMh || !canSubmit}>
-				<Send size={17} /> {savingMh ? 'Saving…' : editing ? 'Save Correction' : 'Submit Manhours & Manpower'}
+				<Send size={17} /> {savingMh ? 'Saving…' : editing ? 'Save Correction' : 'Submit Daily Entry'}
 			</button>
 			{#if editing}<button type="button" class="hse-btn ghost block" onclick={resetMh}>Cancel Edit</button>{/if}
 		</form>

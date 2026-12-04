@@ -1,7 +1,8 @@
 <script>
 	import Eraser from '@lucide/svelte/icons/eraser';
+	import Need from '$lib/components/hse/Need.svelte';
 
-	let { value = $bindable(''), label = 'Signature', required = false } = $props();
+	let { value = $bindable(''), label = 'Signature', required = false, requiredMessage = '' } = $props();
 
 	let canvas = $state();
 	let drawing = false;
@@ -56,6 +57,7 @@
 </script>
 
 <div class="sig">
+	{#if required}<Need ok={Boolean(value)} {label} message={requiredMessage || `${label} is required. Sign inside the box.`} />{/if}
 	<span class="sig-label">{label}{#if required}<em> *</em>{/if}</span>
 	<canvas
 		bind:this={canvas}

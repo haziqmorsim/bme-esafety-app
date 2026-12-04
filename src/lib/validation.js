@@ -25,7 +25,14 @@ function plainText(node) {
 	for (const child of node.childNodes) {
 		if (child.nodeType === 3) out += child.textContent;
 		else if (child.nodeType === 1) {
-			if (child.classList.contains('req-star') || child.classList.contains('field-error')) continue;
+			if (
+				child.classList.contains('req-star') ||
+				child.classList.contains('field-error') ||
+				child.classList.contains('hse-hint') ||
+				child.classList.contains('hse-field-error')
+			) {
+				continue;
+			}
 			if (isControl(child) || child.querySelector?.(CONTROLS)) continue;
 			out += plainText(child);
 		}
@@ -80,6 +87,10 @@ export function getLabelText(field) {
 }
 
 const isRequired = (el) => el.required || el.matches('[data-required]');
+
+const hasOwnStar = (label) =>
+	label.matches('[data-own-star]') ||
+	!!label.querySelector(':scope > .req, :scope > .required, :scope > .label-text > .required');
 
 function radioGroup(radio, root) {
 	if (!radio.name) return [radio];
@@ -256,8 +267,9 @@ export function syncStars(root) {
 	const wanted = new Set();
 	for (const el of root.querySelectorAll(CONTROLS)) {
 		if (SKIP_TYPES.has(el.type) || el.disabled) continue;
-		if (!isRequired(el)) continue;
+		if (!isRequired(el) || el.matches('[data-guard]')) continue;
 		const label = getLabelElement(el);
+		if (label && hasOwnStar(label)) continue;
 		if (label) wanted.add(label);
 		else if (el.type === 'checkbox' || el.type === 'radio') wanted.add(el);
 	}
@@ -327,16 +339,48 @@ export function validateForm(root, { focus = true } = {}) {
 		}
 	}
 
-	if (firstInvalid && focus) {
-		firstInvalid.scrollIntoView({ block: 'center', behavior: 'smooth' });
-		firstInvalid.focus({ preventScroll: true });
-	}
+	if (firstInvalid && focus) reveal(firstInvalid);
 	return !firstInvalid;
+}
+
+function reveal(el) {
+	const guard = el.matches?.('[data-guard]');
+	const target = guard ? (el.closest('[data-need-scope]') ?? el.parentElement ?? el) : el;
+	target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	if (!guard) el.focus({ preventScroll: true });
+}
+
+export function flagInvalid(field, message, root) {
+	const el = typeof field === 'string' ? document.querySelector(field) : field;
+	if (!el) return false;
+	showFieldError(el, message, root);
+	el.dataset.sticky = 'true';
+	const release = () => {
+		delete el.dataset.sticky;
+		clearFieldError(el, root);
+	};
+	el.addEventListener('input', release, { once: true });
+	el.addEventListener('change', release, { once: true });
+	reveal(el);
+	return false;
+}
+
+export async function scrollToInvalid(root = document) {
+	await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+	const scope = typeof root === 'string' ? document.querySelector(root) : root;
+	const first = scope?.querySelector(
+		'[aria-invalid="true"], input.invalid, select.invalid, textarea.invalid, .invalid-group, [data-invalid="true"], .field-err, .field-error'
+	);
+	if (!first) return false;
+	const focusable = first.matches('input, select, textarea') ? first : null;
+	first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+	focusable?.focus({ preventScroll: true });
+	return true;
 }
 
 export function recheckInvalid(root) {
 	for (const el of root.querySelectorAll('[aria-invalid="true"]')) {
-		if (!isControl(el)) continue;
+		if (!isControl(el) || el.dataset.sticky) continue;
 		const message = getFieldError(el, root);
 		if (message) showFieldError(el, message, root);
 		else clearFieldError(el, root);

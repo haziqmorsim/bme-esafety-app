@@ -15,6 +15,7 @@
 	import { formatDMY } from '$lib/hse/dates';
 	import { exportExcel } from '$lib/hse/export';
 	import { toast } from '$lib/stores/toast';
+	import { validation, flagInvalid } from '$lib/validation';
 	import { weekStart, shiftDay, WEEKLY_PPE_START } from '$lib/hse/weekly';
 
 	onMount(async () => {
@@ -75,9 +76,8 @@
 			if (!exempt && wd !== 5 && wd !== 6) throw new Error('Submission is closed. Weekly PPE checklists are submitted on Friday and Saturday only.');
 			requireSite($selectedSite);
 			if (!date || date > now || (!exempt && weekStart(date) !== weekStart(now))) {
-				throw new Error('Select a valid inspection date in the current week.');
+				return flagInvalid('#ppe-date', 'Select a valid inspection date in the current week.');
 			}
-			if (!files.length) throw new Error('Upload the completed Weekly PPE Checklist (photo or PDF).');
 			saving = true;
 			const photoPaths = await uploadFiles('ppe', files);
 			await createRecord('ppe', {
@@ -142,7 +142,7 @@
 	{#if !canSubmit}
 		<p class="hse-notice warn">Your HSE role is Viewer, so you can read records but not submit them.</p>
 	{:else if open}
-		<form class="hse-card accent hse-form" onsubmit={submit}>
+		<form class="hse-card accent hse-form" onsubmit={submit} use:validation>
 			<h2 class="hse-card-title"><HardHat size={18} /> Inspection Details</h2>
 			<SubmitTarget bind:area />
 			<div class="hse-grid2">
@@ -152,18 +152,18 @@
 				</label>
 				<label class="hse-field">
 					<span class="req">Inspection Date</span>
-					<DateInput bind:value={date} required max={today} min={exempt ? undefined : week} />
+					<DateInput id="ppe-date" bind:value={date} required max={today} min={exempt ? undefined : week} />
 				</label>
 			</div>
-			<PhotoPicker bind:value={files} required />
-			<button class="hse-btn navy lg block" disabled={saving || !files.length}>
-				<Send size={17} /> {saving ? 'Submitting…' : 'Submit PPE Checklist'}
+			<PhotoPicker bind:value={files} required requiredMessage="Upload the completed Weekly PPE Checklist (photo or PDF)." />
+			<button class="hse-btn navy lg block" disabled={saving}>
+				<Send size={17} /> {saving ? 'Submitting…' : 'Submit Weekly Checklist'}
 			</button>
 		</form>
 	{/if}
 
 	<section class="hse-card">
-		<h3 class="hse-card-title">Recent Records</h3>
+		<h3 class="hse-card-title">Weekly Submission Records</h3>
 		{#if $loadErrors.ppe}<p class="hse-notice danger">{$loadErrors.ppe}</p>{/if}
 		<div class="hse-table-wrap">
 			<table class="hse-table">

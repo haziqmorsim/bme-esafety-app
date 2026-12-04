@@ -26,6 +26,7 @@
 		SSS_AMOUNTS
 	} from '$lib/hse/travel';
 	import { toast } from '$lib/stores/toast';
+	import { validation, flagInvalid } from '$lib/validation';
 
 	/** @type {{ mode: 'my' | 'approvals' | 'processing' | 'register' }} */
 	let { mode } = $props();
@@ -81,6 +82,9 @@
 
 	async function act(next) {
 		if (!r || busy) return;
+		if (['Rejected', 'Returned'].includes(next) && !note.trim()) {
+			return flagInvalid('#travel-note', `Enter the reason for ${next === 'Rejected' ? 'rejecting' : 'returning'} this request.`);
+		}
 		if (next === 'Approved' && !confirm(`Confirm approval of ${r.ref}?`)) return;
 		busy = true;
 		try {
@@ -113,13 +117,6 @@
 	async function saveEdit(event) {
 		event.preventDefault();
 		if (!r || !editing || busy) return;
-		if (r.kind === 'TRF' && (!editing.legs.length || editing.legs.some((l) => !String(l['Project name/no.'] ?? '').trim()))) {
-			return toast.error('Project Name/No. is compulsory for every business trip row.');
-		}
-		if ([...NUMERIC].some((k) => k in editing.draft && Number(editing.draft[k] || 0) < 0)) {
-			return toast.error('Amounts cannot be negative.');
-		}
-		if (!editing.requestor.trim()) return toast.error('Requestor is required.');
 		busy = true;
 		try {
 			const total = r.kind === 'Claim' ? claimTotal(editing.draft) : r.kind === 'SSS Expense' ? sssTotal(editing.draft) : 0;
@@ -136,7 +133,7 @@
 
 	async function remove() {
 		if (!r || busy) return;
-		if (!note.trim()) return toast.error('Enter the deletion reason in the comments box.');
+		if (!note.trim()) return flagInvalid('#travel-note', 'Enter the deletion reason in the comments box.');
 		if (!confirm(`Delete ${r.ref}? It will be kept in the Approval & Deletion History.`)) return;
 		busy = true;
 		try {
@@ -233,25 +230,25 @@
 <Modal open={Boolean(r)} title={r ? `${r.ref} · ${r.status}` : ''} size="lg" busy={busy} onclose={() => (selectedId = null)}>
 	{#if r}
 		{#if editing}
-			<form id="travel-edit" class="hse-form" onsubmit={saveEdit}>
+			<form id="travel-edit" class="hse-form" onsubmit={saveEdit} use:validation>
 				<p class="hse-notice warn">Saving amendments returns this record to Pending Admin Review for fresh approval. Existing attachments are retained.</p>
 				<div class="hse-grid2">
-					<label class="hse-field"><span class="req">Requestor</span><input bind:value={editing.requestor} /></label>
+					<label class="hse-field"><span class="req">Requestor</span><input bind:value={editing.requestor} required /></label>
 					<label class="hse-field"><span>Project / site</span><input bind:value={editing.site} /></label>
 					{#each Object.keys(editing.draft) as k (k)}
-						<label class="hse-field"><span>{editLabel(k)}</span><input type={NUMERIC.has(k) ? 'number' : 'text'} min="0" step="0.01" bind:value={editing.draft[k]} /></label>
+						<label class="hse-field"><span>{editLabel(k)}</span><input type={NUMERIC.has(k) ? 'number' : 'text'} min={NUMERIC.has(k) ? 0 : undefined} step={NUMERIC.has(k) ? '0.01' : undefined} data-label={editLabel(k)} bind:value={editing.draft[k]} /></label>
 					{/each}
 				</div>
 				{#each editing.legs as leg, i (i)}
 					<div class="line"><b>Trip {i + 1}</b>
 						<div class="hse-grid2">
 							{#each Object.keys({ 'Project name/no.': '', ...leg }) as k (k)}
-								<label class="hse-field"><span>{k}</span><input bind:value={editing.legs[i][k]} /></label>
+								<label class="hse-field"><span class:req={r.kind === 'TRF' && k === 'Project name/no.'}>{k}</span><input bind:value={editing.legs[i][k]} required={r.kind === 'TRF' && k === 'Project name/no.'} data-label="{k} (trip {i + 1})" /></label>
 							{/each}
 						</div>
 					</div>
 				{/each}
-				<label class="hse-field"><span class="req">Amendment reason</span><textarea rows="2" bind:value={note} required></textarea></label>
+				<label class="hse-field"><span class="req">Amendment reason</span><textarea rows="2" bind:value={note} required data-message="Enter the amendment reason."></textarea></label>
 			</form>
 		{:else}
 			<div class="detail">
@@ -300,7 +297,7 @@
 					</ul>
 				</section>
 				{#if allowedTransitions(profile, r).length || isAdm}
-					<label class="hse-field"><span>Review comments / reason</span><textarea rows="2" bind:value={note}></textarea></label>
+					<label class="hse-field"><span>Review comments / reason</span><textarea id="travel-note" rows="2" bind:value={note}></textarea></label>
 				{/if}
 			</div>
 		{/if}

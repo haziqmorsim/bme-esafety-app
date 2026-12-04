@@ -13,7 +13,8 @@
 <label class="hse-field" class:wide={f.wide || type === 'textarea'} class:invalid={Boolean(error)} for={id}>
 	<span class:req={isRequired}>{f.l}</span>
 	{#if type === 'select'}
-		<select {id} bind:value required={isRequired} {disabled} class:ai-filled={aiFilled}>
+		<select {id} bind:value required={isRequired}
+			data-message={f.message} {disabled} class:ai-filled={aiFilled}>
 			{#if f.placeholder !== false && f.blank}
 				<option value="">-- Select --</option>
 			{/if}
@@ -27,6 +28,7 @@
 			rows={f.rows ?? 3}
 			bind:value
 			required={isRequired}
+			data-message={f.message}
 			{disabled}
 			placeholder={f.placeholder ?? ''}
 			class:ai-filled={aiFilled}
@@ -41,18 +43,20 @@
 			step={f.step ?? 'any'}
 			inputmode="decimal"
 			required={isRequired}
+			data-message={f.message}
 			{disabled}
 			placeholder={f.placeholder ?? ''}
 			class:ai-filled={aiFilled}
 		/>
 	{:else if type === 'date' || type === 'datetime-local'}
-		<DateInput {id} bind:value time={type === 'datetime-local'} required={isRequired} {disabled} class={aiFilled ? 'ai-filled' : ''} />
+		<DateInput {id} bind:value time={type === 'datetime-local'} required={isRequired} message={f.message} {disabled} class={aiFilled ? 'ai-filled' : ''} />
 	{:else}
 		<input
 			{id}
 			{type}
 			bind:value
 			required={isRequired}
+			data-message={f.message}
 			{disabled}
 			placeholder={f.placeholder ?? ''}
 			class:ai-filled={aiFilled}

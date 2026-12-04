@@ -5,8 +5,10 @@
 	import DocUpload from '$lib/components/hse/DocUpload.svelte';
 	import PhotoPicker from '$lib/components/hse/PhotoPicker.svelte';
 	import SignaturePad from '$lib/components/hse/SignaturePad.svelte';
+	import Need from '$lib/components/hse/Need.svelte';
 	import { createRecord, uploadFiles, requireSite } from '$lib/hse/data';
-	import { selectedSite, hseProfile } from '$lib/hse/context';
+	import { selectedSite, hseProfile, ALL_SITES } from '$lib/hse/context';
+	import { validation, flagInvalid } from '$lib/validation';
 	import { PTW_WORKFLOWS, PTW_HIGH_RISK } from '$lib/hse/constants';
 	import { mytToday } from '$lib/hse/deadlines';
 	import { newPermitNo, PTW_DOC_LABELS } from '$lib/hse/ptw';
@@ -46,22 +48,10 @@
 		if (saving) return;
 		try {
 			requireSite($selectedSite);
-			if (!company.trim() || !rep.trim() || !signature) {
-				throw new Error('Subcontractor company, representative and signature are mandatory.');
-			}
 			const from = Date.parse(form.vfrom);
 			const to = Date.parse(form.vto);
-			if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || to <= Date.now()) {
-				throw new Error('Enter a valid permit period (Valid To must be after Valid From and in the future).');
-			}
-			if (!form.scope.trim()) throw new Error('Describe the scope of work.');
-			if (client && !photos.length) throw new Error('Client permit attachment is required.');
-			if (confined && (!docs.agt || !docs.aesp || !docs.gastest || !docs.ventilation)) {
-				throw new Error('Confined Space PTW requires AGT competency, AESP competency, gas test reading and ventilation plan uploads.');
-			}
-			if (confined && (!calibration || calibration < mytToday())) {
-				throw new Error('Enter a valid gas detector calibration validity date that has not expired.');
-			}
+			if (to <= from) return flagInvalid('#ptw-vto', 'Valid To must be after Valid From.');
+			if (to <= Date.now()) return flagInvalid('#ptw-vto', 'Valid To must be in the future.');
 			saving = true;
 			const documents = {};
 			if (confined) {
@@ -104,12 +94,15 @@
 	}
 </script>
 
-<form class="hse-card accent hse-form ptw-form" onsubmit={submit}>
+<form class="hse-card accent hse-form ptw-form" onsubmit={submit} use:validation>
 	<div class="hse-section-head">
 		<strong>01 · Permit Information</strong>
 		<small>Select the permit type and complete the work details.</small>
 	</div>
-	<p class="project">Project: <b data-no-translate>{$selectedSite}</b></p>
+	<div class="hse-need">
+		<p class="project">Project: <b data-no-translate>{$selectedSite === ALL_SITES ? 'Not selected' : $selectedSite}</b></p>
+		<Need ok={$selectedSite !== ALL_SITES} label="Project" message="Select a project in the page banner before submitting." />
+	</div>
 	<div class="hse-grid2">
 		<label class="hse-field wide">
 			<span class="req">Permit Workflow</span>
@@ -126,8 +119,8 @@
 			</label>
 		{/if}
 		<label class="hse-field"><span class="req">Issue Date</span><DateInput bind:value={form.date} required /></label>
-		<label class="hse-field"><span class="req">Valid From</span><DateInput time bind:value={form.vfrom} required /></label>
-		<label class="hse-field"><span class="req">Valid To</span><DateInput time bind:value={form.vto} required /></label>
+		<label class="hse-field"><span class="req">Valid From</span><DateInput id="ptw-vfrom" time bind:value={form.vfrom} required /></label>
+		<label class="hse-field"><span class="req">Valid To</span><DateInput id="ptw-vto" time bind:value={form.vto} required /></label>
 		<label class="hse-field wide"><span class="req">Scope of Work</span><textarea rows="3" bind:value={form.scope} required></textarea></label>
 		<label class="hse-field wide"><span>Control Measures</span><textarea rows="3" bind:value={form.controlMeasure}></textarea></label>
 	</div>

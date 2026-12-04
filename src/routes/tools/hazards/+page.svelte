@@ -14,6 +14,7 @@
 	import { analyseHazard, similarHazards, checkAiStatus, aiStatus } from '$lib/hse/assistant';
 	import { prefill, takePrefill } from '$lib/hse/prefill';
 	import { toast } from '$lib/stores/toast';
+	import { flagInvalid } from '$lib/validation';
 	import { formatDMYTime } from '$lib/hse/dates';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 
@@ -42,7 +43,7 @@
 
 	async function analyse() {
 		const t = text.trim();
-		if (!t) return toast.error('Describe the hazard first.');
+		if (!t) return flagInvalid('#haz-text', 'Description is required. Describe what you found or suggest.');
 		analysing = true;
 		try {
 			const sims = similarHazards(t, 3);
@@ -70,7 +71,7 @@
 	});
 
 	async function submit() {
-		if (!review?.title?.trim()) return toast.error('Title is required.');
+		if (!review?.title?.trim()) return flagInvalid('#haz-title', 'Title is required.');
 		submitting = true;
 		try {
 			await createRecord('haz', {
@@ -96,7 +97,6 @@
 		}
 	}
 
-	// ---- List ----
 	let q = $state('');
 	let st = $state('All');
 	let k = $state('All');
@@ -170,8 +170,8 @@
 				<label class="hse-field"><span>Type</span>
 					<select bind:value={kind}><option value="hazard">Hazard</option><option value="suggestion">HSE Suggestion</option></select>
 				</label>
-				<label class="hse-field"><span>Description</span>
-					<textarea rows="3" bind:value={text} placeholder="Describe what you found or suggest (English or Bahasa Malaysia)"></textarea>
+				<label class="hse-field"><span class="req">Description</span>
+					<textarea id="haz-text" rows="3" bind:value={text} placeholder="Describe what you found or suggest (English or Bahasa Malaysia)"></textarea>
 				</label>
 			</div>
 			<div class="row">
@@ -186,7 +186,7 @@
 			<div transition:slide={{ duration: 240 }}>
 				<h2 class="hse-card-title"><Sparkles size={18} /> Review AI analysis – edit before submitting</h2>
 				<div class="hse-fields">
-					<label class="hse-field wide"><span class="req">Title</span><input bind:value={review.title} /></label>
+					<label class="hse-field wide"><span class="req">Title</span><input id="haz-title" bind:value={review.title} /></label>
 					<label class="hse-field"><span>Category</span>
 						<select bind:value={review.category}>{#each HAZARD_CATEGORIES as c (c)}<option value={c}>{c}</option>{/each}</select>
 					</label>

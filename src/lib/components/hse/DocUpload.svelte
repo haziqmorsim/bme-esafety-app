@@ -1,6 +1,7 @@
 <script>
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import X from '@lucide/svelte/icons/x';
+	import Need from '$lib/components/hse/Need.svelte';
 
 	/**
 	 * @type {{ value: any, label: string, accept?: string, required?: boolean, maxMb?: number, hint?: string, check?: (f: File) => string }}
@@ -37,6 +38,7 @@
 </script>
 
 <div class="doc" class:done={value}>
+	{#if required}<Need ok={Boolean(value)} {label} message="Upload {label}." />{/if}
 	<span class="doc-label">{label}{#if required}<em> — Mandatory</em>{/if}</span>
 	{#if hint}<small class="hse-hint">{hint}</small>{/if}
 	<div class="doc-row">

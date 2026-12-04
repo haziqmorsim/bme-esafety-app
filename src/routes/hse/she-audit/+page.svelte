@@ -1,5 +1,5 @@
 <script>
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import Send from '@lucide/svelte/icons/send';
 	import { requireUser } from '$lib/auth-guard';
@@ -13,6 +13,7 @@
 	import { SHE_AUDIT_ITEMS, SHE_AUDIT_SECTIONS } from '$lib/hse/she-audit';
 	import { mytToday } from '$lib/hse/deadlines';
 	import { toast } from '$lib/stores/toast';
+	import { validation } from '$lib/validation';
 
 	onMount(async () => {
 		if (!(await requireUser())) return;
@@ -71,6 +72,18 @@
 		return (s === 'No' || s === 'Partial') && !answers[i]?.action?.trim();
 	}
 
+	let attempted = $state(false);
+	const itemErrors = $derived.by(() => {
+		if (!attempted) return {};
+		const out = {};
+		SHE_AUDIT_ITEMS.forEach((_, i) => {
+			if (!answers[i]?.status) out[i] = { status: 'Select the compliance status for this item.' };
+			else if (needsAction(i)) out[i] = { action: 'Enter an action item for every Partial or No result.' };
+		});
+		return out;
+	});
+	const errorCount = $derived(Object.keys(itemErrors).length);
+
 	function scrollToTop() {
 		top?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
@@ -85,16 +98,12 @@
 		if (saving) return;
 		try {
 			requireSite($selectedSite);
-			if (!project.trim() || !auditor.trim()) throw new Error('Project and auditor are required.');
-			const missing = SHE_AUDIT_ITEMS.findIndex((_, i) => !answers[i]?.status);
-			if (missing >= 0) {
-				goTo(missing);
-				throw new Error(`Complete the compliance status for all ${SHE_AUDIT_ITEMS.length} audit items.`);
-			}
-			const noAction = SHE_AUDIT_ITEMS.findIndex((_, i) => needsAction(i));
-			if (noAction >= 0) {
-				goTo(noAction);
-				throw new Error('Enter an action item for every Partial or No result.');
+			attempted = true;
+			await tick();
+			const first = Object.keys(itemErrors)[0];
+			if (first !== undefined) {
+				goTo(Number(first));
+				return;
 			}
 			saving = true;
 			const evidence = await Promise.all(
@@ -113,6 +122,7 @@
 			toast.success(isAdmin ? `SHE Audit submitted. Final score: ${scoreText}` : 'SHE Audit submitted successfully.');
 			answers = {};
 			photos = {};
+			attempted = false;
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -135,7 +145,7 @@
 		<p class="hse-notice warn">Your HSE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
-	<form class="hse-form" onsubmit={submit}>
+	<form class="hse-form" onsubmit={submit} use:validation>
 		<section class="hse-card accent details" bind:this={top}>
 			<h2 class="hse-card-title"><ShieldCheck size={18} /> Audit Details</h2>
 			<SubmitTarget bind:area />
@@ -158,6 +168,11 @@
 				<div class="progress"><span style="width:{progress}%"></span></div>
 				<span class="hse-hint">{answered}/{SHE_AUDIT_ITEMS.length} answered</span>
 			</div>
+			{#if errorCount}
+				<span class="field-error" role="alert">
+					{errorCount} audit item{errorCount === 1 ? '' : 's'} still need{errorCount === 1 ? 's' : ''} attention. Complete the compliance status for every item, and an action item for each Partial or No result.
+				</span>
+			{/if}
 		</section>
 
 		<section class="hse-card sticky-filter">
@@ -172,7 +187,7 @@
 
 		{#each shown as { q, i } (i)}
 			{@const a = answers[i] ?? {}}
-			<section id="audit-{i}" class="hse-card item" class:answered={a.status} class:attention={needsAction(i)}>
+			<section id="audit-{i}" class="hse-card item" class:answered={a.status} class:attention={needsAction(i) || itemErrors[i]?.status}>
 				<div class="sec">{q.section} · Item {q.number}</div>
 				<div class="question">{q.question}</div>
 				<div class="ref">Reference PIC: {q.owner || 'Not specified'}{q.phase ? ` | Phase: ${q.phase}` : ''}</div>
@@ -188,11 +203,13 @@
 						>
 					{/each}
 				</div>
+				{#if itemErrors[i]?.status}<span class="field-error" role="alert">{itemErrors[i].status}</span>{/if}
 				<div class="hse-fields">
 					<label class="hse-field"><span>Details of Supporting Information</span><input value={a.support ?? ''} oninput={(e) => update(i, 'support', e.currentTarget.value)} /></label>
-					<label class="hse-field" class:invalid={needsAction(i)}>
+					<label class="hse-field" class:invalid={needsAction(i) || itemErrors[i]?.action}>
 						<span class:req={a.status === 'No' || a.status === 'Partial'}>Action Item (required for Partial / No)</span>
 						<input value={a.action ?? ''} oninput={(e) => update(i, 'action', e.currentTarget.value)} />
+						{#if itemErrors[i]?.action}<span class="field-error" role="alert">{itemErrors[i].action}</span>{/if}
 					</label>
 					<label class="hse-field"><span>PIC</span><input value={a.pic ?? ''} oninput={(e) => update(i, 'pic', e.currentTarget.value)} /></label>
 					<label class="hse-field"><span>Target Date</span><DateInput bind:value={() => a.target ?? '', (v) => update(i, 'target', v)} /></label>

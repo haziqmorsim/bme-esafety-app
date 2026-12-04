@@ -19,6 +19,7 @@
 	import DateInput from '$lib/components/hse/DateInput.svelte';
 	import { prefill, takePrefill } from '$lib/hse/prefill';
 	import { toast } from '$lib/stores/toast';
+	import { validation, flagInvalid } from '$lib/validation';
 
 	const D = $derived({ swo: filterBySite($records.swo, $selectedSite, $selectedArea) });
 	const canSubmit = $derived($hseProfile?.canSubmit !== false);
@@ -85,7 +86,9 @@
 		if (saving) return;
 		try {
 			requireSite($selectedSite);
-			if (lifted && form.lifted < form.date) throw new Error('The lift-off date cannot be before the date issued.');
+			if (lifted && form.lifted < form.date) {
+				return flagInvalid('#swo-lifted', 'The lift-off date cannot be before the date issued.');
+			}
 			saving = true;
 			const photoPaths = await uploadImages('swo', photos);
 			await createRecord('swo', { ...form, site: $selectedSite, area, photoPaths });
@@ -111,10 +114,10 @@
 		liftVerifier = $hseProfile?.name ?? '';
 	}
 
-	async function confirmLift() {
+	async function confirmLift(event) {
+		event.preventDefault();
 		if (!liftRow || lifting) return;
-		if (!liftDate || liftDate < liftRow.date) return toast.error('The lift-off date cannot be before the date issued.');
-		if (!liftVerifier.trim()) return toast.error('Enter who verified the clearance.');
+		if (liftDate < liftRow.date) return flagInvalid('#swo-lift-date', 'The lift-off date cannot be before the date issued.');
 		lifting = true;
 		try {
 			await updateRecord(
@@ -140,7 +143,7 @@
 		<p class="hse-notice warn">Your HSE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
-	<form id="swo-form" class="hse-card accent-red hse-form" onsubmit={submit}>
+	<form id="swo-form" class="hse-card accent-red hse-form" onsubmit={submit} use:validation>
 		<SubmitTarget bind:area />
 		<div class="hse-form-section">
 			<p class="hse-form-label"><OctagonX size={14} /> Stop Work Order Details</p>
@@ -189,14 +192,14 @@
 <Modal open={Boolean(liftRow)} title="Lift Stop Work Order" size="sm" busy={lifting} onclose={() => (liftRow = null)}>
 	{#if liftRow}
 		<p class="lift-text">{liftRow.contractor || liftRow.area || liftRow.site} · issued {formatDMY(liftRow.date)}</p>
-		<div class="hse-fields one">
-			<label class="hse-field"><span class="req">Lift-off Date</span><DateInput bind:value={liftDate} /></label>
-			<label class="hse-field"><span class="req">Clearance Verified By</span><input bind:value={liftVerifier} /></label>
-		</div>
+		<form id="lift-form" class="hse-fields one" onsubmit={confirmLift} use:validation>
+			<label class="hse-field"><span class="req">Lift-off Date</span><DateInput id="swo-lift-date" bind:value={liftDate} required /></label>
+			<label class="hse-field"><span class="req">Clearance Verified By</span><input bind:value={liftVerifier} required /></label>
+		</form>
 	{/if}
 	{#snippet footer()}
 		<button type="button" class="hse-btn ghost" onclick={() => (liftRow = null)} disabled={lifting}>Cancel</button>
-		<button type="button" class="hse-btn navy" onclick={confirmLift} disabled={lifting}>{lifting ? 'Saving…' : 'Lift order'}</button>
+		<button type="submit" form="lift-form" class="hse-btn navy" disabled={lifting}>{lifting ? 'Saving…' : 'Lift order'}</button>
 	{/snippet}
 </Modal>
 

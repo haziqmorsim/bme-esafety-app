@@ -2,6 +2,7 @@
 	import Building2 from '@lucide/svelte/icons/building-2';
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Need from '$lib/components/hse/Need.svelte';
 	import { ALL_SITES, ALL_AREAS, selectedSite, selectedArea, areaOptions } from '$lib/hse/context';
 
 	/**
@@ -18,6 +19,7 @@
 </script>
 
 <div class="target" class:warn={noSite}>
+	<Need ok={!noSite} label="Project" message="Select a project in the page banner before submitting." />
 	<div class="site">
 		<Building2 size={16} />
 		<span>Project</span>
@@ -27,7 +29,7 @@
 			<strong>{$selectedSite}</strong>
 		{/if}
 	</div>
-	<label class="area">
+	<label class="area" data-own-star={areaRequired || undefined}>
 		<span><MapPin size={16} /> {areaLabel}{#if areaRequired}<em> *</em>{/if}</span>
 		<select bind:value={area} required={areaRequired}>
 			<option value="">{areaRequired ? '-- Select --' : 'Unspecified'}</option>
@@ -39,6 +41,11 @@
 </div>
 
 <style>
+	.target :global(.field-error) {
+		flex-basis: 100%;
+		margin: 0;
+	}
+
 	.target {
 		display: flex;
 		align-items: center;

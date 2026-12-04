@@ -7,7 +7,10 @@
 	import DateInput from '$lib/components/hse/DateInput.svelte';
 	import PhotoPicker from '$lib/components/hse/PhotoPicker.svelte';
 	import SignOffBoxes from '$lib/components/hse/SignOffBoxes.svelte';
-	import { FIRST_AID_VITALFOUR, DEFAULT_SIGN, signoffMissing, signoffData } from '$lib/hse/inspection-templates';
+	import Need from '$lib/components/hse/Need.svelte';
+	import { FIRST_AID_VITALFOUR, DEFAULT_SIGN, signoffData } from '$lib/hse/inspection-templates';
+	import { validation, validateForm } from '$lib/validation';
+	import { toast } from '$lib/stores/toast';
 	import { hseProfile } from '$lib/hse/context';
 	import { mytToday } from '$lib/hse/deadlines';
 
@@ -61,16 +64,15 @@
 		editing = true;
 	}
 
+	let tableEl = $state();
+
 	function saveTemplate() {
-		if (rows.some((x) => !String(x.item).trim() || !Number.isFinite(Number(x.qty)) || Number(x.qty) < 0)) {
-			alert('Please provide an item name and valid required quantity.');
-			return;
-		}
+		if (!validateForm(tableEl)) return;
 		const next = { ...templates, [key]: rows.map((x) => ({ ...x, qty: Number(x.qty) })) };
 		try {
 			localStorage.setItem(KEY, JSON.stringify(next));
 		} catch {
-			alert('Could not save the inventory template to this browser.');
+			toast.error('Could not save the inventory template to this browser.');
 			return;
 		}
 		templates = next;
@@ -82,12 +84,6 @@
 	async function submit(event) {
 		event.preventDefault();
 		if (saving) return;
-		if (editing) return alert('Save or cancel inventory edits before submitting.');
-		if (!current.length) return alert('Add inventory items for this brand and type first.');
-		if (current.some((_, i) => balances[i] === '' || balances[i] == null || Number(balances[i]) < 0)) {
-			return alert('Enter the current balance for every item.');
-		}
-		if (signoffMissing(DEFAULT_SIGN, so)) return alert('Please complete the name and signature for every sign-off box.');
 		const checked = current.map((x, i) => ({
 			item: x.item,
 			category: x.category,
@@ -126,7 +122,7 @@
 	}
 </script>
 
-<form class="fa hse-form" onsubmit={submit}>
+<form class="fa hse-form" onsubmit={submit} use:validation>
 	<div class="fa-head">
 		<b>First Aid Kit — Monthly Inspection</b>
 		<small>Brand- and type-specific inventory. The Vitalfour Types A, B and C start with the same 28-item reference checklist; each brand and type can be edited independently.</small>
@@ -165,6 +161,9 @@
 		</label>
 	</div>
 
+	<div class="hse-need">
+	<Need ok={!editing} label="Inventory" message="Save or cancel the inventory edits before submitting." />
+	<Need ok={current.length > 0} label="Inventory" message="Add inventory items for this brand and type first." />
 	<div class="inv-head">
 		<b>Inventory checklist ({list.length} items)</b>
 		{#if editing}
@@ -177,10 +176,12 @@
 		{/if}
 	</div>
 
+	</div>
+
 	{#if !list.length}
 		<p class="hse-notice warn">No inventory template for this brand and type. Click Edit inventory list to add items.</p>
 	{:else}
-		<div class="hse-table-wrap">
+		<div class="hse-table-wrap" bind:this={tableEl}>
 			<table class="hse-table fa-table">
 				<thead>
 					<tr>
@@ -193,9 +194,9 @@
 						<tr>
 							<td>{i + 1}</td>
 							{#if editing}
-								<td><input bind:value={rows[i].item} /></td>
+								<td><input bind:value={rows[i].item} required data-label="Item name" /></td>
 								<td><input bind:value={rows[i].category} /></td>
-								<td><input type="number" min="0" step="1" bind:value={rows[i].qty} /></td>
+								<td><input type="number" min="0" step="1" required data-label="Required quantity" bind:value={rows[i].qty} /></td>
 								<td><input bind:value={rows[i].unit} /></td>
 								<td>
 									<button type="button" class="hse-btn ghost sm" aria-label="Remove item" onclick={() => (rows = rows.filter((_, j) => j !== i))}>

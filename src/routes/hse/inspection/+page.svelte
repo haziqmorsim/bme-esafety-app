@@ -43,7 +43,6 @@
 		itemsFor,
 		optionsFor,
 		needsFit,
-		signoffMissing,
 		signoffData
 	} from '$lib/hse/inspection-templates';
 	import { CHARTS } from '$lib/hse/metrics';
@@ -51,6 +50,8 @@
 	import { formatDMY, formatDMYTime } from '$lib/hse/dates';
 	import { exportExcel } from '$lib/hse/export';
 	import { toast } from '$lib/stores/toast';
+	import Need from '$lib/components/hse/Need.svelte';
+	import { validation, flagInvalid } from '$lib/validation';
 
 	onMount(async () => {
 		if (!(await requireUser())) return;
@@ -135,9 +136,6 @@
 			return;
 		}
 		if (spill) {
-			const missing = SPILL_KIT_STOCK.some((_, i) => stock[i]?.balance === undefined || stock[i]?.balance === '' || stock[i]?.replenish === undefined || stock[i]?.replenish === '');
-			if (missing) return toast.error('Complete all stock quantities.');
-			if (signoffMissing(signRoles, so)) return toast.error('Please complete the name and signature for every sign-off box.');
 			const inventory = SPILL_KIT_STOCK.map(([item, required], i) => ({
 				item,
 				required,
@@ -158,15 +156,9 @@
 			if (ok) resetForm();
 			return;
 		}
-		if (answered < items.length) {
-			const first = items.findIndex((_, i) => !answers[i]);
-			document.getElementById(`item-${first}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-			return toast.error('Please complete every inspection item.');
+		if (fitNeeded && fit === 'Fit' && items.some((_, i) => BAD.includes(answers[i]))) {
+			return flagInvalid('#insp-fit', 'Status cannot be Fit while an inspection item failed. Select Unfit or correct the item.');
 		}
-		if (fitNeeded && (!fit || (fit === 'Fit' && items.some((_, i) => BAD.includes(answers[i]))))) {
-			return toast.error('Select a consistent Fit / Unfit status.');
-		}
-		if (signoffMissing(signRoles, so)) return toast.error('Please complete the name and signature for every sign-off box.');
 		const ok = await save({
 			...meta,
 			cat,
@@ -179,7 +171,6 @@
 		if (ok) resetForm();
 	}
 
-	// ---------- Manage records (admins) ----------
 	let query = $state('');
 	let managePage = $state(1);
 	const managed = $derived(
@@ -206,7 +197,7 @@
 		if (!draft || busy) return;
 		const yes = draft.answers.filter((a) => GOOD.includes(a.result)).length;
 		const no = draft.answers.filter((a) => BAD.includes(a.result)).length;
-		if (draft.fit === 'Fit' && no) return toast.error('Fit status conflicts with failed items.');
+		if (draft.fit === 'Fit' && no) return flagInvalid('#insp-edit-fit', 'Status cannot be Fit while an inspection item failed.');
 		busy = true;
 		try {
 			await updateRecord(
@@ -247,7 +238,6 @@
 		}
 	}
 
-	// ---------- Template export (PDF) ----------
 	let exCat = $state('');
 	let exMonth = $state('');
 	let exSite = $state('');
@@ -336,7 +326,7 @@ footer{font-size:8pt;color:#555;margin-top:6px}@media print{.bar{display:none}}
 		{#if firstAid}
 			<FirstAidForm onsave={(v) => save(v)} disabled={!canSubmit} />
 		{:else}
-			<form class="hse-form" onsubmit={submit}>
+			<form class="hse-form" onsubmit={submit} use:validation>
 				{#if TAGGING_PDF[cat]}
 					<div><a class="hse-btn ghost sm" href={TAGGING_PDF[cat]} download><Download size={15} /> Download Tagging (PDF)</a></div>
 				{/if}
@@ -377,6 +367,7 @@ footer{font-size:8pt;color:#555;margin-top:6px}@media print{.bar{display:none}}
 					<ol class="items">
 						{#each items as item, i (cat + i)}
 							<li id="item-{i}" class:done={answers[i]}>
+								<Need ok={Boolean(answers[i])} label="Item {i + 1}" message="Select a result for item {i + 1}." />
 								<span class="q">{i + 1}. {item}</span>
 								<span class="hse-choice">
 									{#each options as o (o)}
@@ -391,7 +382,7 @@ footer{font-size:8pt;color:#555;margin-top:6px}@media print{.bar{display:none}}
 					{#if fitNeeded}
 						<label class="hse-field">
 							<span class="req">Status</span>
-							<select bind:value={fit} required>
+							<select id="insp-fit" bind:value={fit} required data-label="Status">
 								<option value="">Select status</option>
 								<option value="Fit">Fit</option>
 								<option value="Unfit">Unfit</option>
@@ -474,7 +465,7 @@ footer{font-size:8pt;color:#555;margin-top:6px}@media print{.bar{display:none}}
 
 <Modal open={Boolean(draft)} title={draft ? `Edit ${checklistLabel(draft.cat)}` : ''} size="lg" busy={busy} onclose={() => (draft = null)}>
 	{#if draft}
-		<form id="insp-edit" class="hse-form" onsubmit={saveEdit}>
+		<form id="insp-edit" class="hse-form" onsubmit={saveEdit} use:validation>
 			<div class="hse-grid2">
 				<label class="hse-field"><span class="req">Inspection date</span><DateInput bind:value={draft.date} required /></label>
 				<label class="hse-field"><span>Equipment name / number</span><input bind:value={draft.equipment} /></label>
@@ -482,7 +473,7 @@ footer{font-size:8pt;color:#555;margin-top:6px}@media print{.bar{display:none}}
 				<label class="hse-field"><span>Reviewed by</span><input bind:value={draft.reviewer} /></label>
 				{#if draft.fit}
 					<label class="hse-field"><span>Status</span>
-						<select bind:value={draft.fit}><option value="Fit">Fit</option><option value="Unfit">Unfit</option></select>
+						<select id="insp-edit-fit" bind:value={draft.fit}><option value="Fit">Fit</option><option value="Unfit">Unfit</option></select>
 					</label>
 				{/if}
 			</div>
@@ -555,6 +546,16 @@ footer{font-size:8pt;color:#555;margin-top:6px}@media print{.bar{display:none}}
 		transition:
 			border-color 0.2s ease,
 			background-color 0.2s ease;
+	}
+
+	.items li :global(.field-error) {
+		flex-basis: 100%;
+		margin: 0;
+	}
+
+	.items li:has(> :global([data-guard][aria-invalid='true'])) {
+		border-color: var(--danger);
+		border-left-color: var(--danger);
 	}
 
 	.items li.done {

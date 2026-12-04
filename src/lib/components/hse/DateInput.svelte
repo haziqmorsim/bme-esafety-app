@@ -3,7 +3,7 @@
     import { formatDMY, formatDMYLocal, toIsoDate, toIsoLocal } from "$lib/hse/dates";
 
     /**
-	 * @type {{ value?: string, id?: string, required?: boolean, disabled?: boolean, time?: boolean, min?: string, max?: string, placeholder?: string, class?: string, oninput?: (e: Event) => void, onchange?: (e: Event) => void }}
+	 * @type {{ value?: string, id?: string, required?: boolean, disabled?: boolean, time?: boolean, min?: string, max?: string, placeholder?: string, message?: string, class?: string, oninput?: (e: Event) => void, onchange?: (e: Event) => void }}
 	 */
 
     let {
@@ -15,6 +15,7 @@
         min = undefined,
         max = undefined,
         placeholder = undefined,
+        message = undefined,
         class: className = '',
         oninput = undefined,
         onchange = undefined
@@ -80,7 +81,7 @@
     }
 </script>
 
-<span class="dinput {className}">
+<span class="dinput {className}" data-field>
     <input 
         bind:this={field}
         {id}
@@ -90,6 +91,7 @@
         maxlength={time ? 16 : 10}
         placeholder={hint}
         {required}
+        data-message={message}
         {disabled}
         value={text}
         oninput={onType}
@@ -103,6 +105,7 @@
     <input 
         bind:this={picker}
         class="native"
+        data-no-validate
         type={time ? 'datetime-local' : 'date'}
         tabindex="-1"
         aria-hidden="true"

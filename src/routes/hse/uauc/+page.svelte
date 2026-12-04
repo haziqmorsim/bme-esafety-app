@@ -19,6 +19,7 @@
 	import DateInput from '$lib/components/hse/DateInput.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { toast } from '$lib/stores/toast';
+	import { validation } from '$lib/validation';
 
 	onMount(async () => {
 		if (!(await requireUser())) return;
@@ -112,19 +113,7 @@
 		event.preventDefault();
 		if (saving) return;
 		if (!editing) form.site = $selectedSite === ALL_SITES ? '' : $selectedSite;
-		if (!form.site) {
-			toast.error('Select a specific project in the page banner before submitting.');
-			return;
-		}
 		if (!form.area) form.area = 'Unspecified';
-		if (!form.classification || !form.category || !form.description) {
-			toast.error('Complete classification, category and observation description.');
-			return;
-		}
-		if (form.description === UAUC_OTHER && !form.details.trim()) {
-			toast.error('Describe the observation in the details when you choose "Other".');
-			return;
-		}
 		saving = true;
 		try {
 			const [obsPaths, recPaths] = await Promise.all([
@@ -281,11 +270,17 @@
 	</div>
 
 	{#if showForm}
-		<form id="uauc-form" class="hse-card accent hse-form" onsubmit={save} transition:slide={{ duration: 260 }}>
+		<form id="uauc-form" class="hse-card accent hse-form" onsubmit={save} use:validation transition:slide={{ duration: 260 }}>
 			<h2 class="hse-card-title"><Eye size={18} /> {editing ? `Edit UAUC / Submit Rectification · ${editing.no}` : 'New UAUC Observation'}</h2>
 			<div class="hse-fields">
 				<label class="hse-field"><span class="req">Project</span>
-					<input value={editing ? form.site : $selectedSite === ALL_SITES ? 'Select a project in the page banner' : $selectedSite} readonly />
+					<input
+						value={editing ? form.site : $selectedSite === ALL_SITES ? '' : $selectedSite}
+						placeholder="Select a project in the page banner"
+						data-message="Select a project in the page banner before submitting."
+						required
+						readonly
+					/>
 				</label>
 				<label class="hse-field"><span>Area</span>
 					<select bind:value={form.area}>
@@ -313,8 +308,14 @@
 				</label>
 				<label class="hse-field"><span class="req">Date</span><DateInput bind:value={form.date} required /></label>
 				<label class="hse-field"><span>Observed By</span><input bind:value={form.observedBy} /></label>
-				<label class="hse-field wide"><span>Observation Details / Hazard</span>
-					<textarea rows="3" bind:value={form.details} placeholder="Describe what was observed, where and any immediate action"></textarea>
+				<label class="hse-field wide"><span class:req={form.description === UAUC_OTHER}>Observation Details / Hazard</span>
+					<textarea
+						rows="3"
+						bind:value={form.details}
+						required={form.description === UAUC_OTHER}
+						data-message="Describe the observation in the details when you choose &quot;Other&quot;."
+						placeholder="Describe what was observed, where and any immediate action"
+					></textarea>
 				</label>
 			</div>
 

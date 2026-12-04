@@ -19,14 +19,14 @@
 			<div class="row">
 				<label class="hse-field">
 					<span class="req">Name</span>
-					<input value={value[i]?.name ?? ''} oninput={(e) => set(i, 'name', e.currentTarget.value)} required />
+					<input value={value[i]?.name ?? ''} oninput={(e) => set(i, 'name', e.currentTarget.value)} required data-label="{title} name" />
 				</label>
 				<label class="hse-field">
 					<span class="req">Date</span>
-					<DateInput bind:value={() => value[i]?.date || date, (v) => set(i, 'date', v)} required />
+					<DateInput bind:value={() => value[i]?.date || date, (v) => set(i, 'date', v)} required message="{title} date is required." />
 				</label>
 			</div>
-			<SignaturePad bind:value={() => value[i]?.sig ?? '', (v) => set(i, 'sig', v)} label="Sign" required />
+			<SignaturePad bind:value={() => value[i]?.sig ?? '', (v) => set(i, 'sig', v)} label="Sign" required requiredMessage="{title} signature is required. Sign inside the box." />
 		</div>
 	{/each}
 </div>

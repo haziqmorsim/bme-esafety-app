@@ -1319,3 +1319,44 @@
 .hse-kpi.left span {
 	order: -1;
 }
+
+/* ---- Standard form validation (use:validation + Need.svelte) ---- */
+.capture:has(> [data-guard][aria-invalid='true']),
+.doc:has(> [data-guard][aria-invalid='true']),
+.sig:has(> [data-guard][aria-invalid='true']),
+.target:has(> [data-guard][aria-invalid='true']),
+.hse-need:has(> [data-guard][aria-invalid='true']) {
+	border-color: var(--danger) !important;
+	box-shadow: 0 0 0 1px var(--danger);
+}
+
+.sig:has(> [data-guard][aria-invalid='true']) canvas {
+	border-color: var(--danger);
+}
+
+.hse-need {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.hse-field > .field-error,
+.hse-need > .field-error,
+.capture > .field-error,
+.doc > .field-error,
+.sig > .field-error {
+	margin-top: 0;
+}
+
+.hse-field select[aria-invalid='true'],
+.hse-field textarea[aria-invalid='true'],
+.hse-field input[aria-invalid='true']:not([type='checkbox']):not([type='radio']) {
+	border-color: var(--danger);
+}
+
+table .field-error {
+	font-size: 11px;
+	white-space: normal;
+}

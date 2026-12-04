@@ -23,6 +23,7 @@
 	import { clock, mytToday } from '$lib/hse/deadlines';
 	import { formatDMY } from '$lib/hse/dates';
 	import { toast } from '$lib/stores/toast';
+	import { validation, flagInvalid } from '$lib/validation';
 
 	let users = $state([]);
 
@@ -49,10 +50,11 @@
 	async function save(event) {
 		event.preventDefault();
 		if (!draft || saving) return;
-		if (!draft.name.trim() || !draft.employee.trim()) return toast.error('Employee name and ID are required.');
+		if (!draft.name.trim()) return flagInvalid('#cert-name', 'Employee Name is required.');
+		if (!draft.employee.trim()) return flagInvalid('#cert-employee', 'Employee / contractor ID is required.');
 		const id = draft.employee.trim().toLowerCase();
 		if (id !== 'outsource' && $certifications.some((c) => c.id !== draft.id && c.employee.trim().toLowerCase() === id)) {
-			return toast.error('Employee ID already exists.');
+			return flagInvalid('#cert-employee', 'Employee ID already exists.');
 		}
 		saving = true;
 		try {
@@ -134,14 +136,14 @@
 						{@const iv = validity(c.cidbExpiry, $clock)}
 						<tr>
 							<td><span data-no-translate>{c.name}</span><small class="sub" data-no-translate>{c.employee} · {c.type}</small></td>
-							<td class="text-center" data-no-translate>{c.registration || '—'}</td>
-							<td class="nowrap text-center">{formatDMY(c.certExpiry) || '—'}</td>
-							<td class="text-center"><span class="badge {cv.tone}">{cv.label}</span></td>
-							<td class="nowrap text-center">{formatDMY(c.cidbExpiry) || '—'}</td>
-							<td class="text-center"><span class="badge {iv.tone}">{iv.label}</span></td>
+							<td data-no-translate>{c.registration || '—'}</td>
+							<td class="nowrap">{formatDMY(c.certExpiry) || '—'}</td>
+							<td><span class="badge {cv.tone}">{cv.label}</span></td>
+							<td class="nowrap">{formatDMY(c.cidbExpiry) || '—'}</td>
+							<td><span class="badge {iv.tone}">{iv.label}</span></td>
 							<td class="actions">
 								<button type="button" class="hse-btn navy sm" onclick={() => (draft = { ...c })}><Pencil size={14} /> Edit</button>
-								<button type="button" class="hse-btn red sm" onclick={() => remove(c)}><Trash2 size={14} /> Delete</button>
+								<button type="button" class="hse-btn red sm" onclick={() => remove(c)}><Trash2 size={14} /> Delete Profile</button>
 							</td>
 						</tr>
 					{:else}
@@ -159,9 +161,9 @@
 
 <Modal open={Boolean(draft)} title={draft?.id ? `Edit ${draft.name}` : 'Add Profile'} size="lg" busy={saving} onclose={() => (draft = null)}>
 	{#if draft}
-		<form id="cert-form" class="hse-grid2" onsubmit={save}>
-			<label class="hse-field"><span class="req">Employee Name</span><input bind:value={draft.name} required list="cert-users" /></label>
-			<label class="hse-field"><span class="req">Employee / contractor ID</span><input bind:value={draft.employee} required placeholder="e.g. BM00710 or Outsource" /></label>
+		<form id="cert-form" class="hse-grid2" onsubmit={save} use:validation>
+			<label class="hse-field"><span class="req">Employee Name</span><input id="cert-name" bind:value={draft.name} required list="cert-users" data-label="Employee Name" /></label>
+			<label class="hse-field"><span class="req">Employee / contractor ID</span><input id="cert-employee" bind:value={draft.employee} required data-label="Employee / contractor ID" placeholder="e.g. BM00710 or Outsource" /></label>
 			<label class="hse-field"><span>Certification Type</span>
 				<select bind:value={draft.type}>{#each CERT_TYPES as t (t)}<option value={t}>{t}</option>{/each}</select>
 			</label>
@@ -184,14 +186,6 @@
 </Modal>
 
 <style>
-    .hse-input {
-        margin-bottom: 10px;
-    }
-
-    .hse-btn {
-        min-width: 90px;
-    }
-
 	.big {
 		margin: 0 0 10px;
 		font-size: 22px;
@@ -217,7 +211,6 @@
 	.actions {
 		display: flex;
 		flex-wrap: wrap;
-        justify-content: center;
 		gap: 6px;
 	}
 

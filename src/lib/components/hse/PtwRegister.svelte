@@ -22,6 +22,7 @@
 		countdown
 	} from '$lib/hse/ptw';
 	import { toast } from '$lib/stores/toast';
+	import { flagInvalid, clearFieldError } from '$lib/validation';
 
 	/**
 	 * @type {{ records: any[], role: 'admin' | 'engineer' | 'subcontractor' | 'sss', deleted?: any[] }}
@@ -73,21 +74,28 @@
 		reason = '';
 	}
 
+	const REVIEW_FIELDS = ['#ptw-scope', '#ptw-load', '#ptw-docs', '#ptw-name', '#ptw-sign', '#ptw-validity', '#ptw-reason'];
+
 	async function act(approve) {
 		if (!r || busy) return;
+		for (const sel of REVIEW_FIELDS) {
+			const el = document.querySelector(sel);
+			if (el) clearFieldError(el);
+		}
 		if (approve) {
-			if (!scope.trim()) return toast.error('Complete the scope of work before approval.');
-			if (isLifting && (!(Number(load) > 0) || requiredDocs.some((k) => !docs[k]))) {
-				return toast.error('Complete the load and all mandatory lifting documents before approval.');
-			}
-			if (!signature) return toast.error('Sign the permit before approval.');
+			if (!scope.trim()) return flagInvalid('#ptw-scope', 'Complete the scope of work before approval.');
+			if (isLifting && !(Number(load) > 0)) return flagInvalid('#ptw-load', 'Enter the load to be lifted (tonnes).');
+			if (isLifting && requiredDocs.some((k) => !docs[k])) return flagInvalid('#ptw-docs', 'Upload all mandatory lifting documents before approval.');
+		}
+		if (!name.trim()) return flagInvalid('#ptw-name', 'Project Engineer Name is required.');
+		if (approve) {
+			if (!signature) return flagInvalid('#ptw-sign', 'Project Engineer Signature is required. Sign inside the box.');
 			if (!Number.isFinite(Date.parse(r.vto)) || Date.parse(r.vto) <= Date.now()) {
-				return toast.error('Permit validity has expired or is missing.');
+				return flagInvalid('#ptw-validity', 'Permit validity has expired or is missing.');
 			}
 		} else if (!reason.trim()) {
-			return toast.error('Enter the decline reason.');
+			return flagInvalid('#ptw-reason', 'Enter the decline reason.');
 		}
-		if (!name.trim()) return toast.error('Enter the reviewer name.');
 		busy = true;
 		try {
 			const documents = { ...(r.documents ?? {}) };
@@ -333,7 +341,7 @@
 				<section class="hse-panel review">
 					<h4>Scope of Work — Engineer Review</h4>
 					<div class="review-body">
-						<textarea class="hse-input" rows="3" bind:value={scope} oninput={() => (signature = '')}></textarea>
+						<textarea id="ptw-scope" class="hse-input" rows="3" bind:value={scope} oninput={() => (signature = '')}></textarea>
 						{#if scope.trim() !== (r.scope ?? '')}
 							<p class="hse-notice warn">Scope changes must be communicated to the SSS and applicable safety checks reverified before work. Original scope is retained.</p>
 						{/if}
@@ -341,18 +349,19 @@
 						{#if isLifting}
 							<label class="hse-field">
 								<span class="req">Load to be lifted (tonnes)</span>
-								<input type="number" min="0" step="0.01" bind:value={load} />
+								<input id="ptw-load" type="number" min="0" step="0.01" bind:value={load} />
 							</label>
-							<div class="hse-grid2">
+							<div class="hse-grid2" id="ptw-docs">
 								{#each requiredDocs as key (key)}
 									<DocUpload bind:value={docs[key]} label={PTW_DOC_LABELS[key]} />
 								{/each}
 							</div>
 						{/if}
 
-						<label class="hse-field"><span class="req">Project Engineer Name</span><input bind:value={name} /></label>
-						<SignaturePad bind:value={signature} label="Project Engineer Signature (required to approve)" />
-						<label class="hse-field"><span>Decline reason (required to decline)</span><textarea rows="2" bind:value={reason}></textarea></label>
+						<label class="hse-field"><span class="req">Project Engineer Name</span><input id="ptw-name" bind:value={name} /></label>
+						<div id="ptw-sign"><SignaturePad bind:value={signature} label="Project Engineer Signature (required to approve)" /></div>
+						<div id="ptw-validity"></div>
+						<label class="hse-field"><span>Decline reason (required to decline)</span><textarea id="ptw-reason" rows="2" bind:value={reason}></textarea></label>
 					</div>
 				</section>
 			{/if}

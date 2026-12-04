@@ -14,6 +14,7 @@
 	import { CHARTS } from '$lib/hse/metrics';
 	import { mytToday } from '$lib/hse/deadlines';
 	import { toast } from '$lib/stores/toast';
+	import { validation } from '$lib/validation';
 
 	onMount(async () => {
 		if (!(await requireUser())) return;
@@ -24,14 +25,22 @@
 	const canSubmit = $derived($hseProfile?.canSubmit !== false);
 	const charts = $derived(D.hk.length ? CHARTS.hk(D, { navy: '', red: '', green: '', amber: '', surface: '' }).length : 1);
 
-	const FIELDS = [
+	const blank = () => ({ date: mytToday(), inspector: $hseProfile?.name ?? '', status: 'Satisfactory', remarks: '' });
+	let form = $state(blank());
+
+	const FIELDS = $derived([
 		{ k: 'date', l: 'Inspection Date', t: 'date' },
 		{ k: 'inspector', l: 'Inspector' },
 		{ k: 'status', l: 'Housekeeping Condition', t: 'select', o: HK_CONDITIONS },
-		{ k: 'remarks', l: 'Findings / Corrective Actions', t: 'textarea', opt: true, rows: 4 }
-	];
-	const blank = () => ({ date: mytToday(), inspector: $hseProfile?.name ?? '', status: 'Satisfactory', remarks: '' });
-	let form = $state(blank());
+		{
+			k: 'remarks',
+			l: 'Findings / Corrective Actions',
+			t: 'textarea',
+			rows: 4,
+			opt: form.status === 'Satisfactory',
+			message: 'Describe the findings and corrective actions when the condition is not satisfactory.'
+		}
+	]);
 
 	$effect(() => {
 		const name = $hseProfile?.name;
@@ -48,9 +57,6 @@
 		if (saving) return;
 		try {
 			requireSite($selectedSite);
-			if (form.status !== 'Satisfactory' && !form.remarks.trim()) {
-				throw new Error('Describe the findings and corrective actions when the condition is not satisfactory.');
-			}
 			saving = true;
 			const photoPaths = await uploadImages('hk', photos);
 			await createRecord('hk', { ...form, site: $selectedSite, area, photoPaths });
@@ -72,7 +78,7 @@
 		<p class="hse-notice warn">Your HSE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
-	<form class="hse-card accent hse-form" onsubmit={submit}>
+	<form class="hse-card accent hse-form" onsubmit={submit} use:validation>
 		<h2 class="hse-card-title"><BrushCleaning size={18} /> New Inspection</h2>
 		<SubmitTarget bind:area />
 		<FieldGrid fields={FIELDS} bind:values={form} idPrefix="hk" />

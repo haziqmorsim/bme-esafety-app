@@ -6,13 +6,14 @@
 	import FileText from '@lucide/svelte/icons/file-text';
 	import X from '@lucide/svelte/icons/x';
 	import { processFile, renderPhoto } from '$lib/hse/photo';
+	import Need from '$lib/components/hse/Need.svelte';
 	import { selectedSite } from '$lib/hse/context';
 	import { toast } from '$lib/stores/toast';
 
 	/**
 	 * @type {{
 	 *   value: any, required?: boolean, title?: string, multiple?: boolean, max?: number,
-	 *   existingCount?: number, watermarkUploads?: boolean
+	 *   existingCount?: number, watermarkUploads?: boolean, requiredMessage?: string
 	 * }}
 	 */
 	let {
@@ -22,7 +23,8 @@
 		multiple = false,
 		max = 12,
 		existingCount = 0,
-		watermarkUploads = undefined
+		watermarkUploads = undefined,
+		requiredMessage = 'Add at least one attachment (photo or PDF).'
 	} = $props();
 
 	const id = `pc-${Math.random().toString(36).slice(2, 8)}`;
@@ -112,6 +114,7 @@
 </script>
 
 <div class="capture" class:has-photo={list.length}>
+	{#if required}<Need ok={list.length + existingCount > 0} label={title} message={requiredMessage} />{/if}
 	<div class="cap-title">
 		<Camera size={16} />
 		<span class="cap-text">

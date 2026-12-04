@@ -15,6 +15,7 @@
 	import { mytToday } from '$lib/hse/deadlines';
 	import { formatDMY } from '$lib/hse/dates';
 	import { toast } from '$lib/stores/toast';
+	import { validation, flagInvalid } from '$lib/validation';
 
 	onMount(async () => {
 		if (!(await requireUser())) return;
@@ -63,8 +64,9 @@
 		try {
 			requireSite($selectedSite);
 			const topic = form.topic === 'Others' ? form.customTopic.trim() : form.topic;
-			if (!topic) throw new Error('Enter the training name.');
-			if (form.expiry && form.expiry <= form.date) throw new Error('The expiry date must be after the training date.');
+			if (form.expiry && form.expiry <= form.date) {
+				return flagInvalid('#trn2-expiry', 'The expiry date must be after the training date.');
+			}
 			saving = true;
 			const [trainingPaths, attendancePaths] = await Promise.all([
 				uploadFiles('trn', trainingFiles),
@@ -98,7 +100,7 @@
 		<p class="hse-notice warn">Your HSE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
-	<form class="hse-card accent hse-form" onsubmit={submit}>
+	<form class="hse-card accent hse-form" onsubmit={submit} use:validation>
 		<h2 class="hse-card-title"><GraduationCap size={18} /> New Training Record</h2>
 		<SubmitTarget bind:area />
 		<div class="hse-form-section">

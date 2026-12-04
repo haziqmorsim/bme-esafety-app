@@ -15,6 +15,7 @@
 	import { hasAdminDepartment } from '$lib/admin';
 	import { logAudit, friendlyError } from '$lib/hse/data';
 	import { toast } from '$lib/stores/toast';
+	import { flagInvalid } from '$lib/validation';
 
 	let access = $state('checking');
 	let supabase = null;
@@ -45,19 +46,19 @@
 		JSON.stringify(sites) !== JSON.stringify($appSettings.hse_sites) || JSON.stringify(areas) !== JSON.stringify($appSettings.hse_areas)
 	);
 
-	function add(list, value) {
+	function add(list, value, field) {
 		const name = value.trim();
-		if (!name) return list;
+		if (!name) return null;
 		if (list.some((x) => x.toLowerCase() === name.toLowerCase())) {
-			toast.info(`"${name}" is already in the list.`);
-			return list;
+			flagInvalid(field, `"${name}" is already in the list.`);
+			return null;
 		}
 		return [...list, name];
 	}
 
 	async function saveLocations() {
 		const problem = validateLocations(sites, 'site') || validateLocations(areas, 'area');
-		if (problem) return toast.error(problem);
+		if (problem) return flagInvalid(validateLocations(sites, 'site') ? '#new-site' : '#new-area', problem);
 		savingLocations = true;
 		try {
 			await saveSettings({ ...$appSettings, hse_sites: sites, hse_areas: areas }, ['hse_sites', 'hse_areas']);
@@ -145,8 +146,8 @@
 							<span class="chip">{s}<button type="button" aria-label="Remove {s}" onclick={() => (sites = sites.filter((x) => x !== s))}><X size={13} /></button></span>
 						{/each}
 					</div>
-					<form class="add" onsubmit={(e) => { e.preventDefault(); sites = add(sites, newSite); newSite = ''; }}>
-						<input class="hse-input" placeholder="New site name" maxlength={LOCATION_NAME_MAX} bind:value={newSite} />
+					<form class="add" onsubmit={(e) => { e.preventDefault(); const next = add(sites, newSite, '#new-site'); if (next) { sites = next; newSite = ''; } }}>
+						<input id="new-site" class="hse-input" placeholder="New site name" maxlength={LOCATION_NAME_MAX} bind:value={newSite} />
 						<button class="hse-btn ghost" disabled={!newSite.trim()}><Plus size={15} /> Add site</button>
 					</form>
 				</div>
@@ -157,8 +158,8 @@
 							<span class="chip">{a}<button type="button" aria-label="Remove {a}" onclick={() => (areas = areas.filter((x) => x !== a))}><X size={13} /></button></span>
 						{/each}
 					</div>
-					<form class="add" onsubmit={(e) => { e.preventDefault(); areas = add(areas, newArea); newArea = ''; }}>
-						<input class="hse-input" placeholder="New area name" maxlength={LOCATION_NAME_MAX} bind:value={newArea} />
+					<form class="add" onsubmit={(e) => { e.preventDefault(); const next = add(areas, newArea, '#new-area'); if (next) { areas = next; newArea = ''; } }}>
+						<input id="new-area" class="hse-input" placeholder="New area name" maxlength={LOCATION_NAME_MAX} bind:value={newArea} />
 						<button class="hse-btn ghost" disabled={!newArea.trim()}><Plus size={15} /> Add area</button>
 					</form>
 				</div>

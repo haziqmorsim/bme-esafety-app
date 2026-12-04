@@ -5,6 +5,8 @@
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import X from '@lucide/svelte/icons/x';
 	import DateInput from '$lib/components/hse/DateInput.svelte';
+	import Need from '$lib/components/hse/Need.svelte';
+	import { validation } from '$lib/validation';
 	import { selectedSite, hseProfile, projectOptions, ALL_SITES } from '$lib/hse/context';
 	import { mytToday } from '$lib/hse/deadlines';
 	import {
@@ -69,18 +71,6 @@
 		event.preventDefault();
 		if (saving) return;
 		try {
-			if (kind === 'trf') {
-				if (!legs.length) throw new Error('Add at least one trip.');
-				if (legs.some((l) => !String(l['Project name/no.'] ?? '').trim())) {
-					throw new Error('Project Name/No. is compulsory for every business trip row.');
-				}
-			}
-			if (kind === 'claim') {
-				if (total <= 0) throw new Error('Enter the claim amount.');
-				if (CLAIM_AMOUNTS.some((k) => Number(draft[k] || 0) < 0)) throw new Error('Amounts cannot be negative.');
-				if (!files.length) throw new Error('Attach the supporting documents.');
-			}
-			if (kind === 'sss' && total <= 0) throw new Error('Enter at least one amount.');
 			saving = true;
 			const record = await submitTravel(kind === 'trf' ? 'TRF' : kind === 'claim' ? 'Claim' : 'SSS Expense', {
 				site: $selectedSite === ALL_SITES ? '' : $selectedSite,
@@ -124,7 +114,7 @@
 	</label>
 {/snippet}
 
-<form class="hse-card accent hse-form travel" onsubmit={submit}>
+<form class="hse-card accent hse-form travel" onsubmit={submit} use:validation>
 	<h2 class="hse-card-title">
 		{kind === 'trf' ? 'Travel Requisition Form' : kind === 'claim' ? 'Claims' : 'SSS Expenses Request'}
 	</h2>
@@ -161,6 +151,7 @@
 			{@render field('Hotel No. of Nights', 'hotelNights', 'number', false)}
 		</div></section>
 		<section class="hse-panel"><h4>Business trip details</h4><div class="panel-body lines">
+			<Need ok={legs.length > 0} label="Business trip" message="Add at least one trip." />
 			{#each legs as leg, i (i)}
 				<div class="line">
 					<div class="hse-grid2">
@@ -168,9 +159,9 @@
 							<label class="hse-field">
 								<span class:req={!OPTIONAL_LEG.includes(k)}>{k === 'Project name/no.' ? 'Project Name/No.' : k}</span>
 								{#if t === 'date'}
-									<DateInput required bind:value={() => leg[k] ?? '', (v) => (legs[i] = { ...legs[i], [k]: v })} />
+									<DateInput required message="{k} (trip {i + 1}) is required." bind:value={() => leg[k] ?? '', (v) => (legs[i] = { ...legs[i], [k]: v })} />
 								{:else}
-									<input type={t || 'text'} required={!OPTIONAL_LEG.includes(k)} value={leg[k] ?? ''} oninput={(e) => (legs[i] = { ...legs[i], [k]: e.currentTarget.value })} />
+									<input type={t || 'text'} required={!OPTIONAL_LEG.includes(k)} data-label="{k === 'Project name/no.' ? 'Project Name/No.' : k} (trip {i + 1})" value={leg[k] ?? ''} oninput={(e) => (legs[i] = { ...legs[i], [k]: e.currentTarget.value })} />
 								{/if}
 							</label>
 						{/each}
@@ -188,11 +179,11 @@
 							<label class="hse-field">
 								<span class="req">{k}</span>
 								{#if k === 'Fare to be borne by'}
-									<select required value={person[k] ?? ''} onchange={(e) => (extra[i] = { ...extra[i], [k]: e.currentTarget.value })}>
+									<select required data-label="{k} (traveller {i + 1})" value={person[k] ?? ''} onchange={(e) => (extra[i] = { ...extra[i], [k]: e.currentTarget.value })}>
 										<option value="">Select</option>{#each PAYERS as p (p)}<option value={p}>{p}</option>{/each}
 									</select>
 								{:else}
-									<input required value={person[k] ?? ''} oninput={(e) => (extra[i] = { ...extra[i], [k]: e.currentTarget.value })} />
+									<input required data-label="{k} (traveller {i + 1})" value={person[k] ?? ''} oninput={(e) => (extra[i] = { ...extra[i], [k]: e.currentTarget.value })} />
 								{/if}
 							</label>
 						{/each}
@@ -210,6 +201,7 @@
 			{@render field('Related TRF reference', 'trf', 'text', false)}
 		</div></section>
 		<section class="hse-panel"><h4>Expense breakdown</h4><div class="panel-body hse-grid2">
+			<Need ok={total > 0} label="Claim amount" message="Enter the claim amount." />
 			<label class="hse-field">
 				<span>Site Allowance</span>
 				<select value={draft.allowanceCategory ?? ''} onchange={(e) => setAllowance(e.currentTarget.value)}>
@@ -226,6 +218,7 @@
 		<div class="hse-total">Total claim: RM {total.toFixed(2)}</div>
 	{:else}
 		<section class="hse-panel"><h4>Employee & project</h4><div class="panel-body hse-grid2">
+			<Need ok={total > 0} label="Expense amount" message="Enter at least one amount." />
 			{@render field('Employee name', 'Employee name')}
 			{@render field('Employee number', 'Employee number')}
 			{@render field('Project ID', 'Project ID')}
@@ -272,6 +265,7 @@
 	<section class="hse-panel">
 		<h4>Supporting attachments{kind === 'claim' ? ' (required)' : ''}</h4>
 		<div class="panel-body">
+			{#if kind === 'claim'}<Need ok={files.length > 0} label="Supporting documents" message="Attach the supporting documents." />{/if}
 			<label class="hse-btn ghost sm upload" for="travel-files-{kind}"><Paperclip size={14} /> Upload a File</label>
 			<input id="travel-files-{kind}" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.docx,.xlsx" onchange={pickFiles} hidden />
 			<small class="hse-hint">Photos, PDF, Word or Excel · up to 10 files, 12 MB each</small>

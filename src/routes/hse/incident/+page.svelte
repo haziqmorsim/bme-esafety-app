@@ -19,6 +19,7 @@
 	import { formatDMY } from '$lib/hse/dates';
 	import { prefill, takePrefill } from '$lib/hse/prefill';
 	import { toast } from '$lib/stores/toast';
+	import { validation, flagInvalid } from '$lib/validation';
 
 	const D = $derived({
 		inc: filterBySite($records.inc, $selectedSite, $selectedArea),
@@ -102,7 +103,9 @@
 		if (saving) return;
 		try {
 			requireSite($selectedSite);
-			if (form.due && form.due < form.date) throw new Error('The target completion date cannot be before the incident date.');
+			if (form.due && form.due < form.date) {
+				return flagInvalid('#inc-due', 'The target completion date cannot be before the incident date.');
+			}
 			saving = true;
 			const photoPaths = await uploadImages('inc', photos);
 			const record = await createRecord('inc', { ...form, site: $selectedSite, area, photoPaths });
@@ -154,7 +157,7 @@
 		<p class="hse-notice warn">Your HSE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
-	<form id="incident-form" class="hse-card accent-red hse-form" onsubmit={submit}>
+	<form id="incident-form" class="hse-card accent-red hse-form" onsubmit={submit} use:validation>
 		<SubmitTarget bind:area areaLabel="Location / Area" />
 		<div class="hse-form-section">
 			<p class="hse-form-label"><Siren size={14} /> Incident Investigation Details</p>

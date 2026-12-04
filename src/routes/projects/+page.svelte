@@ -25,6 +25,7 @@
 	import { mytToday } from '$lib/hse/deadlines';
 	import { formatDMY } from '$lib/hse/dates';
 	import { toast } from '$lib/stores/toast';
+	import { validation, flagInvalid } from '$lib/validation';
 
 	let loading = $state(true);
 	let people = $state([]);
@@ -100,20 +101,10 @@
 		event.preventDefault();
 		if (!draft || saving) return;
 		const d = draft;
-		const original = $projectList.find((p) => p.id === d.id);
-		if (original && (original.code !== d.code.trim() || original.name !== d.name.trim())) {
-			return toast.error('Project ID and name are kept so that historical records stay linked.');
-		}
-		const email = d.people[3]?.email?.trim();
-		if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast.error('Enter a valid Site Safety Supervisor email address.');
-		if (!d.code.trim() || !d.name.trim()) return toast.error('Project ID and name are required.');
-		if (!d.id && (!d.start || !d.end)) return toast.error('Enter the project start and end dates.');
-		if (d.start && d.end && d.end < d.start) return toast.error('The end date cannot be before the start date.');
-		if ([...d.people, ...d.additional].some((x) => x.start && x.end && x.end < x.start)) {
-			return toast.error('Check the personnel dates.');
-		}
+		if (!d.code.trim()) return flagInvalid('#project-code', 'Project ID is required.');
+		if (!d.name.trim()) return flagInvalid('#project-name', 'Project Name is required.');
 		if ($projectList.some((p) => p.id !== d.id && p.code.toLowerCase() === d.code.trim().toLowerCase())) {
-			return toast.error('This Project ID already exists.');
+			return flagInvalid('#project-code', 'This Project ID already exists.');
 		}
 		saving = true;
 		try {
@@ -265,11 +256,11 @@
 
 <Modal open={Boolean(draft)} title={draft?.id ? `Edit ${draft.code}` : 'New Project'} size="xl" busy={saving} onclose={() => (draft = null)}>
 	{#if draft}
-		<form id="project-form" class="hse-form" onsubmit={save}>
+		<form id="project-form" class="hse-form" onsubmit={save} use:validation>
 			<h3 class="hse-card-title">Project Information</h3>
 			<div class="hse-grid2">
-				<label class="hse-field"><span class="req">Project ID</span><input bind:value={draft.code} required readonly={Boolean(draft.id)} /></label>
-				<label class="hse-field"><span class="req">Project Name</span><input bind:value={draft.name} required readonly={Boolean(draft.id)} /></label>
+				<label class="hse-field"><span class="req">Project ID</span><input id="project-code" bind:value={draft.code} required readonly={Boolean(draft.id)} data-label="Project ID" /></label>
+				<label class="hse-field"><span class="req">Project Name</span><input id="project-name" bind:value={draft.name} required readonly={Boolean(draft.id)} data-label="Project Name" /></label>
 				<label class="hse-field"><span>Project Type</span>
 					<select bind:value={draft.type}><option value="">Select</option>{#each PROJECT_TYPES as t (t)}<option value={t}>{t}</option>{/each}</select>
 				</label>
@@ -280,8 +271,8 @@
 					<select bind:value={draft.region}><option value="">Select</option>{#each REGIONS as r (r)}<option value={r}>{r}</option>{/each}</select>
 				</label>
 				<label class="hse-field"><span>Location</span><input bind:value={draft.location} /></label>
-				<label class="hse-field"><span class:req={!draft.id}>Start Date</span><DateInput bind:value={draft.start} required={!draft.id} /></label>
-				<label class="hse-field"><span class:req={!draft.id}>End Date</span><DateInput bind:value={draft.end} required={!draft.id} /></label>
+				<label class="hse-field"><span class:req={!draft.id}>Start Date</span><DateInput bind:value={draft.start} required={!draft.id} message="Start Date is required." /></label>
+				<label class="hse-field"><span class:req={!draft.id}>End Date</span><DateInput bind:value={draft.end} required={!draft.id} min={draft.start || undefined} message="End Date is required." /></label>
 			</div>
 
 			<h3 class="hse-card-title">Person In Charge</h3>
@@ -290,9 +281,9 @@
 					<strong>{x.role}</strong>
 					<div class="person-grid" class:four={i === 3}>
 						<label class="hse-field"><span>Name</span><input bind:value={x.name} list="project-people" /></label>
-						{#if i === 3}<label class="hse-field"><span>Email Address</span><input type="email" placeholder="name@company.com" bind:value={x.email} /></label>{/if}
+						{#if i === 3}<label class="hse-field"><span>Email Address</span><input type="email" placeholder="name@company.com" bind:value={x.email} data-label="Site Safety Supervisor email" data-message="Enter a valid Site Safety Supervisor email address." /></label>{/if}
 						<label class="hse-field"><span>Start Date</span><DateInput bind:value={x.start} /></label>
-						<label class="hse-field"><span>End Date</span><DateInput bind:value={x.end} /></label>
+						<label class="hse-field"><span>End Date</span><DateInput bind:value={x.end} min={x.start || undefined} /></label>
 					</div>
 				</div>
 			{/each}
@@ -307,7 +298,7 @@
 						</select>
 					</label>
 					<label class="hse-field"><span>Start Date</span><DateInput bind:value={a.start} /></label>
-					<label class="hse-field"><span>End Date</span><DateInput bind:value={a.end} /></label>
+					<label class="hse-field"><span>End Date</span><DateInput bind:value={a.end} min={a.start || undefined} /></label>
 					<button type="button" class="hse-btn ghost" onclick={() => (draft.additional = draft.additional.filter((_, j) => j !== i))}>Remove</button>
 				</div>
 			{/each}
@@ -539,9 +530,5 @@
 		.person-grid.four {
 			grid-template-columns: minmax(0, 1fr);
 		}
-
-        .view-toggle .hse-btn {
-            width: 48%;
-        }
 	}
 </style>
