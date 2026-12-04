@@ -27,7 +27,6 @@
 		ready = true;
 	});
 
-	// Admins see every record; everyone else sees the records they submitted (as in the prototype).
 	const isAdmin = $derived(Boolean($hseProfile?.isAdmin));
 	const pick = (key) => ($records[key] ?? []).filter((r) => isAdmin || r.createdBy === $hseProfile?.id);
 

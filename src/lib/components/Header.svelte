@@ -216,10 +216,10 @@
 		display: grid;
 		place-items: center;
 		flex-shrink: 0;
-		width: 52px;
-		height: 46px;
+		width: 94px;
+		height: 66px;
 		overflow: hidden;
-		border-radius: 11px;
+		border-radius: 12px;
 		background: #ffffff;
 		box-shadow:
 			0 4px 14px rgba(0, 0, 0, 0.22),
@@ -232,7 +232,7 @@
 	}
 
 	.logo-tile img {
-		width: 50px;
+		width: 80px;
 		max-width: none;
 	}
 
@@ -376,13 +376,13 @@
 		}
 
 		.logo-tile {
-			width: 42px;
-			height: 38px;
-			border-radius: 9px;
+			width: 72px;
+			height: 56px;
+			border-radius: 10px;
 		}
 
 		.logo-tile img {
-			width: 41px;
+			width: 66px;
 		}
 
 		.brand-text {
@@ -402,6 +402,28 @@
 		.lang button {
 			min-width: 32px;
 			padding: 0 5px;
+		}
+	}
+
+	@media (max-width: 380px) {
+		.logo-tile {
+			width: 62px;
+			height: 50px;
+		}
+
+		.logo-tile img {
+			width: 58px;
+		}
+	}
+
+	@media (max-width: 340px) {
+		.logo-tile {
+			width: 50px;
+			height: 42px;
+		}
+
+		.logo-tile img {
+			width: 48px;
 		}
 	}
 
