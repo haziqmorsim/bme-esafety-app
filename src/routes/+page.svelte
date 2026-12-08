@@ -11,7 +11,16 @@
 	import { countUp } from '$lib/actions/countUp';
 	import { records, loadModules, loadErrors } from '$lib/hse/data';
 	import { hseProfile } from '$lib/hse/context';
-	import { openActions, hazardInsights, incidentTrend, hazardCategoryChart } from '$lib/hse/metrics';
+	import {
+		openActions,
+		hazardInsights,
+		incidentTrend,
+		hazardCategoryChart,
+		INTERVALS,
+		DEFAULT_INTERVAL,
+		inInterval,
+		intervalRange
+	} from '$lib/hse/metrics';
 	import { clock, mytToday } from '$lib/hse/deadlines';
 	import { formatDMY, formatLocalDMY } from '$lib/hse/dates';
 	import { aiStatus, checkAiStatus } from '$lib/hse/assistant';
@@ -36,6 +45,10 @@
 	const haz = $derived($records.haz ?? []);
 	const today = $derived(mytToday($clock));
 
+	let interval = $state(DEFAULT_INTERVAL);
+	const range = $derived(intervalRange(interval, today));
+	const within = (list) => inInterval(list, interval, today);
+
 	const actions = $derived(openActions({ uauc, inc, swo }));
 	let actionPage = $state(1);
 	const actionRows = $derived(pageSlice(actions, actionPage, 20));
@@ -43,15 +56,18 @@
 	const pending = $derived(haz.filter((h) => h.status === 'Pending HSE Review'));
 	const insights = $derived(hazardInsights(haz, uauc, inc));
 
+	const incIn = $derived(within(inc));
+	const hazIn = $derived(within(haz));
+
 	const kpis = $derived([
-		{ label: 'Total incidents', value: inc.length },
-		{ label: 'Near misses', value: inc.filter((r) => r.cls === 'Near Miss').length },
-		{ label: 'Total UAUC', value: uauc.length },
-		{ label: 'Hazards submitted', value: haz.filter((h) => h.kind === 'hazard').length },
-		{ label: 'Pending hazard approvals', value: pending.length, tone: 'alert' },
-		{ label: 'HSE suggestions', value: haz.filter((h) => h.kind === 'suggestion').length },
-		{ label: 'Open corrective actions', value: actions.length, tone: 'alert' },
-		{ label: 'Overdue actions', value: overdue.length, tone: 'danger' }
+		{ label: 'Total incidents', value: incIn.length },
+		{ label: 'Near misses', value: incIn.filter((r) => r.cls === 'Near Miss').length },
+		{ label: 'Total UAUC', value: within(uauc).length },
+		{ label: 'Hazards submitted', value: hazIn.filter((h) => h.kind === 'hazard').length },
+		{ label: 'Pending hazard approvals', value: hazIn.filter((h) => h.status === 'Pending HSE Review').length, tone: 'alert' },
+		{ label: 'HSE suggestions', value: hazIn.filter((h) => h.kind === 'suggestion').length },
+		{ label: 'Open corrective actions', value: within(actions).length, tone: 'alert' },
+		{ label: 'Overdue actions', value: within(overdue).length, tone: 'danger' }
 	]);
 
 	const errors = $derived(KEYS.map((k) => $loadErrors[k]).filter(Boolean));
@@ -86,13 +102,27 @@
 	</section>
 
 	{#if isAdmin}
+	<div class="interval-bar">
+		<p class="interval-note">
+			Showing records from <b>{formatDMY(range.from)}</b> to <b>{formatDMY(range.to)}</b>
+		</p>
+		<label class="interval-pick">
+			<span>Interval</span>
+			<select bind:value={interval} aria-label="Metrics interval">
+				{#each INTERVALS as opt (opt.key)}
+					<option value={opt.key}>{opt.label}</option>
+				{/each}
+			</select>
+		</label>
+	</div>
+	
 	<div class="hse-grid-2">
 		<section class="hse-card" style="--i:1">
-			<h2 class="hse-card-title"><TrendingUp size={18} /> Monthly Incident Trend</h2>
-			{#if inc.length}
-				<ChartBox build={(P) => incidentTrend(inc, P)} height={240} label="Monthly incident trend" />
+			<h2 class="hse-card-title"><TrendingUp size={18} /> Incident Trends</h2>
+			{#if incIn.length}
+				<ChartBox build={(P) => incidentTrend(inc, P, { interval, today })} height={240} label="Incident trends" />
 			{:else}
-				<p class="hse-empty">No incidents recorded yet.</p>
+				<p class="hse-empty">No incidents recorded in the selected interval.</p>
 			{/if}
 		</section>
 		<section class="hse-card" style="--i:2">
@@ -122,7 +152,7 @@
 		</section>
 
 		<section class="hse-card" style="--i:4">
-			<h2 class="hse-card-title"><ListChecks size={18} /> Outstanding Corrective Actions ({actions.length})</h2>
+			<h2 class="hse-card-title"><ListChecks size={18} /> Outstanding Corrective Actions</h2>
 			{#if actions.length}
 				<div class="hse-table-wrap">
 					<table class="hse-table">
@@ -144,13 +174,54 @@
 			{/if}
 		</section>
 	</div>
-
-	<AttendanceRecord />
 </div>
 
 <style>
 	.hse-kpis {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.interval-bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: -4px;
+	}
+
+	.interval-note {
+		margin: 0;
+		color: var(--muted);
+		font-size: 12.5px;
+	}
+
+	.interval-pick {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		margin-left: auto;
+		color: var(--muted);
+		font-size: 12.5px;
+		font-weight: 700;
+	}
+
+	.interval-pick select {
+		min-height: 36px;
+		padding: 6px 30px 6px 11px;
+		border: 1px solid var(--line);
+		border-radius: 9px;
+		background-color: var(--surface);
+		color: var(--ink);
+		font-family: inherit;
+		font-size: 13px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.interval-pick select:focus-visible {
+		outline: none;
+		border-color: var(--bm-blue);
+		box-shadow: var(--ring);
 	}
 
 	.welcome {
@@ -217,8 +288,6 @@
 		font-weight: 800;
 	}
 
-
-
 	@media (max-width: 640px) {
 		.hse-kpis {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -226,6 +295,10 @@
 
 		.welcome {
 			align-items: flex-start;
+		}
+
+		.interval-note {
+			display: none;
 		}
 
 		.logo-tile {

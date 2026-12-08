@@ -307,7 +307,95 @@ export const CHARTS = {
 	}
 };
 
-export function incidentTrend(incidents, P) {
+export const INTERVALS = [
+	{ key: 'year', label: 'Past year' },
+	{ key: '6m', label: 'Past 6 months' },
+	{ key: '3m', label: 'Past 3 months' },
+	{ key: 'month', label: 'Past month' },
+	{ key: 'week', label: 'Past week' }
+];
+export const DEFAULT_INTERVAL = 'week';
+
+const MONTHS_BACK = { month: 1, '3m': 3, '6m': 6, year: 12 };
+const DAY_MS = 86400000;
+const utc = (iso) => {
+	const t = String(iso).slice(0, 10);
+	return Date.UTC(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1, Number(t.slice(8, 10)));
+};
+const isoOf = (ms) => new Date(ms).toISOString().slice(0, 10);
+const addDays = (iso, n) => isoOf(utc(iso) + n * DAY_MS);
+const daysBetween = (from, to) => Math.round((utc(to) - utc(from)) / DAY_MS);
+
+function addMonths(iso, n) {
+	const t = String(iso).slice(0, 10);
+	const y = Number(t.slice(0, 4));
+	const m = Number(t.slice(5, 7)) - 1 + n;
+	const d = Number(t.slice(8, 10));
+	const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+	return isoOf(Date.UTC(y, m, Math.min(d, last)));
+}
+
+export function intervalStart(key, today) {
+	return key === 'week' ? addDays(today, -7) : addMonths(today, -(MONTHS_BACK[key] ?? 1));
+}
+
+export function intervalRange(key, today) {
+	return { from: addDays(intervalStart(key, today), 1), to: today };
+}
+
+export function inInterval(list, key, today, dateOf = (r) => r.date) {
+	const start = intervalStart(key, today);
+	return (list ?? []).filter((r) => {
+		const d = String(dateOf(r) ?? '').slice(0, 10);
+		return d && d > start;
+	});
+}
+
+export function incidentTrend(incidents, P, { interval, today } = {}) {
+	const lineOptions = { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } };
+	if (interval && today) {
+		const { from, to } = intervalRange(interval, today);
+		const mode = interval === 'week' ? 'day' : interval === 'month' || interval === '3m' ? 'week' : 'month';
+		const keys = [];
+		const labels = [];
+		let keyOf;
+		if (mode === 'day') {
+			for (let d = from; d <= to; d = addDays(d, 1)) {
+				keys.push(d);
+				labels.push(shortDM(d));
+			}
+			keyOf = (d) => d;
+		} else if (mode === 'week') {
+			const blocks = Math.ceil((daysBetween(from, to) + 1) / 7);
+			for (let i = blocks - 1; i >= 0; i--) {
+				const start = addDays(to, -7 * i - 6);
+				keys.push(String(i));
+				labels.push(shortDM(start < from ? from : start));
+			}
+			keyOf = (d) => String(Math.floor(daysBetween(d, to) / 7));
+		} else {
+			for (let ym = from.slice(0, 7); ym <= to.slice(0, 7); ym = addMonths(ym + '-01', 1).slice(0, 7)) {
+				keys.push(ym);
+				labels.push(monthMY(ym));
+			}
+			keyOf = (d) => d.slice(0, 7);
+		}
+		const counts = Object.fromEntries(keys.map((k) => [k, 0]));
+		for (const r of inInterval(incidents, interval, today)) {
+			const d = String(r.date).slice(0, 10);
+			if (d > to) continue;
+			const k = keyOf(d);
+			if (k in counts) counts[k] += 1;
+		}
+		const axis = { day: 'Day (DD-MM)', week: 'Week starting (DD-MM)', month: 'Month (MM-YYYY)' }[mode];
+		return cfg(
+			'line',
+			labels,
+			[ds('Incidents', keys.map((k) => counts[k]), P.red, { cubicInterpolationMode: 'monotone', fill: true, backgroundColor: P.redFill, pointRadius: 4 })],
+			'',
+			{ ...lineOptions, scales: { ...lineOptions.scales, x: { title: { display: true, text: axis, font: { size: 11 } } } } }
+		);
+	}
 	const g = groupBy(incidents ?? [], (r) => String(r.date).slice(0, 7));
 	const k = Object.keys(g).sort().slice(-12);
 	return cfg(

@@ -69,7 +69,7 @@ export const NAV = [
 	{ href: '/hse/monthly-report', label: 'HSE Monthly Report', icon: FileChartColumn, group: 'REPORTING & MANAGEMENT', keywords: ['monthly report', 'report generator', 'ltifr report', 'she monthly report', 'laporan bulanan'] },
 	{
 		href: '/travel',
-		label: 'Travel & Claims',
+		label: 'Travels & Claims',
 		icon: Plane,
 		keywords: ['travel', 'claims', 'perjalanan', 'tuntutan'],
 		children: [
@@ -94,7 +94,7 @@ export const NAV = [
 				children: [
 					{ href: '/travel/approvals', label: 'Approval Centre', icon: Stamp, admin: true, keywords: ['approval centre', 'approve travel', 'approve claim', 'hod approval'] },
 					{ href: '/travel/processing', label: 'Administration Processing', icon: ListChecks, admin: true, keywords: ['administration processing', 'process claim', 'processing'] },
-					{ href: '/travel/register', label: 'Travel & Claims Register', icon: BookOpenCheck, admin: true, keywords: ['travel register', 'claims register', 'export travel'] },
+					{ href: '/travel/register', label: 'Travels & Claims Register', icon: BookOpenCheck, admin: true, keywords: ['travel register', 'claims register', 'export travel'] },
 					{ href: '/travel/history', label: 'Approval & Deletion History', icon: History, admin: true, keywords: ['approval history', 'deletion history'] }
 				]
 			}
