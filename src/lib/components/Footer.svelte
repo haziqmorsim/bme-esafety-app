@@ -1,5 +1,9 @@
+<script>
+	const year = new Date().getFullYear();
+</script>
+
 <footer class="footer noprint">
-	<p>© 2026 Boilermech Sdn Bhd. All rights reserved.</p>
+	<p>© {year} Boilermech Sdn Bhd. All rights reserved.</p>
 </footer>
 
 <style>

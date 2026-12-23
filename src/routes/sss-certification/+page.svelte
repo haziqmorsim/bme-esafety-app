@@ -6,10 +6,10 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { requireUser } from '$lib/auth-guard';
 	import Modal from '$lib/components/Modal.svelte';
-	import DateInput from '$lib/components/hse/DateInput.svelte';
+	import DateInput from '$lib/components/she/DateInput.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { getSupabase } from '$lib/supabase';
-	import { displayName } from '$lib/hse/context';
+	import { displayName } from '$lib/she/context';
 	import {
 		certifications,
 		certState,
@@ -19,9 +19,9 @@
 		deleteCertification,
 		validity,
 		CERT_TYPES
-	} from '$lib/hse/certifications';
-	import { clock, mytToday } from '$lib/hse/deadlines';
-	import { formatDMY } from '$lib/hse/dates';
+	} from '$lib/she/certifications';
+	import { clock, mytToday } from '$lib/she/deadlines';
+	import { formatDMY } from '$lib/she/dates';
 	import { toast } from '$lib/stores/toast';
 	import { validation, flagInvalid } from '$lib/validation';
 
@@ -69,7 +69,7 @@
 	}
 
 	async function remove(c) {
-		if (!confirm('Delete this profile? Historical HSE records will be retained.')) return;
+		if (!confirm('Delete this profile? Historical SHE records will be retained.')) return;
 		try {
 			await deleteCertification(c);
 			toast.success('Profile deleted.');

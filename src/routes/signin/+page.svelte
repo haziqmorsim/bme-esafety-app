@@ -165,7 +165,7 @@
 </script>
 
 <svelte:head>
-	<title>Sign in | Integrated HSE Management System</title>
+	<title>Sign in | Integrated SHE Management System</title>
 </svelte:head>
 
 <AuthShell>

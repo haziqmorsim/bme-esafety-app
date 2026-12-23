@@ -259,7 +259,7 @@
 </script>
 
 <svelte:head>
-	<title>User Access Management | Integrated HSE Management System</title>
+	<title>User Access Management | Integrated SHE Management System</title>
 </svelte:head>
 
 <h1 class="title">User Access Management</h1>

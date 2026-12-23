@@ -5,12 +5,12 @@
 	import Lightbulb from '@lucide/svelte/icons/lightbulb';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import { requireUser } from '$lib/auth-guard';
-	import ChartBox from '$lib/components/hse/ChartBox.svelte';
-	import AttendanceRecord from '$lib/components/hse/AttendanceRecord.svelte';
+	import ChartBox from '$lib/components/she/ChartBox.svelte';
+	import AttendanceRecord from '$lib/components/she/AttendanceRecord.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { countUp } from '$lib/actions/countUp';
-	import { records, loadModules, loadErrors } from '$lib/hse/data';
-	import { hseProfile } from '$lib/hse/context';
+	import { visibleRecords, loadModules, loadErrors } from '$lib/she/data';
+	import { sheProfile } from '$lib/she/context';
 	import {
 		openActions,
 		hazardInsights,
@@ -20,10 +20,10 @@
 		DEFAULT_INTERVAL,
 		inInterval,
 		intervalRange
-	} from '$lib/hse/metrics';
-	import { clock, mytToday } from '$lib/hse/deadlines';
-	import { formatDMY, formatLocalDMY } from '$lib/hse/dates';
-	import { aiStatus, checkAiStatus } from '$lib/hse/assistant';
+	} from '$lib/she/metrics';
+	import { clock, mytToday } from '$lib/she/deadlines';
+	import { formatDMY, formatLocalDMY } from '$lib/she/dates';
+	import { aiStatus, checkAiStatus } from '$lib/she/assistant';
 
 	const KEYS = ['inc', 'haz', 'uauc', 'swo'];
 	let ready = $state(false);
@@ -36,13 +36,13 @@
 		ready = true;
 	});
 
-	const isAdmin = $derived(Boolean($hseProfile?.isAdmin));
-	const pick = (key) => ($records[key] ?? []).filter((r) => isAdmin || r.createdBy === $hseProfile?.id);
+	const isAdmin = $derived(Boolean($sheProfile?.isAdmin));
+	const pick = (key) => $visibleRecords[key] ?? [];
 
 	const inc = $derived(pick('inc'));
 	const uauc = $derived(pick('uauc'));
 	const swo = $derived(pick('swo'));
-	const haz = $derived($records.haz ?? []);
+	const haz = $derived($visibleRecords.haz ?? []);
 	const today = $derived(mytToday($clock));
 
 	let interval = $state(DEFAULT_INTERVAL);
@@ -53,7 +53,7 @@
 	let actionPage = $state(1);
 	const actionRows = $derived(pageSlice(actions, actionPage, 20));
 	const overdue = $derived(actions.filter((a) => a.due && a.due < today));
-	const pending = $derived(haz.filter((h) => h.status === 'Pending HSE Review'));
+	const pending = $derived(haz.filter((h) => h.status === 'Pending SHE Review'));
 	const insights = $derived(hazardInsights(haz, uauc, inc));
 
 	const incIn = $derived(within(inc));
@@ -64,8 +64,8 @@
 		{ label: 'Near misses', value: incIn.filter((r) => r.cls === 'Near Miss').length },
 		{ label: 'Total UAUC', value: within(uauc).length },
 		{ label: 'Hazards submitted', value: hazIn.filter((h) => h.kind === 'hazard').length },
-		{ label: 'Pending hazard approvals', value: hazIn.filter((h) => h.status === 'Pending HSE Review').length, tone: 'alert' },
-		{ label: 'HSE suggestions', value: hazIn.filter((h) => h.kind === 'suggestion').length },
+		{ label: 'Pending hazard approvals', value: hazIn.filter((h) => h.status === 'Pending SHE Review').length, tone: 'alert' },
+		{ label: 'SHE suggestions', value: hazIn.filter((h) => h.kind === 'suggestion').length },
 		{ label: 'Open corrective actions', value: within(actions).length, tone: 'alert' },
 		{ label: 'Overdue actions', value: within(overdue).length, tone: 'danger' }
 	]);
@@ -80,7 +80,7 @@
 	<section class="hse-card welcome">
 		<div>
 			<div class="hse-welcome">
-				<p>Welcome, <b>{$hseProfile?.name ?? '…'}</b></p>
+				<p>Welcome, <b>{$sheProfile?.name ?? '…'}</b></p>
 				<p>{dateLabel}</p>
 				<p>AI assistant:	<span class="hse-tag {$aiStatus.configured ? 'ok' : 'info'}">{$aiStatus.configured ? 'connected' : 'rule-based'}</span></p>
 				<p>Storage: <span class="hse-tag ok">shared database</span></p>
@@ -130,7 +130,7 @@
 			{#if insights.categories.length}
 				<ChartBox build={(P) => hazardCategoryChart(insights.categories, P)} height={240} label="Top hazard categories" />
 			{:else}
-				<p class="hse-empty">No hazards yet. Use the HSE Assistant or the Hazard Database to submit one.</p>
+				<p class="hse-empty">No hazards yet. Use the SHE Assistant or the Hazard Database to submit one.</p>
 			{/if}
 		</section>
 	</div>

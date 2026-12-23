@@ -1360,3 +1360,42 @@ table .field-error {
 	font-size: 11px;
 	white-space: normal;
 }
+
+@media (max-width: 767px) {
+	.hse-btn {
+		min-height: 44px;
+	}
+
+	.hse-btn.sm {
+		min-height: 40px;
+	}
+
+	.hse-btn.lg.block {
+		min-height: 50px;
+		font-size: 15px;
+	}
+
+	.hse-choice button {
+		min-height: 44px;
+	}
+
+	.hse-tabs {
+		display: flex;
+		max-width: 100%;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.hse-tabs button {
+		flex: 1 0 auto;
+	}
+
+	.hse-list-row > .hse-btn,
+	.hse-list-row > button {
+		width: 100%;
+	}
+
+	.hse-panel h4 {
+		font-size: 14px;
+	}
+}

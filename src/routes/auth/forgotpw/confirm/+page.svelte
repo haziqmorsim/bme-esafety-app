@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-	<title>Check your e-mail | Integrated HSE Management System</title>
+	<title>Check your e-mail | Integrated SHE Management System</title>
 </svelte:head>
 
 <AuthShell>

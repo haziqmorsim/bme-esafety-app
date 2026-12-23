@@ -212,7 +212,7 @@
 						'Several key documents missing or expired. Verification incomplete for most workers.',
 						'Partial verification. Some missing green cards or competencies documents.',
 						'Minor gaps (e.g. 1–2 documents pending but follow-up in progress), most requirements fulfilled.',
-						'All required HSE qualifications verified. Green cards, competency certs, and engagement documents complete and valid for current project.'
+						'All required SHE qualifications verified. Green cards, competency certs, and engagement documents complete and valid for current project.'
 					]
 				},
 				{
@@ -221,11 +221,11 @@
 					remarks: '',
 					showInfo: false,
 					infoDetails: [
-						'HSE terms mostly absent or not project-specific.',
-						'HSE terms vague or minimal.',
-						'General HSE terms present, but no specific reference to site rules or enforcement clauses.',
-						'HSE clauses included but with minor gaps (e.g. not tailored to site or missing 1–2 elements).',
-						'All HSE terms clearly defined, site-specific, signed, and cover full scope of engagement.'
+						'SHE terms mostly absent or not project-specific.',
+						'SHE terms vague or minimal.',
+						'General SHE terms present, but no specific reference to site rules or enforcement clauses.',
+						'SHE clauses included but with minor gaps (e.g. not tailored to site or missing 1–2 elements).',
+						'All SHE terms clearly defined, site-specific, signed, and cover full scope of engagement.'
 					]
 				}
 			]

@@ -1,5 +1,5 @@
 export function load() {
 	return {
-		title: 'Legacy e-Forms | Boilermech HSE'
+		title: 'Legacy e-Forms | Boilermech SHE'
 	};
 }

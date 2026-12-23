@@ -25,9 +25,9 @@ export const DEADLINE_FORMS = [
 	{ key: 'tbm', label: 'Toolbox Meeting', kind: 'daily' },
 	{ key: 'ppe', label: 'Weekly PPE Checklist (Friday–Saturday)', kind: 'weekly' },
 	{ key: 'hkp', label: 'Housekeeping Inspection', kind: 'daily' },
-	{ key: 'inspection', label: 'HSE Inspection (equipment & emergency)', kind: 'monthly' },
+	{ key: 'inspection', label: 'SHE Inspection (equipment & emergency)', kind: 'monthly' },
 	{ key: 'she-audit', label: 'SHE Audit', kind: 'monthly' },
-	{ key: 'training', label: 'HSE Training', kind: 'monthly' }
+	{ key: 'training', label: 'SHE Training', kind: 'monthly' }
 ];
 
 export const DEFAULT_DEADLINES = {

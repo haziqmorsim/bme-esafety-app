@@ -17,9 +17,9 @@
 	import Bot from '@lucide/svelte/icons/bot';
 	import Modal from '$lib/components/Modal.svelte';
 	import { requireUser } from '$lib/auth-guard';
-	import { loadHseProfile, hseProfile } from '$lib/hse/context';
-	import { logAudit } from '$lib/hse/data';
-	import { describeDeadline } from '$lib/hse/deadlines';
+	import { loadSheProfile, sheProfile } from '$lib/she/context';
+	import { logAudit } from '$lib/she/data';
+	import { describeDeadline } from '$lib/she/deadlines';
 	import { toast } from '$lib/stores/toast';
 	import {
 		ANNOUNCEMENT_MAX,
@@ -58,11 +58,11 @@
 	onMount(async () => {
 		const auth = await requireUser();
 		if (!auth) return;
-		const profile = $hseProfile ?? (await loadHseProfile(auth.user));
+		const profile = $sheProfile ?? (await loadSheProfile(auth.user));
 
 		if (!profile?.isAdmin) {
 			access = 'denied';
-			toast.error('Only HSE Admins (Admin department) can open the settings page.');
+			toast.error('Only SHE Admins (Admin department) can open the settings page.');
 			await goto('/', { replaceState: true });
 			return;
 		}
@@ -193,7 +193,7 @@
 	<section class="project-box settings-card" aria-labelledby="deadline-heading">
 		<h2 id="deadline-heading" class="card-title"><AlarmClock size={20} /> Form Submission Due Times</h2>
 		<p class="note">
-			Deadlines for the countdowns in the menu, on each form and on the dashboard (Malaysia time). Daily forms are
+			Deadlines for the overdue labels in the menu and on each form (Malaysia time). Daily forms are
 			due every day at the time set; monthly forms on the day of the month set.
 		</p>
 
@@ -225,7 +225,7 @@
 	</section>
 
 	<section class="project-box settings-card" aria-labelledby="hse-heading">
-		<h2 id="hse-heading" class="card-title"><ShieldCheck size={20} /> HSE System</h2>
+		<h2 id="hse-heading" class="card-title"><ShieldCheck size={20} /> SHE System</h2>
 
 		<label class="check">
 			<input type="checkbox" bind:checked={draft.policy_acknowledgement.enabled} />
@@ -252,10 +252,10 @@
 	</section>
 
 	<section class="project-box settings-card" aria-labelledby="assistant-heading">
-		<h2 id="assistant-heading" class="card-title"><Bot size={20} /> HSE Assistant</h2>
+		<h2 id="assistant-heading" class="card-title"><Bot size={20} /> SHE Assistant</h2>
 		<label class="check">
 			<input type="checkbox" bind:checked={draft.hse_assistant.enabled} />
-			<span>Show the HSE Assistant chat button to all users</span>
+			<span>Show the SHE Assistant chat button to all users</span>
 		</label>
 		<label class="check">
 			<input type="checkbox" bind:checked={draft.hse_assistant.use_ai} disabled={!draft.hse_assistant.enabled} />

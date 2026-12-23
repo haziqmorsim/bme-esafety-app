@@ -1,7 +1,12 @@
+import { redirect } from '@sveltejs/kit';
 import { createClient } from '@supabase/supabase-js';
 import { env } from '$env/dynamic/private';
 
 export async function handle({ event, resolve }) {
+	// Old bookmarks and home-screen shortcuts used /hse/... addresses.
+	const { pathname, search } = event.url;
+	if (pathname.startsWith('/hse/')) redirect(308, `/she/${pathname.slice(5)}${search}`);
+
 	const SUPABASE_URL = env.SUPABASE_URL;
 	const SUPABASE_ANON_KEY = env.SUPABASE_ANON_KEY;
 

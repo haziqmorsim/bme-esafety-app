@@ -9,10 +9,10 @@
 	import Search from '@lucide/svelte/icons/search';
 	import { requireUser } from '$lib/auth-guard';
 	import Modal from '$lib/components/Modal.svelte';
-	import DateInput from '$lib/components/hse/DateInput.svelte';
+	import DateInput from '$lib/components/she/DateInput.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { getSupabase } from '$lib/supabase';
-	import { projectList, hseProfile, displayName } from '$lib/hse/context';
+	import { projectList, sheProfile, displayName } from '$lib/she/context';
 	import {
 		loadProjects,
 		saveProject,
@@ -20,10 +20,11 @@
 		PROJECT_ROLES,
 		PROJECT_STATUSES,
 		PROJECT_TYPES
-	} from '$lib/hse/projects';
+	} from '$lib/she/projects';
 	import { REGIONS } from '$lib/data/regions';
-	import { mytToday } from '$lib/hse/deadlines';
-	import { formatDMY } from '$lib/hse/dates';
+	import { deployments, loadDeployments, stats as depStats } from '$lib/she/deployment';
+	import { mytToday } from '$lib/she/deadlines';
+	import { formatDMY } from '$lib/she/dates';
 	import { toast } from '$lib/stores/toast';
 	import { validation, flagInvalid } from '$lib/validation';
 
@@ -34,6 +35,7 @@
 		if (!(await requireUser())) return;
 		await loadProjects({ force: true });
 		loading = false;
+		loadDeployments();
 		const supabase = getSupabase();
 		const { data } = (await supabase?.from('profiles').select('id, first_name, last_name, nickname, email').order('first_name')) ?? {};
 		people = (data ?? []).map((p) => ({ id: p.id, name: displayName(p, p.email) }));
@@ -88,6 +90,9 @@
 			location: '',
 			start: '',
 			end: '',
+			cidbNotification: '',
+			oshcRegistration: '',
+			jkkp12: '',
 			people: PROJECT_ROLES.map((r) => ({ role: r.label, key: r.key, name: '', start: '', end: '', email: r.key === 'site_safety_supervisor' ? '' : undefined })),
 			additional: []
 		};
@@ -114,6 +119,7 @@
 			});
 			toast.success('Project saved.');
 			draft = null;
+			loadDeployments();
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -122,7 +128,7 @@
 	}
 
 	async function remove(p) {
-		if (!confirm(`Delete ${p.code} — ${p.name}? Historical HSE records keep the project name.`)) return;
+		if (!confirm(`Delete ${p.code} — ${p.name}? Historical SHE records keep the project name.`)) return;
 		try {
 			await deleteProject(p);
 			toast.success('Project deleted.');
@@ -136,7 +142,7 @@
 		const ExcelJS = mod.default ?? mod;
 		const wb = new ExcelJS.Workbook();
 		const sheet = wb.addWorksheet('Projects', { views: [{ state: 'frozen', ySplit: 1 }] });
-		const cols = ['Project ID', 'Project Name', 'Type', 'Status', 'Region', 'Location', 'Start Date', 'End Date'];
+		const cols = ['Project ID', 'Project Name', 'Type', 'Status', 'Region', 'Location', 'Start Date', 'End Date', 'CIDB Notification Number', 'OSH-C Registration Number', 'JKKP 12 Number'];
 		for (const r of PROJECT_ROLES) cols.push(r.label, `${r.label} Start`, `${r.label} End`);
 		cols.push('Site Safety Supervisor Email', 'Additional Personnel');
 		sheet.columns = cols.map((h) => ({ header: h, key: h, width: Math.max(14, h.length + 2) }));
@@ -150,6 +156,9 @@
 				Location: p.location,
 				'Start Date': formatDMY(p.start),
 				'End Date': formatDMY(p.end),
+				'CIDB Notification Number': p.cidbNotification ?? '',
+				'OSH-C Registration Number': p.oshcRegistration ?? '',
+				'JKKP 12 Number': p.jkkp12 ?? '',
 				'Site Safety Supervisor Email': p.people[3]?.email ?? '',
 				'Additional Personnel': p.additional.map((a) => `${a.name} (${formatDMY(a.start) || '-'} – ${formatDMY(a.end) || '-'})`).join('; ')
 			};
@@ -216,6 +225,11 @@
 					<div class="bar"><span style="width:{pct(p)}%"></span></div>
 					<small>{pct(p)}% Scheduled Time Elapsed</small>
 					{#if ending(p)}<p class="ending">Ending within 30 days</p>{/if}
+					{#each $deployments.filter((d) => d.project === p.code) as d (d.id)}
+						<p class="dep">
+							<b>SSS deployment:</b> <span data-no-translate>{d.owner || 'Unassigned'}</span> — Pre: {depStats(d, 'pre', today).p ?? 'N/A'}{depStats(d, 'pre', today).p == null ? '' : '%'} / Deployment: {depStats(d, 'dep', today).p ?? 'N/A'}{depStats(d, 'dep', today).p == null ? '' : '%'}
+						</p>
+					{/each}
 					<dl>
 						{#each p.people as x (x.key)}
 							<div><dt>{x.role}:</dt><dd data-no-translate>{x.name || '—'}</dd></div>
@@ -271,7 +285,11 @@
 				<label class="hse-field"><span>Location</span><input bind:value={draft.location} /></label>
 				<label class="hse-field"><span class:req={!draft.id}>Start Date</span><DateInput bind:value={draft.start} required={!draft.id} message="Start Date is required." /></label>
 				<label class="hse-field"><span class:req={!draft.id}>End Date</span><DateInput bind:value={draft.end} required={!draft.id} min={draft.start || undefined} message="End Date is required." /></label>
+				<label class="hse-field"><span>CIDB Notification Number</span><input bind:value={draft.cidbNotification} /></label>
+				<label class="hse-field"><span>OSH-C Registration Number</span><input bind:value={draft.oshcRegistration} /></label>
+				<label class="hse-field"><span>JKKP 12 Number</span><input bind:value={draft.jkkp12} /></label>
 			</div>
+			<p class="hse-hint">The Site Safety Supervisor below is linked to SSS Deployment Management; CIDB, OSH-C and JKKP 12 details appear in the SHE Audit.</p>
 
 			<h3 class="hse-card-title">Person In Charge</h3>
 			{#each draft.people as x, i (x.key)}
@@ -366,6 +384,12 @@
 		flex-direction: column;
 		gap: 6px;
 		border-top: 4px solid #0786b4;
+	}
+
+	.project .dep {
+		margin: 2px 0;
+		color: var(--ink);
+		font-size: 13px;
 	}
 
 	.project h3 {

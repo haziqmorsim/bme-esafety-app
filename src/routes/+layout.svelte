@@ -1,32 +1,33 @@
 <script>
 	import './layout.css';
-	import './hse.css';
+	import './she.css';
 	import { page, navigating } from '$app/stores';
 	import Header from '$lib/components/Header.svelte';
 	import Footer from '$lib/components/Footer.svelte';
 	import Spinner from '$lib/components/Spinner.svelte';
 	import Toast from '$lib/components/Toast.svelte';
-	import Sidebar from '$lib/components/hse/Sidebar.svelte';
-	import PageBanner from '$lib/components/hse/PageBanner.svelte';
-	import CertValidityCard from '$lib/components/hse/CertValidityCard.svelte';
-	import DeadlineBanner from '$lib/components/hse/DeadlineBanner.svelte';
-	import PolicyModal from '$lib/components/hse/PolicyModal.svelte';
-	import BackToTop from '$lib/components/hse/BackToTop.svelte';
-	import AssistantPanel from '$lib/components/hse/AssistantPanel.svelte';
+	import Sidebar from '$lib/components/she/Sidebar.svelte';
+	import PageBanner from '$lib/components/she/PageBanner.svelte';
+	import CertValidityCard from '$lib/components/she/CertValidityCard.svelte';
+	import DeadlineBanner from '$lib/components/she/DeadlineBanner.svelte';
+	import PolicyModal from '$lib/components/she/PolicyModal.svelte';
+	import BackToTop from '$lib/components/she/BackToTop.svelte';
+	import AssistantPanel from '$lib/components/she/AssistantPanel.svelte';
+	import MobileNav from '$lib/components/she/MobileNav.svelte';
 	import { spinner } from '$lib/stores/spinner.js';
 	import { toast } from '$lib/stores/toast';
 	import { onMount, onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
-	import { initAuthStore, destroyAuthStore, authUser } from '$lib/auth-store';
+	import { initAuthStore, destroyAuthStore, authUser, authReady } from '$lib/auth-store';
 	import { checkSession } from '$lib/auth-guard';
 	import { getSupabase } from '$lib/supabase';
 	import { afterNavigate, goto, onNavigate } from '$app/navigation';
 	import { appSettings, loadSettings, settingsLoaded } from '$lib/settings';
-	import { loadHseProfile, clearHseProfile, hseProfile, reconcileSelection } from '$lib/hse/context';
-	import { clearRecords } from '$lib/hse/data';
-	import { findNav, canOpen } from '$lib/hse/nav';
-	import { loadProjects } from '$lib/hse/projects';
-	import { startDomTranslation } from '$lib/i18n';
+	import { loadSheProfile, clearSheProfile, sheProfile, reconcileSelection } from '$lib/she/context';
+	import { clearRecords } from '$lib/she/data';
+	import { findNav, canOpen } from '$lib/she/nav';
+	import { loadProjects } from '$lib/she/projects';
+	import { startDomTranslation, language } from '$lib/i18n';
 	import Info from '@lucide/svelte/icons/info';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import X from '@lucide/svelte/icons/x';
@@ -38,6 +39,7 @@
 	const INACTIVITY_CHECK_MS = 60 * 1000;
 	const NAVIGATION_SESSION_CHECK_MS = 8000;
 	const FORCED_RELOAD_KEY = 'bme:forced-reload-at';
+	const SLOW_BOOT_MS = 10_000;
 
 	/** @type {null | (() => void)} */
 	let navUnsub = null;
@@ -76,6 +78,16 @@
 
 	const nav = $derived(findNav(path));
 
+	const appReady = $derived(
+		$authReady &&
+			signedIn &&
+			!mustChangePassword &&
+			$settingsLoaded &&
+			Boolean($sheProfile) &&
+			canOpen(path, $sheProfile)
+	);
+	let bootSlow = $state(false);
+
 	let pageEl = $state();
 	afterNavigate(({ from, to }) => {
 		if (!pageEl || !from || from.url.pathname === to?.url.pathname) return;
@@ -88,7 +100,7 @@
 			{ duration: 380, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }
 		);
 	});
-	const APP_TITLE = 'Integrated HSE Management System';
+	const APP_TITLE = 'Integrated SHE Management System';
 	const pageName = $derived.by(() => {
 		if (path === '/') return 'Dashboard';
 		if (nav?.label) return nav.label;
@@ -108,15 +120,16 @@
 				picker: false
 			};
 		}
+		const NO_PICKER = ['/she/calendar-view', '/she/deployment', '/she/headcounts'];
 		const picker =
-			(path.startsWith('/hse/') && path !== '/hse/calendar-view') ||
+			(path.startsWith('/she/') && !NO_PICKER.includes(path)) ||
 			(path.startsWith('/travel/') && path !== '/travel/history') ||
 			path === '/tools/hazards' ||
 			path === '/tools/export' ||
 			path === '/submission-history';
 		return { hero: false, title: nav?.label ?? '', subtitle: '', picker };
 	});
-	const showCert = $derived(path === '/' || path === '/hse/tbm');
+	const showCert = $derived(path === '/' || path === '/she/tbm');
 	const deadlineKey = $derived(nav?.deadline ?? null);
 
 	const showAnnouncement = $derived(
@@ -140,7 +153,7 @@
 		const user = $authUser;
 		if (!user) {
 			if (profileFor) {
-				clearHseProfile();
+				clearSheProfile();
 				clearRecords();
 			}
 			profileFor = null;
@@ -148,13 +161,13 @@
 		}
 		if (profileFor === user.id) return;
 		profileFor = user.id;
-		loadHseProfile(user).then(() => loadProjects({ force: true }));
+		loadSheProfile(user).then(() => loadProjects({ force: true }));
 	});
 
 	$effect(() => {
-		const profile = $hseProfile;
+		const profile = $sheProfile;
 		if (!profile || isAuthPage || mustChangePassword) return;
-		if (!canOpen(path, profile)) goto(profile.isPortal ? '/hse/ptw' : '/', { replaceState: true });
+		if (!canOpen(path, profile)) goto(profile.isPortal ? '/she/ptw' : '/', { replaceState: true });
 	});
 
 	$effect(() => {
@@ -166,6 +179,31 @@
 	$effect(() => {
 		path;
 		menuOpen = false;
+	});
+
+	$effect(() => {
+		if ($authReady && !$authUser && !isAuthPage) sendToSignIn();
+	});
+
+	async function sendToSignIn() {
+		let session = null;
+		try {
+			session = (await getSupabase()?.auth.getSession())?.data?.session ?? null;
+		} catch {
+			// Treated as signed out.
+		}
+		if (!session && !get(authUser) && !AUTH_PATHS.includes(location.pathname)) {
+			await goto('/signin', { replaceState: true });
+		}
+	}
+
+	$effect(() => {
+		if (isAuthPage || appReady) {
+			bootSlow = false;
+			return;
+		}
+		const timer = setTimeout(() => (bootSlow = true), SLOW_BOOT_MS);
+		return () => clearTimeout(timer);
 	});
 
 	function recentlyForcedReload() {
@@ -291,14 +329,23 @@
 	<main class="auth-main">
 		{@render children()}
 	</main>
+{:else if !appReady}
+	<div class="boot" role="status" data-no-translate>
+		<span class="boot-ring" aria-hidden="true"></span>
+		<span class="sr-only">{$language === 'ms' ? 'Memuatkan…' : 'Loading…'}</span>
+		{#if bootSlow}
+			<p>{$language === 'ms' ? 'Mengambil masa lebih lama daripada biasa.' : 'This is taking longer than usual.'}</p>
+			<button type="button" onclick={() => location.reload()}>
+				{$language === 'ms' ? 'Muat semula' : 'Reload'}
+			</button>
+		{/if}
+	</div>
 {:else}
 	<div class="shell" class:menu-open={menuOpen}>
 		<Header {menuOpen} onmenu={() => (menuOpen = !menuOpen)} />
-		{#if signedIn}
-			<Sidebar open={menuOpen} onclose={() => (menuOpen = false)} />
-		{/if}
+		<Sidebar open={menuOpen} onclose={() => (menuOpen = false)} />
 
-		<div class="content" class:no-sidebar={!signedIn}>
+		<div class="content">
 			{#if showAnnouncement}
 				<div
 					class="announcement"
@@ -323,13 +370,13 @@
 			{/if}
 
 			<main class="app-main">
-				{#if signedIn && showBanner}
+				{#if showBanner}
 					<PageBanner {...banner} />
 				{/if}
-				{#if signedIn && showCert && $hseProfile && !$hseProfile.isPortal}
+				{#if showCert && !$sheProfile.isPortal}
 					<CertValidityCard />
 				{/if}
-				{#if signedIn && deadlineKey && !$hseProfile?.isPortal}
+				{#if deadlineKey && !$sheProfile.isPortal}
 					<DeadlineBanner {deadlineKey} label={nav.label} />
 				{/if}
 				<div class="page-enter" bind:this={pageEl}>
@@ -341,15 +388,14 @@
 		</div>
 	</div>
 
-	{#if signedIn && $hseProfile}
-		{#if $settingsLoaded && $appSettings.policy_acknowledgement.enabled}
-			<PolicyModal />
-		{/if}
-		{#if $appSettings.hse_assistant.enabled}
-			<AssistantPanel />
-		{/if}
-		<BackToTop />
+	{#if $appSettings.policy_acknowledgement.enabled}
+		<PolicyModal />
 	{/if}
+	{#if $appSettings.hse_assistant.enabled}
+		<AssistantPanel />
+	{/if}
+	<BackToTop />
+	<MobileNav onmenu={() => (menuOpen = !menuOpen)} {menuOpen} />
 {/if}
 
 <Toast />
@@ -382,6 +428,40 @@
 		min-height: 100dvh;
 	}
 
+	.boot {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 18px;
+		min-height: 100vh;
+		min-height: 100dvh;
+		padding: 24px;
+		box-sizing: border-box;
+		color: var(--muted);
+		font-size: 14px;
+		text-align: center;
+	}
+
+	.boot p {
+		margin: 0;
+	}
+
+	.boot-ring {
+		width: 30px;
+		height: 30px;
+		border: 3px solid var(--brand-tint-hover);
+		border-top-color: var(--bm-cyan);
+		border-radius: 50%;
+		animation: boot-spin 0.8s linear infinite;
+	}
+
+	@keyframes boot-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
 	.shell {
 		min-height: 100vh;
 		min-height: 100dvh;
@@ -396,10 +476,6 @@
 		padding-top: calc(var(--header-h) + 3px + env(safe-area-inset-top, 0px));
 		box-sizing: border-box;
 		min-width: 0;
-	}
-
-	.content.no-sidebar {
-		margin-left: 0;
 	}
 
 	.announcement {
@@ -484,7 +560,7 @@
 	@media (max-width: 767px) {
 		.app-main {
 			gap: 12px;
-			padding: 14px 12px 96px;
+			padding: 14px 12px calc(84px + var(--mnav-h, 0px) + env(safe-area-inset-bottom, 0px));
 		}
 
 		.announcement {
@@ -505,7 +581,8 @@
 
 	@media (prefers-reduced-motion: reduce) {
 		.page-enter,
-		.load-bar {
+		.load-bar,
+		.boot-ring {
 			animation: none;
 		}
 	}

@@ -4,10 +4,10 @@
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Download from '@lucide/svelte/icons/download';
 	import { requireUser } from '$lib/auth-guard';
-	import { records, loadModules, loadState, MODULES, MODULE_KEYS, filterBySite } from '$lib/hse/data';
-	import { selectedSite, selectedArea, ALL_SITES } from '$lib/hse/context';
-	import { exportRows, exportCsv, exportExcel, exportPdf, flatten, categoryCounts } from '$lib/hse/export';
-	import DateInput from '$lib/components/hse/DateInput.svelte';
+	import { records, loadModules, loadState, MODULES, MODULE_KEYS, filterBySite } from '$lib/she/data';
+	import { selectedSite, selectedArea, ALL_SITES } from '$lib/she/context';
+	import { exportRows, exportCsv, exportExcel, exportPdf, flatten, categoryCounts } from '$lib/she/export';
+	import DateInput from '$lib/components/she/DateInput.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { toast } from '$lib/stores/toast';
 
@@ -21,8 +21,8 @@
 		['UAUC', 'UAUC', ['uauc']],
 		['PTW', 'Permit To Work', ['ptw']],
 		['Incident', 'Incident / Accident', ['inc']],
-		['Inspection', 'HSE Inspection', ['insp']],
-		['Training', 'HSE Training', ['trn']],
+		['Inspection', 'SHE Inspection', ['insp']],
+		['Training', 'SHE Training', ['trn']],
 		['Hazard', 'Hazards & suggestions', ['haz']],
 		['TBM', 'Toolbox Meeting', ['tbm']],
 		['PPE', 'Weekly PPE Checklist', ['ppe']],
@@ -60,7 +60,7 @@
 		previewPage = 1;
 	});
 	const name = $derived(
-		`Boilermech-HSE-${mod.replace(/\W+/g, '-')}-${$selectedSite === ALL_SITES ? 'All-Sites' : $selectedSite.replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 10)}`
+		`Boilermech-SHE-${mod.replace(/\W+/g, '-')}-${$selectedSite === ALL_SITES ? 'All-Sites' : $selectedSite.replace(/\W+/g, '-')}-${new Date().toISOString().slice(0, 10)}`
 	);
 
 	async function excel() {

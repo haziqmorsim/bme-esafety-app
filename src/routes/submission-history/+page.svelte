@@ -13,10 +13,10 @@
 	import Spinner from '$lib/components/Spinner.svelte';
 	import { validation } from '$lib/validation';
 	import { toast } from '$lib/stores/toast';
-	import DateInput from '$lib/components/hse/DateInput.svelte';
-	import { formatDMY, formatDMYTime } from '$lib/hse/dates';
+	import DateInput from '$lib/components/she/DateInput.svelte';
+	import { formatDMY, formatDMYTime } from '$lib/she/dates';
 	import { sendToMake } from '$lib/make';
-	import { MODULES, photoUrl, friendlyError } from '$lib/hse/data';
+	import { MODULES, photoUrl, friendlyError } from '$lib/she/data';
 
 	let rows = $state({});
 	let sectionErrors = $state({});
@@ -78,7 +78,7 @@
 		['Submission Date', (r) => formatDateTime(r.created_at)]
 	];
 
-	const HSE_SECTIONS = [
+	const SHE_SECTIONS = [
 		{
 			key: 'TBM',
 			group: 'daily',
@@ -252,7 +252,7 @@
 		{
 			key: 'INSP',
 			group: 'reports',
-			title: 'HSE Inspection',
+			title: 'SHE Inspection',
 			module: 'insp',
 			cardTitle: (r) => r.cat,
 			fields: [
@@ -271,7 +271,7 @@
 		{
 			key: 'TRN',
 			group: 'reports',
-			title: 'HSE Training',
+			title: 'SHE Training',
 			module: 'trn',
 			cardTitle: (r) => r.topic,
 			fields: [
@@ -316,7 +316,7 @@
 			module: 'haz',
 			cardTitle: (r) => r.title,
 			fields: [
-				['Type', (r) => (r.kind === 'suggestion' ? 'HSE suggestion' : 'Hazard')],
+				['Type', (r) => (r.kind === 'suggestion' ? 'SHE suggestion' : 'Hazard')],
 				['Category', (r) => r.category],
 				['Status', (r) => r.status],
 				['Site', (r) => r.site, true],
@@ -503,7 +503,7 @@
 		.map((s) => ({ ...s, group: 'legacy', location: true, legacy: true }))
 		.sort((a, b) => a.title.localeCompare(b.title));
 
-	const SECTIONS = [...HSE_SECTIONS, ...LEGACY_SECTIONS];
+	const SECTIONS = [...SHE_SECTIONS, ...LEGACY_SECTIONS];
 
 	const GROUPS = [
 		{ key: 'daily', label: 'Daily Submissions' },

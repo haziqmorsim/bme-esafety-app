@@ -449,7 +449,7 @@
 </script>
 
 <svelte:head>
-	<title>Project Information Management | Integrated HSE Management System</title>
+	<title>Project Information Management | Integrated SHE Management System</title>
 </svelte:head>
 
 {#snippet dateInput(key)}

@@ -1,4 +1,5 @@
 <script>
+	import { fromStored } from '$lib/she/stored-values';
 	import { onMount } from 'svelte';
 	import Activity from '@lucide/svelte/icons/activity';
 	import DatabaseBackup from '@lucide/svelte/icons/database-backup';
@@ -9,15 +10,15 @@
 	import { requireUser } from '$lib/auth-guard';
 	import Modal from '$lib/components/Modal.svelte';
 	import { getSupabase } from '$lib/supabase';
-	import { MODULES, MODULE_KEYS, logAudit, friendlyError, clearRecords } from '$lib/hse/data';
-	import { hseProfile } from '$lib/hse/context';
-	import { aiStatus, checkAiStatus } from '$lib/hse/assistant';
+	import { MODULES, MODULE_KEYS, logAudit, friendlyError, clearRecords } from '$lib/she/data';
+	import { sheProfile } from '$lib/she/context';
+	import { aiStatus, checkAiStatus } from '$lib/she/assistant';
 	import { toast } from '$lib/stores/toast';
-	import { formatDMYTime } from '$lib/hse/dates';
+	import { formatDMYTime } from '$lib/she/dates';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 
 	const PAGE = 1000;
-	const isAdmin = $derived(Boolean($hseProfile?.isAdmin));
+	const isAdmin = $derived(Boolean($sheProfile?.isAdmin));
 
 	let storageOk = $state(null);
 	let trail = $state([]);
@@ -66,10 +67,10 @@
 			const tables = {};
 			for (const key of MODULE_KEYS) tables[MODULES[key].table] = await allRows(MODULES[key].table);
 			const file = {
-				app: 'Boilermech HSE',
+				app: 'Boilermech SHE',
 				version: 1,
 				at: new Date().toISOString(),
-				by: $hseProfile?.name ?? '',
+				by: $sheProfile?.name ?? '',
 				note: 'Photos are not included (they stay in Supabase Storage).',
 				tables
 			};
@@ -77,7 +78,7 @@
 			const url = URL.createObjectURL(blob);
 			const a = document.createElement('a');
 			a.href = url;
-			a.download = `boilermech-hse-backup-${new Date().toISOString().slice(0, 10)}.json`;
+			a.download = `boilermech-she-backup-${new Date().toISOString().slice(0, 10)}.json`;
 			a.click();
 			setTimeout(() => URL.revokeObjectURL(url), 3000);
 			const total = Object.values(tables).reduce((n, r) => n + r.length, 0);
@@ -100,7 +101,7 @@
 		if (!file) return;
 		try {
 			const json = JSON.parse(await file.text());
-			if (json?.app !== 'Boilermech HSE' || typeof json.tables !== 'object') throw new Error('This is not a Boilermech HSE backup file.');
+			if (fromStored(json?.app) !== 'Boilermech SHE' || typeof json.tables !== 'object') throw new Error('This is not a Boilermech SHE backup file.');
 			restoreFile = { name: file.name, json };
 		} catch (error) {
 			toast.error(error?.message ?? 'Invalid backup file.');
@@ -122,7 +123,7 @@
 					const chunk = missing.slice(i, i + 200).map((r) => {
 						const row = Object.fromEntries(Object.entries(r).filter(([k]) => !GENERATED.has(k)));
 						// Rows are re-added under the admin who restores them (row-level security).
-						row.created_by = $hseProfile.id;
+						row.created_by = $sheProfile.id;
 						return row;
 					});
 					const { error } = await supabase.from(table).insert(chunk);
@@ -144,13 +145,13 @@
 	}
 
 	const roleText = $derived(
-		!$hseProfile
+		!$sheProfile
 			? ''
-			: $hseProfile.isAdmin
-				? 'HSE Admin (can approve/reject hazards, delete records, restore backups)'
-				: $hseProfile.isSiteAdmin
+			: $sheProfile.isAdmin
+				? 'SHE Admin (can approve/reject hazards, delete records, restore backups)'
+				: $sheProfile.isSiteAdmin
 					? 'Site Admin (can change and delete records of your sites)'
-					: $hseProfile.canSubmit
+					: $sheProfile.canSubmit
 						? 'Submitter (can submit records)'
 						: 'Viewer (read-only)'
 	);
@@ -166,17 +167,17 @@
 	<section class="hse-card accent">
 		<h2 class="hse-card-title"><Activity size={18} /> Status</h2>
 		<ul class="status">
-			<li>Signed in as <b>{$hseProfile?.name ?? '…'}</b> – {roleText}</li>
+			<li>Signed in as <b>{$sheProfile?.name ?? '…'}</b> – {roleText}</li>
 			<li>
 				Storage:
 				{#if storageOk === null}<span class="hse-tag">checking…</span>
 				{:else if storageOk}<span class="hse-tag ok">connected</span> shared Supabase database; every record, hazard review and audit entry is saved automatically.
-				{:else}<span class="hse-tag bad">not set up</span> run <code>hse_migration.sql</code> in the Supabase SQL Editor.{/if}
+				{:else}<span class="hse-tag bad">not set up</span> run <code>she_migration.sql</code> in the Supabase SQL Editor.{/if}
 			</li>
 			<li>
 				AI:
 				{#if $aiStatus.configured}<span class="hse-tag ok">connected</span> Claude via the server route (the API key never reaches the browser).
-				{:else}<span class="hse-tag warn">not configured</span> the HSE Assistant uses rule-based answers. Add <code>ANTHROPIC_API_KEY</code> to the server environment to connect it.{/if}
+				{:else}<span class="hse-tag warn">not configured</span> the SHE Assistant uses rule-based answers. Add <code>ANTHROPIC_API_KEY</code> to the server environment to connect it.{/if}
 			</li>
 		</ul>
 	</section>
@@ -190,14 +191,14 @@
 			{/if}
 		</div>
 		<p class="hse-hint">
-			The backup includes every HSE module record you can read (photos excluded). Restore adds missing records only and never deletes.
+			The backup includes every SHE module record you can read (photos excluded). Restore adds missing records only and never deletes.
 		</p>
 	</section>
 
 	<section class="hse-card">
 		<h2 class="hse-card-title"><History size={18} /> Audit Trail (latest 100)</h2>
 		{#if !isAdmin}
-			<p class="hse-notice">Only HSE Admins can read the audit trail.</p>
+			<p class="hse-notice">Only SHE Admins can read the audit trail.</p>
 		{:else if trailError}
 			<p class="hse-notice danger">{trailError}</p>
 		{:else}
@@ -212,9 +213,9 @@
 								<tr>
 									<td class="nowrap">{formatDMYTime(a.at, true)}</td>
 									<td>{a.user_name ?? '-'}</td>
-									<td>{a.action}</td>
+									<td>{fromStored(a.action)}</td>
 									<td class="muted">{a.target ?? ''}</td>
-									<td>{a.detail ?? ''}</td>
+									<td>{fromStored(a.detail) ?? ''}</td>
 								</tr>
 							{:else}
 								<tr><td colspan="5" class="hse-empty">No audit entries yet.</td></tr>
@@ -231,9 +232,9 @@
 
 	<section class="hse-card">
 		<h2 class="hse-card-title"><Server size={18} /> Deployment: what runs where</h2>
-		<p><b>Database &amp; files:</b> Supabase. HSE tables are created by <code>hse_migration.sql</code>; photos go to the private <code>hse_uploads</code> bucket (Toolbox, PPE and Housekeeping photos stay in their existing buckets). Row-level security enforces roles on every write: Viewer = read-only, Submitter = add own records, Site Admin = manage records of assigned sites, HSE Admin = everything incl. hazard approvals and restores.</p>
-		<p><b>Sign-in:</b> Supabase Auth (the existing sign in / sign up pages). HSE roles and site access are set in Additional Tools &gt; Admin — Access Control.</p>
-		<p><b>AI:</b> the <code>/api/hse/assistant</code> server route holds the Anthropic API key in <code>ANTHROPIC_API_KEY</code> (optional <code>HSE_ASSISTANT_MODEL</code>), checks the user's session and limits requests per user.</p>
+		<p><b>Database &amp; files:</b> Supabase. SHE tables are created by <code>she_migration.sql</code>; photos go to the private <code>hse_uploads</code> bucket (Toolbox, PPE and Housekeeping photos stay in their existing buckets). Row-level security enforces roles on every write: Viewer = read-only, Submitter = add own records, Site Admin = manage records of assigned sites, SHE Admin = everything incl. hazard approvals and restores.</p>
+		<p><b>Sign-in:</b> Supabase Auth (the existing sign in / sign up pages). SHE roles and site access are set in Additional Tools &gt; Admin — Access Control.</p>
+		<p><b>AI:</b> the <code>/api/she/assistant</code> server route holds the Anthropic API key in <code>ANTHROPIC_API_KEY</code> (optional <code>SHE_ASSISTANT_MODEL</code>), checks the user's session and limits requests per user.</p>
 		<p><b>Backups:</b> download a JSON backup here regularly, and keep Supabase's scheduled database backups switched on.</p>
 	</section>
 </div>

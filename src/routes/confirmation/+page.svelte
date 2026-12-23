@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-	<title>Account created | Integrated HSE Management System</title>
+	<title>Account created | Integrated SHE Management System</title>
 </svelte:head>
 
 <AuthShell>

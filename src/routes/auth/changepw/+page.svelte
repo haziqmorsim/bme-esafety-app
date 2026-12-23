@@ -87,7 +87,7 @@
 </script>
 
 <svelte:head>
-	<title>Change Password | Integrated HSE Management System</title>
+	<title>Change Password | Integrated SHE Management System</title>
 </svelte:head>
 
 <AuthShell>

@@ -75,7 +75,7 @@
 </script>
 
 <svelte:head>
-	<title>Departments and Employees List | Integrated HSE Management System</title>
+	<title>Departments and Employees List | Integrated SHE Management System</title>
 </svelte:head>
 
 <h1 class="title">Departments and Employees List</h1>

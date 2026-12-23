@@ -4,13 +4,15 @@
 	import Bot from '@lucide/svelte/icons/bot';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 
+	const year = new Date().getFullYear();
+
 	/** @type {{ children: any, wide?: boolean }} */
 	const { children, wide = false } = $props();
 
 	const FEATURES = [
 		{ icon: ClipboardCheck, text: 'Toolbox meetings, PPE checklists, housekeeping inspections and permits in one place' },
 		{ icon: ShieldCheck, text: 'Incidents, stop work orders, UAUC and SHE audits with live deadlines' },
-		{ icon: Bot, text: 'HSE Assistant to find records and draft hazard controls' }
+		{ icon: Bot, text: 'SHE Assistant to find records and draft hazard controls' }
 	];
 </script>
 
@@ -22,8 +24,8 @@
 			</span>
 			<div class="panel-copy">
 				<p class="eyebrow">BME e-Safety App</p>
-				<h2>Integrated HSE Management System</h2>
-				<p>Health, safety and environment reporting for every Boilermech site.</p>
+				<h2>Integrated SHE Management System</h2>
+				<p>Safety, health and environment reporting for every Boilermech site.</p>
 			</div>
 			<ul class="features">
 				{#each FEATURES as f, i (f.text)}
@@ -32,7 +34,7 @@
 				{/each}
 			</ul>
 		</div>
-		<p class="panel-foot">© 2026 Boilermech Sdn Bhd</p>
+		<p class="panel-foot">© {year} Boilermech Sdn Bhd</p>
 	</aside>
 
 	<div class="form-side">

@@ -8,14 +8,14 @@
 	import Ban from '@lucide/svelte/icons/ban';
 	import { requireUser } from '$lib/auth-guard';
 	import Modal from '$lib/components/Modal.svelte';
-	import { records, loadModule, loadState, loadErrors, createRecord, updateRecord } from '$lib/hse/data';
-	import { selectedSite, selectedArea, hseProfile } from '$lib/hse/context';
-	import { HAZARD_CATEGORIES, HAZARD_STATUSES } from '$lib/hse/constants';
-	import { analyseHazard, similarHazards, checkAiStatus, aiStatus } from '$lib/hse/assistant';
-	import { prefill, takePrefill } from '$lib/hse/prefill';
+	import { records, loadModule, loadState, loadErrors, createRecord, updateRecord } from '$lib/she/data';
+	import { selectedSite, selectedArea, sheProfile } from '$lib/she/context';
+	import { HAZARD_CATEGORIES, HAZARD_STATUSES } from '$lib/she/constants';
+	import { analyseHazard, similarHazards, checkAiStatus, aiStatus } from '$lib/she/assistant';
+	import { prefill, takePrefill } from '$lib/she/prefill';
 	import { toast } from '$lib/stores/toast';
 	import { flagInvalid } from '$lib/validation';
-	import { formatDMYTime } from '$lib/hse/dates';
+	import { formatDMYTime } from '$lib/she/dates';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 
 	onMount(async () => {
@@ -25,8 +25,8 @@
 	});
 
 	const all = $derived($records.haz ?? []);
-	const isAdmin = $derived(Boolean($hseProfile?.isAdmin));
-	const canSubmit = $derived($hseProfile?.canSubmit !== false);
+	const isAdmin = $derived(Boolean($sheProfile?.isAdmin));
+	const canSubmit = $derived($sheProfile?.canSubmit !== false);
 
 	let kind = $state('hazard');
 	let text = $state('');
@@ -87,7 +87,7 @@
 				site: $selectedSite,
 				area: $selectedArea
 			});
-			toast.success('Saved – Pending HSE Review.');
+			toast.success('Saved – Pending SHE Review.');
 			review = null;
 			text = '';
 		} catch (error) {
@@ -126,7 +126,7 @@
 
 	async function approve(h) {
 		try {
-			await updateRecord('haz', h.id, { status: 'Approved', reviewed_by_name: $hseProfile?.name, review_note: null }, 'Approved hazard');
+			await updateRecord('haz', h.id, { status: 'Approved', reviewed_by_name: $sheProfile?.name, review_note: null }, 'Approved hazard');
 			toast.success('Approved.');
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
@@ -140,7 +140,7 @@
 	async function confirmReject() {
 		busy = true;
 		try {
-			await updateRecord('haz', rejecting.id, { status: 'Rejected', reviewed_by_name: $hseProfile?.name, review_note: reason.trim() || null }, 'Rejected hazard');
+			await updateRecord('haz', rejecting.id, { status: 'Rejected', reviewed_by_name: $sheProfile?.name, review_note: reason.trim() || null }, 'Rejected hazard');
 			toast.success('Rejected.');
 			rejecting = null;
 			reason = '';
@@ -158,16 +158,16 @@
 <div class="hse-page">
 	<div class="hse-head">
 		<div>
-			<p class="hse-sub">Shared hazard knowledge. Approved records are used by the HSE Assistant for recommendations.</p>
+			<p class="hse-sub">Shared hazard knowledge. Approved records are used by the SHE Assistant for recommendations.</p>
 		</div>
 	</div>
 
 	<section class="hse-card accent">
 		{#if !review}
-			<h2 class="hse-card-title"><TriangleAlert size={18} /> Submit a new hazard or HSE suggestion</h2>
+			<h2 class="hse-card-title"><TriangleAlert size={18} /> Submit a new hazard or SHE suggestion</h2>
 			<div class="hse-fields one">
 				<label class="hse-field"><span>Type</span>
-					<select bind:value={kind}><option value="hazard">Hazard</option><option value="suggestion">HSE Suggestion</option></select>
+					<select bind:value={kind}><option value="hazard">Hazard</option><option value="suggestion">SHE Suggestion</option></select>
 				</label>
 				<label class="hse-field"><span class="req">Description</span>
 					<textarea id="haz-text" rows="3" bind:value={text} placeholder="Describe what you found or suggest (English or Bahasa Malaysia)"></textarea>
@@ -201,7 +201,7 @@
 				</p>
 				{#if previousControls.length}<p class="info"><b>Previous control measures:</b> {previousControls.join('; ')}</p>{/if}
 				<div class="row">
-					<button type="button" class="hse-btn red" onclick={submit} disabled={submitting}>{submitting ? 'Submitting…' : 'Submit for HSE Review'}</button>
+					<button type="button" class="hse-btn red" onclick={submit} disabled={submitting}>{submitting ? 'Submitting…' : 'Submit for SHE Review'}</button>
 					<button type="button" class="hse-btn ghost" onclick={() => (review = null)} disabled={submitting}>Cancel</button>
 				</div>
 			</div>
@@ -221,7 +221,7 @@
 		</div>
 		<p class="hse-hint">
 			{all.length} records · {approved} approved (searchable by the assistant and used for recommendations) ·
-			{isAdmin ? 'You can approve or reject.' : 'Approval needs an HSE Admin.'}
+			{isAdmin ? 'You can approve or reject.' : 'Approval needs a SHE Admin.'}
 		</p>
 	</section>
 
@@ -242,8 +242,8 @@
 					<p>Activity: {h.activity || '-'} · Consequence: {h.consequence || '-'}</p>
 					<p><b>Controls:</b> {h.controls.join('; ') || '-'}</p>
 					<p class="meta">
-						Submitted by {h.by || '-'} on {when(h.createdAt)}{h.site ? ` · ${h.site}` : ''}{h.source === 'assistant' ? ' · via HSE Assistant' : ''}
-						{#if h.status !== 'Pending HSE Review'} · {h.status} by {h.reviewedBy || 'HSE Admin'}{h.note ? ` ("${h.note}")` : ''}{/if}
+						Submitted by {h.by || '-'} on {when(h.createdAt)}{h.site ? ` · ${h.site}` : ''}{h.source === 'assistant' ? ' · via SHE Assistant' : ''}
+						{#if h.status !== 'Pending SHE Review'} · {h.status} by {h.reviewedBy || 'SHE Admin'}{h.note ? ` ("${h.note}")` : ''}{/if}
 					</p>
 					{#if isAdmin}
 						<div class="row">

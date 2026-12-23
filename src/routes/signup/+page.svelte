@@ -92,7 +92,7 @@
 </script>
 
 <svelte:head>
-	<title>Sign up | Integrated HSE Management System</title>
+	<title>Sign up | Integrated SHE Management System</title>
 </svelte:head>
 
 <AuthShell wide>

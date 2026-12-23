@@ -427,7 +427,7 @@
 </script>
 
 <svelte:head>
-	<title>User Management | Integrated HSE Management System</title>
+	<title>User Management | Integrated SHE Management System</title>
 </svelte:head>
 
 <div class="filter-bar">

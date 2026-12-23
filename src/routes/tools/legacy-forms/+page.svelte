@@ -172,7 +172,7 @@
 	{/if}
 </div>
 
-<p class="legacy-note">The e-Safety forms and dashboards from before the HSE system. Only the forms you have access to are shown.</p>
+<p class="legacy-note">The e-Safety forms and dashboards from before the SHE system. Only the forms you have access to are shown.</p>
 
 {#if loading}
 	<Spinner inline size={140} label="Loading menu" />

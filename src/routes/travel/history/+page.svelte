@@ -1,9 +1,10 @@
 <script>
+	import { fromStored } from '$lib/she/stored-values';
 	import { onMount } from 'svelte';
 	import { requireUser } from '$lib/auth-guard';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
-	import { travelRows, travelState, travelError, loadTravel } from '$lib/hse/travel';
-	import { formatDMYTime } from '$lib/hse/dates';
+	import { travelRows, travelState, travelError, loadTravel } from '$lib/she/travel';
+	import { formatDMYTime } from '$lib/she/dates';
 
 	onMount(async () => {
 		if (!(await requireUser())) return;
@@ -51,7 +52,7 @@
 							<td>{a.kind}</td>
 							<td><b>{a.action}</b></td>
 							<td data-no-translate>{a.actor}</td>
-							<td>{a.role ?? '—'}</td>
+							<td>{fromStored(a.role) ?? '—'}</td>
 							<td data-no-translate>{a.note || '—'}</td>
 							<td>{a.status}</td>
 						</tr>

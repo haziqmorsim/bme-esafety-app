@@ -38,7 +38,7 @@
 </script>
 
 <svelte:head>
-	<title>Forgot password | Integrated HSE Management System</title>
+	<title>Forgot password | Integrated SHE Management System</title>
 </svelte:head>
 
 <AuthShell>

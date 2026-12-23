@@ -5,8 +5,8 @@
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import { getSupabase } from '$lib/supabase';
-	import { hseProfile, clearHseProfile } from '$lib/hse/context';
-	import { clearRecords } from '$lib/hse/data';
+	import { sheProfile, clearSheProfile } from '$lib/she/context';
+	import { clearRecords } from '$lib/she/data';
 	import { toast } from '$lib/stores/toast';
 	import { language } from '$lib/i18n';
 
@@ -27,7 +27,7 @@
 	}
 
 	const initials = $derived.by(() => {
-		const p = $hseProfile;
+		const p = $sheProfile;
 		if (!p) return '';
 		const a = (p.firstName || '').trim();
 		const b = (p.lastName || '').trim();
@@ -41,7 +41,7 @@
 		try {
 			const supabase = getSupabase();
 			if (supabase) await supabase.auth.signOut();
-			clearHseProfile();
+			clearSheProfile();
 			clearRecords();
 			toast.success('You have signed out.');
 			await goto('/signin');
@@ -67,11 +67,11 @@
 		{#if menuOpen}<X size={22} />{:else}<Menu size={22} />{/if}
 	</button>
 
-	<a href="/" class="brand" aria-label="Boilermech HSE dashboard">
+	<a href="/" class="brand" aria-label="Boilermech SHE dashboard">
 		<span class="logo-tile"><img src="/images/bme-logo.png" alt="Boilermech" /></span>
 		<span class="brand-text">
 			<span class="brand-name">BME e-Safety App</span>
-			<span class="brand-sub">Integrated HSE Management System</span>
+			<span class="brand-sub">Integrated SHE Management System</span>
 		</span>
 	</a>
 
@@ -81,9 +81,9 @@
 			<button type="button" class:on={$language === 'ms'} aria-pressed={$language === 'ms'} onclick={() => language.set('ms')}>MY</button>
 		</div>
 
-		<ThemeToggle />
+		<span class="theme-slot"><ThemeToggle /></span>
 
-		{#if $hseProfile}
+		{#if $sheProfile}
 			<div class="user" bind:this={userBox}>
 				<button
 					type="button"
@@ -99,8 +99,14 @@
 				</button>
 				{#if menuShown}
 					<div id="user-pop" class="user-pop" role="dialog" aria-label="Account">
-						<span class="user-name" data-no-translate>{$hseProfile.name}</span>
-						<span class="user-role">{$hseProfile.role}</span>
+						<span class="user-name" data-no-translate>{$sheProfile.name}</span>
+						<span class="user-role">{$sheProfile.userType || $sheProfile.role}</span>
+						<div class="pop-actions">
+							<span class="pop-theme"><ThemeToggle /> <small>Theme</small></span>
+							<button type="button" class="pop-signout" onclick={signOut} disabled={signingOut}>
+								<LogOut size={16} /> {signingOut ? 'Signing out…' : 'Sign out'}
+							</button>
+						</div>
 					</div>
 				{/if}
 			</div>
@@ -355,10 +361,20 @@
 		color: #ffffff;
 	}
 
+	.pop-actions {
+		display: none;
+	}
+
 	@media (max-width: 1023px) {
 		.menu-btn {
 			display: grid;
 			place-items: center;
+		}
+	}
+
+	@media (max-width: 767px) {
+		:global(:root:has(.mobile-nav)) .menu-btn {
+			display: none;
 		}
 	}
 
@@ -389,14 +405,43 @@
 			display: none;
 		}
 
-		.signout {
-			width: 42px;
-			min-height: 42px;
-			padding: 0;
+		.signout,
+		.theme-slot {
+			display: none;
 		}
 
-		.signout span {
-			display: none;
+		.pop-actions {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			margin-top: 10px;
+			padding-top: 10px;
+			border-top: 1px solid var(--hd-line);
+		}
+
+		.pop-theme {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			color: var(--hd-sub);
+			font-size: 13px;
+		}
+
+		.pop-signout {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 8px;
+			min-height: 44px;
+			border: 1px solid var(--hd-line);
+			border-radius: 10px;
+			background: var(--hd-chip);
+			color: var(--bm-red);
+			font-weight: 800;
+		}
+
+		.user-pop {
+			min-width: 230px;
 		}
 
 		.lang button {

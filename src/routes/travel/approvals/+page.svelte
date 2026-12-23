@@ -1,7 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import { requireUser } from '$lib/auth-guard';
-	import TravelList from '$lib/components/hse/TravelList.svelte';
+	import TravelList from '$lib/components/she/TravelList.svelte';
 
 	onMount(() => {
 		requireUser();

@@ -11,9 +11,10 @@
 	import Save from '@lucide/svelte/icons/save';
 	import { requireUser } from '$lib/auth-guard';
 	import { appSettings, saveSettings, validateLocations, LOCATION_NAME_MAX } from '$lib/settings';
-	import { hseProfile, HSE_ROLES, loadHseProfile, displayName } from '$lib/hse/context';
+	import { sheProfile, SHE_ROLES, loadSheProfile, displayName } from '$lib/she/context';
+	import { fromStored, toStored } from '$lib/she/stored-values';
 	import { hasAdminDepartment } from '$lib/admin';
-	import { logAudit, friendlyError } from '$lib/hse/data';
+	import { logAudit, friendlyError } from '$lib/she/data';
 	import { toast } from '$lib/stores/toast';
 	import { flagInvalid } from '$lib/validation';
 
@@ -24,10 +25,10 @@
 		const auth = await requireUser();
 		if (!auth) return;
 		supabase = auth.supabase;
-		const profile = $hseProfile ?? (await loadHseProfile(auth.user));
+		const profile = $sheProfile ?? (await loadSheProfile(auth.user));
 		if (!profile?.isAdmin) {
 			access = 'denied';
-			toast.error('Only HSE Admins can open Access Control.');
+			toast.error('Only SHE Admins can open Access Control.');
 			goto('/tools', { replaceState: true });
 			return;
 		}
@@ -89,7 +90,7 @@
 			...u,
 			name: displayName(u, u.email ?? 'User'),
 			adminDept: hasAdminDepartment(u.department),
-			draft: { role: u.hse_role ?? 'Submitter', sites: [...(u.hse_sites ?? [])], areas: [...(u.hse_areas ?? [])] }
+			draft: { role: fromStored(u.hse_role ?? 'Submitter'), sites: [...(u.hse_sites ?? [])], areas: [...(u.hse_areas ?? [])] }
 		}));
 		loadingUsers = false;
 	}
@@ -99,7 +100,7 @@
 	);
 
 	const dirty = (u) =>
-		u.draft.role !== (u.hse_role ?? 'Submitter') ||
+		u.draft.role !== fromStored(u.hse_role ?? 'Submitter') ||
 		JSON.stringify(u.draft.sites) !== JSON.stringify(u.hse_sites ?? []) ||
 		JSON.stringify(u.draft.areas) !== JSON.stringify(u.hse_areas ?? []);
 
@@ -110,15 +111,15 @@
 	async function saveUser(u) {
 		saving = u.id;
 		try {
-			const patch = { hse_role: u.draft.role, hse_sites: u.draft.sites, hse_areas: u.draft.areas };
+			const patch = { hse_role: toStored(u.draft.role), hse_sites: u.draft.sites, hse_areas: u.draft.areas };
 			const { data, error } = await supabase.from('profiles').update(patch).eq('id', u.id).select('id');
 			if (error) throw error;
 			if (!data?.length) throw new Error('The user was not updated. You may not have permission.');
 			Object.assign(u, { hse_role: patch.hse_role, hse_sites: [...patch.hse_sites], hse_areas: [...patch.hse_areas] });
 			users = [...users];
-			logAudit('Changed HSE access', u.email ?? u.id, `${patch.hse_role}; sites: ${patch.hse_sites.join(', ') || 'all'}`);
+			logAudit('Changed SHE access', u.email ?? u.id, `${u.draft.role}; sites: ${patch.hse_sites.join(', ') || 'all'}`);
 			toast.success(`Access saved for ${u.name}.`);
-			if (u.id === $hseProfile?.id) loadHseProfile({ id: u.id, email: u.email });
+			if (u.id === $sheProfile?.id) loadSheProfile({ id: u.id, email: u.email });
 		} catch (error) {
 			toast.error(friendlyError(error));
 		} finally {
@@ -131,7 +132,7 @@
 	<div class="hse-page">
 		<div class="hse-head">
 			<div>
-				<p class="hse-sub">Sites, areas and each user's HSE role. Roles are enforced by the database on every change.</p>
+				<p class="hse-sub">Sites, areas and each user's SHE role. Roles are enforced by the database on every change.</p>
 			</div>
 		</div>
 
@@ -176,7 +177,7 @@
 			</div>
 			<p class="hse-hint roles">
 				<b>Viewer</b> read-only · <b>Submitter</b> submits records · <b>Site Admin</b> changes and deletes records of their sites ·
-				<b>HSE Admin</b> everything. Users in the Admin department are always HSE Admins. No sites selected = all sites.
+				<b>SHE Admin</b> everything. Users in the Admin department are always SHE Admins. No sites selected = all sites.
 			</p>
 			{#if usersError}<p class="hse-notice danger">{usersError}</p>{/if}
 
@@ -192,9 +193,9 @@
 								<small>{u.position ? `${u.position}` : ''}</small>
 							</div>
 							<label class="role">
-								<span>HSE role</span>
+								<span>SHE role</span>
 								<select class="hse-input" bind:value={u.draft.role}>
-									{#each HSE_ROLES as r (r)}<option value={r}>{r}</option>{/each}
+									{#each SHE_ROLES as r (r)}<option value={r}>{r}</option>{/each}
 								</select>
 							</label>
 							<div class="scope">

@@ -1,3 +1,3 @@
 export function load() {
-	return { title: 'Dashboard | Integrated HSE Management System' };
+	return { title: 'Dashboard | Integrated SHE Management System' };
 }
