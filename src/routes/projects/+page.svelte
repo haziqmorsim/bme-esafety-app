@@ -286,7 +286,6 @@
 				<label class="hse-field"><span class:req={!draft.id}>Start Date</span><DateInput bind:value={draft.start} required={!draft.id} message="Start Date is required." /></label>
 				<label class="hse-field"><span class:req={!draft.id}>End Date</span><DateInput bind:value={draft.end} required={!draft.id} min={draft.start || undefined} message="End Date is required." /></label>
 				<label class="hse-field"><span>CIDB Notification Number</span><input bind:value={draft.cidbNotification} /></label>
-				<label class="hse-field"><span>OSH-C Registration Number</span><input bind:value={draft.oshcRegistration} /></label>
 				<label class="hse-field"><span>JKKP 12 Number</span><input bind:value={draft.jkkp12} /></label>
 			</div>
 			<p class="hse-hint">The Site Safety Supervisor below is linked to SSS Deployment Management; CIDB, OSH-C and JKKP 12 details appear in the SHE Audit.</p>
@@ -295,8 +294,9 @@
 			{#each draft.people as x, i (x.key)}
 				<div class="person">
 					<strong>{x.role}</strong>
-					<div class="person-grid" class:four={i === 3}>
+					<div class="person-grid" class:four={i >= 2}>
 						<label class="hse-field"><span>Name</span><input bind:value={x.name} list="project-people" /></label>
+						{#if i === 2}<label class="hse-field"><span>OSH-C Registration Number</span><input bind:value={draft.oshcRegistration} /></label>{/if}
 						{#if i === 3}<label class="hse-field"><span>Email Address</span><input type="email" placeholder="name@company.com" bind:value={x.email} data-label="Site Safety Supervisor email" data-message="Enter a valid Site Safety Supervisor email address." /></label>{/if}
 						<label class="hse-field"><span>Start Date</span><DateInput bind:value={x.start} /></label>
 						<label class="hse-field"><span>End Date</span><DateInput bind:value={x.end} min={x.start || undefined} /></label>

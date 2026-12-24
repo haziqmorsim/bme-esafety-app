@@ -15,6 +15,8 @@
 	import { aiStatus, checkAiStatus } from '$lib/she/assistant';
 	import { toast } from '$lib/stores/toast';
 	import { formatDMYTime } from '$lib/she/dates';
+	import TableFilter from '$lib/components/she/TableFilter.svelte';
+	import { matchesSearch, inDateRange } from '$lib/she/table-filter';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 
 	const PAGE = 1000;
@@ -25,7 +27,13 @@
 	let trailError = $state('');
 	let trailLoading = $state(true);
 	let trailPage = $state(1);
-	const trailRows = $derived(pageSlice(trail, trailPage, 20));
+	let query = $state('');
+	let from = $state('');
+	let to = $state('');
+	const trailList = $derived(
+		trail.filter((a) => inDateRange(a.at, from, to) && matchesSearch([a.user_name, fromStored(a.action), a.target, fromStored(a.detail)], query))
+	);
+	const trailRows = $derived(pageSlice(trailList, trailPage, 20));
 	let backingUp = $state(false);
 
 	onMount(async () => {
@@ -196,7 +204,12 @@
 	</section>
 
 	<section class="hse-card">
-		<h2 class="hse-card-title"><History size={18} /> Audit Trail (latest 100)</h2>
+		<div class="hse-table-head">
+			<h2 class="hse-card-title"><History size={18} /> Audit Trail (Latest 100)</h2>
+			{#if isAdmin && !trailError}
+				<TableFilter bind:query bind:from bind:to placeholder="Search audit trail" onchange={() => (trailPage = 1)} />
+			{/if}
+		</div>
 		{#if !isAdmin}
 			<p class="hse-notice">Only SHE Admins can read the audit trail.</p>
 		{:else if trailError}
@@ -218,20 +231,20 @@
 									<td>{fromStored(a.detail) ?? ''}</td>
 								</tr>
 							{:else}
-								<tr><td colspan="5" class="hse-empty">No audit entries yet.</td></tr>
+								<tr><td colspan="5" class="hse-empty">{trail.length ? 'No records match the search or dates.' : 'No audit entries yet.'}</td></tr>
 							{/each}
 						{/if}
 					</tbody>
 				</table>
 			</div>
 			{#if !trailLoading}
-				<Pagination bind:page={trailPage} totalItems={trail.length} pageSize={20} itemLabel="entries" />
+				<Pagination bind:page={trailPage} totalItems={trailList.length} pageSize={20} itemLabel="entries" />
 			{/if}
 		{/if}
 	</section>
 
 	<section class="hse-card">
-		<h2 class="hse-card-title"><Server size={18} /> Deployment: what runs where</h2>
+		<h2 class="hse-card-title"><Server size={18} /> Deployment: What Runs Where</h2>
 		<p><b>Database &amp; files:</b> Supabase. SHE tables are created by <code>she_migration.sql</code>; photos go to the private <code>hse_uploads</code> bucket (Toolbox, PPE and Housekeeping photos stay in their existing buckets). Row-level security enforces roles on every write: Viewer = read-only, Submitter = add own records, Site Admin = manage records of assigned sites, SHE Admin = everything incl. hazard approvals and restores.</p>
 		<p><b>Sign-in:</b> Supabase Auth (the existing sign in / sign up pages). SHE roles and site access are set in Additional Tools &gt; Admin — Access Control.</p>
 		<p><b>AI:</b> the <code>/api/she/assistant</code> server route holds the Anthropic API key in <code>ANTHROPIC_API_KEY</code> (optional <code>SHE_ASSISTANT_MODEL</code>), checks the user's session and limits requests per user.</p>

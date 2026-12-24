@@ -2,9 +2,11 @@
 	import { fromStored } from '$lib/she/stored-values';
 	import { onMount } from 'svelte';
 	import { requireUser } from '$lib/auth-guard';
+	import TableFilter from '$lib/components/she/TableFilter.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { travelRows, travelState, travelError, loadTravel } from '$lib/she/travel';
 	import { formatDMYTime } from '$lib/she/dates';
+	import { matchesSearch, inDateRange } from '$lib/she/table-filter';
 
 	onMount(async () => {
 		if (!(await requireUser())) return;
@@ -13,6 +15,8 @@
 
 	let filter = $state('All actions');
 	let query = $state('');
+	let from = $state('');
+	let to = $state('');
 	let page = $state(1);
 
 	const audit = $derived(
@@ -27,23 +31,26 @@
 		audit.filter(
 			(a) =>
 				(filter === 'All actions' || a.action === filter) &&
-				[a.ref, a.actor, a.requestor, a.note, a.site].join(' ').toLowerCase().includes(query.trim().toLowerCase())
+				inDateRange(a.time, from, to) &&
+				matchesSearch([a.ref, a.kind, a.action, a.actor, a.requestor, a.note, a.site, a.status], query)
 		)
 	);
 </script>
 
 <div class="hse-page">
 	<section class="hse-card">
-		<div class="filters">
-			<input class="hse-input" placeholder="Search reference, person or reason" bind:value={query} oninput={() => (page = 1)} />
-			<select class="hse-input" bind:value={filter} onchange={() => (page = 1)}>
-				{#each actions as a (a)}<option value={a}>{a}</option>{/each}
-			</select>
+		<div class="hse-table-head">
+			<h3 class="hse-card-title">History Records</h3>
+			<TableFilter bind:query bind:from bind:to placeholder="Search history" onchange={() => (page = 1)}>
+				<select class="hse-input" bind:value={filter} onchange={() => (page = 1)} aria-label="Action">
+					{#each actions as a (a)}<option value={a}>{a}</option>{/each}
+				</select>
+			</TableFilter>
 		</div>
 		{#if $travelError}<p class="hse-notice danger">{$travelError}</p>{/if}
 		<div class="hse-table-wrap">
 			<table class="hse-table">
-				<thead><tr><th>Time</th><th>Reference</th><th>Type</th><th>Action</th><th>By</th><th>Role</th><th>Reason / note</th><th>Current status</th></tr></thead>
+				<thead><tr><th>Time</th><th>Reference</th><th>Type</th><th>Action</th><th>By</th><th>Role</th><th>Reason / Note</th><th>Current Status</th></tr></thead>
 				<tbody>
 					{#each pageSlice(list, page, 25) as a, i (a.ref + a.time + i)}
 						<tr>
@@ -67,13 +74,6 @@
 </div>
 
 <style>
-	.filters {
-		display: grid;
-		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-		gap: 10px;
-		margin-bottom: 12px;
-	}
-
 	.nowrap {
 		white-space: nowrap;
 	}

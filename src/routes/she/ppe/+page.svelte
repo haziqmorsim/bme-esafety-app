@@ -8,12 +8,14 @@
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
 	import DateInput from '$lib/components/she/DateInput.svelte';
 	import PhotoThumb from '$lib/components/she/PhotoThumb.svelte';
+	import TableFilter from '$lib/components/she/TableFilter.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { records, loadModule, loadState, loadErrors, createRecord, uploadFiles, requireSite } from '$lib/she/data';
 	import { selectedSite, sheProfile, projectOptions, assignedTo, ALL_SITES } from '$lib/she/context';
 	import { clock, mytToday } from '$lib/she/deadlines';
 	import { formatDMY } from '$lib/she/dates';
 	import { exportExcel } from '$lib/she/export';
+	import { matchesSearch, inDateRange } from '$lib/she/table-filter';
 	import { toast } from '$lib/stores/toast';
 	import { validation, flagInvalid } from '$lib/validation';
 	import { weekStart, shiftDay, WEEKLY_PPE_START } from '$lib/she/weekly';
@@ -64,7 +66,19 @@
 		return out;
 	});
 
-	const table = $derived([...scoped, ...missing].sort((a, b) => String(b.week).localeCompare(String(a.week))));
+	let query = $state('');
+	let from = $state('');
+	let to = $state('');
+	const statusOf = (r) => (r.missing ? 'No Submission' : r.onTime ? 'Submitted' : 'Late');
+	const table = $derived(
+		[...scoped, ...missing]
+			.filter(
+				(r) =>
+					inDateRange(r.date || r.week, from, to) &&
+					matchesSearch([r.week, shiftDay(r.week, 6), r.inspector || r.by, r.site, r.date, statusOf(r)], query)
+			)
+			.sort((a, b) => String(b.week).localeCompare(String(a.week)))
+	);
 	let page = $state(1);
 
 	async function submit(event) {
@@ -112,7 +126,7 @@
 					inspector: r.inspector,
 					site: r.site,
 					date: r.date ?? '',
-					status: r.missing ? 'No Submission' : r.onTime ? 'Submitted' : 'Late'
+					status: statusOf(r)
 				})),
 				`Boilermech-Weekly-PPE-${mytToday()}`
 			);
@@ -155,13 +169,16 @@
 			</div>
 			<PhotoPicker bind:value={files} required requiredMessage="Upload the completed Weekly PPE Checklist (photo or PDF)." />
 			<button class="hse-btn navy lg block" disabled={saving}>
-				<Send size={17} /> {saving ? 'Submitting…' : 'Submit Weekly Checklist'}
+				<Send size={17} /> {saving ? 'Submitting…' : 'Submit PPE Checklist'}
 			</button>
 		</form>
 	{/if}
 
 	<section class="hse-card">
-		<h3 class="hse-card-title">Recent Records</h3>
+		<div class="hse-table-head">
+			<h3 class="hse-card-title">Recent Records</h3>
+			<TableFilter bind:query bind:from bind:to onchange={() => (page = 1)} />
+		</div>
 		{#if $loadErrors.ppe}<p class="hse-notice danger">{$loadErrors.ppe}</p>{/if}
 		<div class="hse-table-wrap">
 			<table class="hse-table">
@@ -185,7 +202,7 @@
 							</td>
 						</tr>
 					{:else}
-						<tr><td colspan="6" class="hse-empty">{$loadState.ppe === 'ready' ? 'No weekly records yet.' : 'Loading…'}</td></tr>
+						<tr><td colspan="6" class="hse-empty">{$loadState.ppe !== 'ready' ? 'Loading…' : query || from || to ? 'No records match the search or dates.' : 'No weekly records yet.'}</td></tr>
 					{/each}
 				</tbody>
 			</table>

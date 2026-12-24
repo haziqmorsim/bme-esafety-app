@@ -26,9 +26,8 @@
 	import { WEEKLY_PPE_START, shiftDay } from '$lib/she/weekly';
 	import { sheProfile } from '$lib/she/context';
 	import { scrollToInvalid } from '$lib/validation';
+	import { formatWorkingTime } from '$lib/she/working-time';
 
-	// Every day needs a Toolbox Meeting and a Housekeeping Inspection. The PPE checklist is weekly,
-	// so it is shown (and counted) on Mondays only, against the week that starts that Monday.
 	const DAY_FORMS = { tbm: DAILY_FORMS.tbm, hkp: DAILY_FORMS.hkp };
 	const todayKey = MYDateKey(new Date().toISOString());
 
@@ -60,6 +59,7 @@
 	let selectedIsMonday = $derived(selectedDateKey ? isMonday(selectedDateKey) : false);
 	let submissionsLoading = $state(false);
 	let submissionsError = $state('');
+	let workingTime = $state('');
 	let dayStatusByDate = $state({});
 	let monthStatusError = $state('');
 	let monthLoadToken = 0;
@@ -307,10 +307,26 @@
 		return map;
 	}
 
+	async function fetchWorkingTime(userId, dateKey) {
+		const { data, error } = await supabase
+			.from('hkp_submissions')
+			.select('work_in, work_out, break_hours, created_at')
+			.eq('created_by', userId)
+			.eq('activity_date', dateKey)
+			.order('created_at', { ascending: false });
+		if (error) {
+			console.error(error);
+			return 'Could not load';
+		}
+		const row = (data ?? []).find((r) => r.work_in && r.work_out);
+		return row ? formatWorkingTime(row.work_in, row.work_out, row.break_hours) : '';
+	}
+
 	const loadSubmissionStatus = async (day, year, month) => {
 		submissionsLoading = true;
 		submissionsError = '';
 		submissionStatus = {};
+		workingTime = '';
 
 		try {
 			const auth = await requireUser();
@@ -318,7 +334,8 @@
 
 			const userId = isAdmin ? selectedUserId || auth.user.id : auth.user.id;
 			const dateKey = getDateKey(year, month, day);
-			const map = await fetchStatuses(userId, dateKey, dateKey);
+			const [map, worked] = await Promise.all([fetchStatuses(userId, dateKey, dateKey), fetchWorkingTime(userId, dateKey)]);
+			workingTime = worked;
 
 			dayStatusByDate = { ...dayStatusByDate, [dateKey]: map[dateKey] ?? {} };
 			submissionStatus = statusFor(dateKey, map);
@@ -937,6 +954,10 @@
 					</p>
 				</div>
 			{/if}
+			<div class="submissions-info working-time">
+				<p>Working Time:</p>
+				<p>{workingTime || '-'}</p>
+			</div>
 		{/if}
 	</Modal>
 </div>

@@ -312,11 +312,11 @@ export const CHARTS = {
 };
 
 export const INTERVALS = [
-	{ key: 'year', label: 'Past year' },
-	{ key: '6m', label: 'Past 6 months' },
-	{ key: '3m', label: 'Past 3 months' },
-	{ key: 'month', label: 'Past month' },
-	{ key: 'week', label: 'Past week' }
+	{ key: 'year', label: 'Past Year' },
+	{ key: '6m', label: 'Past 6 Months' },
+	{ key: '3m', label: 'Past 3 Months' },
+	{ key: 'month', label: 'Past Month' },
+	{ key: 'week', label: 'Past Week' }
 ];
 export const DEFAULT_INTERVAL = 'week';
 

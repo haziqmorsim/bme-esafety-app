@@ -208,7 +208,7 @@
 					</div>
 					{#if form.kind === 'monthly'}
 						<label class="mini">
-							<span>Day of month</span>
+							<span>Day of Month</span>
 							<input type="number" min="1" max="28" step="1" class:invalid={err?.day} bind:value={rule.day} />
 						</label>
 					{/if}
@@ -233,7 +233,7 @@
 		</label>
 
 		<div class="field">
-			<label for="baseline">Safe manhours baseline (before records in this app)</label>
+			<label for="baseline">Safe Manhours Baseline (Before Records in This App)</label>
 			<input
 				id="baseline"
 				type="number"
@@ -268,7 +268,7 @@
 		<h2 id="session-heading" class="card-title"><Clock size={20} /> Session &amp; Security</h2>
 
 		<div class="field">
-			<label for="session-timeout">Sign out after inactivity (minutes)</label>
+			<label for="session-timeout">Sign Out After Inactivity (Minutes)</label>
 			<input
 				id="session-timeout"
 				type="number"
@@ -384,7 +384,7 @@
 					</div>
 
 					<div class="route-field route-amount">
-						<label for="route-amount-{item.id}">Rate per day (RM)</label>
+						<label for="route-amount-{item.id}">Rate per Day (RM)</label>
 						<input
 							id="route-amount-{item.id}"
 							type="number"
@@ -467,10 +467,10 @@
 			{#if dirty}You have unsaved changes.{:else}All changes saved.{/if}
 		</span>
 		<button type="button" class="button-inverted" onclick={discard} disabled={!dirty || saving}>
-			Discard changes
+			Discard Changes
 		</button>
 		<button type="button" class="button-primary save-button" onclick={save} disabled={!dirty || saving}>
-			<Save size={16} /><span>{saving ? 'Saving…' : 'Save changes'}</span>
+			<Save size={16} /><span>{saving ? 'Saving…' : 'Save Changes'}</span>
 		</button>
 	</div>
 {:else if access === 'checking'}

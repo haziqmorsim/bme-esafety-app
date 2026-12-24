@@ -8,7 +8,9 @@ import { fromStored } from '$lib/she/stored-values';
 
 export const ALL_SITES = 'All Sites';
 export const ALL_AREAS = 'All Areas';
-export const SHE_ROLES = ['Viewer', 'Submitter', 'Site Admin', 'SHE Admin', 'Subcontractor', 'Project Engineer'];
+export const DEVELOPER = 'Developer';
+export const SHE_ROLES = ['Viewer', 'Submitter', 'Site Admin', 'SHE Admin', 'Subcontractor', 'Project Engineer', DEVELOPER];
+export const VIEW_AS_ROLES = ['SHE Admin', 'Site Admin', 'Project Engineer', 'Subcontractor', 'Submitter', 'Viewer'];
 export const PTW_PORTAL_ROLES = ['Subcontractor', 'Project Engineer'];
 
 export const sheProfile = writable(null);
@@ -94,9 +96,55 @@ export function displayName(profile, fallback = '') {
 	return full || profile?.nickname || profile?.email || fallback;
 }
 
-const FULL_COLUMNS =
-	'id, email, first_name, last_name, nickname, department, position, hse_role, hse_sites, hse_areas';
 const BASIC_COLUMNS = 'id, email, first_name, last_name, nickname, department, position';
+const FULL_COLUMNS = `${BASIC_COLUMNS}, hse_role, hse_sites, hse_areas`;
+const COLUMN_SETS = [`${FULL_COLUMNS}, is_developer`, FULL_COLUMNS, BASIC_COLUMNS];
+
+const VIEW_AS_KEY = 'bme-view-as';
+
+function savedViewAs() {
+	try {
+		const role = sessionStorage.getItem(VIEW_AS_KEY);
+		return VIEW_AS_ROLES.includes(role) ? role : '';
+	} catch {
+		return '';
+	}
+}
+
+export function setViewAs(role) {
+	try {
+		if (VIEW_AS_ROLES.includes(role)) sessionStorage.setItem(VIEW_AS_KEY, role);
+		else sessionStorage.removeItem(VIEW_AS_KEY);
+	} catch {
+		// storage blocked
+	}
+	location.reload();
+}
+
+export function roleOf(row) {
+	const role = SHE_ROLES.includes(fromStored(row?.hse_role)) ? fromStored(row.hse_role) : 'Submitter';
+	const admin = role === 'SHE Admin' || (hasAdminDepartment(row?.department) && !PTW_PORTAL_ROLES.includes(role));
+	return row?.is_developer && admin ? DEVELOPER : role;
+}
+
+function roleFlags(role, adminDept) {
+	const portal = PTW_PORTAL_ROLES.includes(role);
+	const admin = (adminDept && !portal) || role === 'SHE Admin';
+	return {
+		role: admin ? 'SHE Admin' : role,
+		rawRole: role,
+		isAdmin: admin,
+		isManager: admin,
+		isAdminDept: adminDept,
+		isAdministration: adminDept && !portal,
+		isHod: role === 'SHE Admin',
+		isSiteAdmin: role === 'Site Admin',
+		isSubcontractor: role === 'Subcontractor',
+		isProjectEngineer: role === 'Project Engineer',
+		isPortal: portal,
+		canSubmit: role !== 'Viewer'
+	};
+}
 
 export async function loadSheProfile(user) {
 	if (!user) {
@@ -106,15 +154,19 @@ export async function loadSheProfile(user) {
 	const supabase = getSupabase();
 	if (!supabase) return null;
 
-	let { data, error } = await supabase.from('profiles').select(FULL_COLUMNS).eq('id', user.id).maybeSingle();
-	if (error) {
-		({ data, error } = await supabase.from('profiles').select(BASIC_COLUMNS).eq('id', user.id).maybeSingle());
+	let data = null;
+	for (const columns of COLUMN_SETS) {
+		const result = await supabase.from('profiles').select(columns).eq('id', user.id).maybeSingle();
+		data = result.data;
+		if (!result.error) break;
 	}
 
 	const row = data ?? {};
-	const adminDept = hasAdminDepartment(row.department);
-	const role = SHE_ROLES.includes(fromStored(row.hse_role)) ? fromStored(row.hse_role) : 'Submitter';
-	const portal = PTW_PORTAL_ROLES.includes(role);
+	const isDeveloper = roleOf(row) === DEVELOPER;
+	const viewAs = isDeveloper ? savedViewAs() : '';
+	const flags = viewAs
+		? roleFlags(viewAs, false)
+		: roleFlags(isDeveloper ? 'SHE Admin' : roleOf(row), hasAdminDepartment(row.department));
 	const profile = {
 		id: user.id,
 		email: row.email ?? user.email ?? '',
@@ -123,18 +175,9 @@ export async function loadSheProfile(user) {
 		name: displayName(row, user.email ?? 'User'),
 		department: row.department ?? [],
 		position: row.position ?? '',
-		role: adminDept && role !== 'SHE Admin' && !portal ? 'SHE Admin' : role,
-		rawRole: role,
-		isAdmin: (adminDept && !portal) || role === 'SHE Admin',
-		isManager: (adminDept && !portal) || role === 'SHE Admin',
-		isAdminDept: adminDept,
-		isAdministration: adminDept && !portal,
-		isHod: role === 'SHE Admin',
-		isSiteAdmin: role === 'Site Admin',
-		isSubcontractor: role === 'Subcontractor',
-		isProjectEngineer: role === 'Project Engineer',
-		isPortal: portal,
-		canSubmit: role !== 'Viewer',
+		...flags,
+		isDeveloper,
+		viewAs,
 		sites: Array.isArray(row.hse_sites) ? row.hse_sites : [],
 		areas: Array.isArray(row.hse_areas) ? row.hse_areas : []
 	};
@@ -145,6 +188,11 @@ export async function loadSheProfile(user) {
 }
 
 export function clearSheProfile() {
+	try {
+		sessionStorage.removeItem(VIEW_AS_KEY);
+	} catch {
+		// storage blocked
+	}
 	sheProfile.set(null);
 }
 

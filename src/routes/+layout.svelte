@@ -115,7 +115,7 @@
 		if (path === '/') {
 			return {
 				hero: true,
-				title: 'Engineering safety. Empowering sustainability.',
+				title: 'Engineering Safety. Empowering Sustainability.',
 				subtitle: 'Connecting our people, projects and performance in one integrated workspace.',
 				picker: false
 			};

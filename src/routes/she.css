@@ -98,6 +98,19 @@
 	flex-shrink: 0;
 }
 
+.hse-table-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 10px 16px;
+	margin-bottom: 14px;
+}
+
+.hse-table-head > .hse-card-title {
+	margin: 0;
+}
+
 .hse-grid-2 {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));

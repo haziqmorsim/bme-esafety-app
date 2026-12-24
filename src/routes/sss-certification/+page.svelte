@@ -45,7 +45,7 @@
 	let draft = $state(null);
 	let saving = $state(false);
 
-	const blank = () => ({ id: null, profileId: '', name: '', employee: '', type: 'SSS', registration: '', certExpiry: '', cidbExpiry: '' });
+	const blank = () => ({ id: null, profileId: '', name: '', employee: '', type: 'SSS', registration: '', certExpiry: '', cidbExpiry: '', contractStart: '', contractEnd: '' });
 
 	async function save(event) {
 		event.preventDefault();
@@ -55,6 +55,9 @@
 		const id = draft.employee.trim().toLowerCase();
 		if (id !== 'outsource' && $certifications.some((c) => c.id !== draft.id && c.employee.trim().toLowerCase() === id)) {
 			return flagInvalid('#cert-employee', 'Employee ID already exists.');
+		}
+		if (draft.contractStart && draft.contractEnd && draft.contractEnd < draft.contractStart) {
+			return flagInvalid('#cert-contract-end', 'The contract end date must be after the start date.');
 		}
 		saving = true;
 		try {
@@ -91,7 +94,9 @@
 			['Certification Expiry', 18],
 			['Certification Status', 18],
 			['CIDB Expiry', 14],
-			['CIDB Status', 14]
+			['CIDB Status', 14],
+			['Contract From', 14],
+			['Contract To', 14]
 		].map(([header, width]) => ({ header, key: header, width }));
 		for (const c of rows) {
 			sheet.addRow({
@@ -102,7 +107,9 @@
 				'Certification Expiry': formatDMY(c.certExpiry),
 				'Certification Status': validity(c.certExpiry).label,
 				'CIDB Expiry': formatDMY(c.cidbExpiry),
-				'CIDB Status': validity(c.cidbExpiry).label
+				'CIDB Status': validity(c.cidbExpiry).label,
+				'Contract From': formatDMY(c.contractStart),
+				'Contract To': formatDMY(c.contractEnd)
 			});
 		}
 		const head = sheet.getRow(1);
@@ -127,7 +134,7 @@
 		<div class="hse-table-wrap">
 			<table class="hse-table">
 				<thead>
-					<tr><th>Employee / ID</th><th>Registration Number</th><th>Certification Expiry</th><th>Certification Status</th><th>CIDB expiry</th><th>CIDB status</th><th>Actions</th></tr>
+					<tr><th>Employee / ID</th><th>Registration Number</th><th>Certification Expiry</th><th>Certification Status</th><th>CIDB Expiry</th><th>CIDB Status</th><th>Employment Contract</th><th>Actions</th></tr>
 				</thead>
 				<tbody>
 					{#each pageSlice(rows, page, 20) as c (c.id)}
@@ -140,13 +147,14 @@
 							<td><span class="badge {cv.tone}">{cv.label}</span></td>
 							<td class="nowrap">{formatDMY(c.cidbExpiry) || '—'}</td>
 							<td><span class="badge {iv.tone}">{iv.label}</span></td>
+							<td class="nowrap">{c.contractStart || c.contractEnd ? `${formatDMY(c.contractStart) || '—'} – ${formatDMY(c.contractEnd) || '—'}` : '—'}</td>
 							<td class="actions">
 								<button type="button" class="hse-btn navy sm" onclick={() => (draft = { ...c })}><Pencil size={14} /> Edit</button>
 								<button type="button" class="hse-btn red sm" onclick={() => remove(c)}><Trash2 size={14} /> Delete</button>
 							</td>
 						</tr>
 					{:else}
-						<tr><td colspan="7" class="hse-empty">{$certState === 'loading' ? 'Loading…' : 'No profiles in the register yet.'}</td></tr>
+						<tr><td colspan="8" class="hse-empty">{$certState === 'loading' ? 'Loading…' : 'No profiles in the register yet.'}</td></tr>
 					{/each}
 				</tbody>
 			</table>
@@ -162,11 +170,11 @@
 	{#if draft}
 		<form id="cert-form" class="hse-grid2" onsubmit={save} use:validation>
 			<label class="hse-field"><span class="req">Employee Name</span><input id="cert-name" bind:value={draft.name} required list="cert-users" data-label="Employee Name" /></label>
-			<label class="hse-field"><span class="req">Employee / contractor ID</span><input id="cert-employee" bind:value={draft.employee} required data-label="Employee / contractor ID" placeholder="e.g. BM00710 or Outsource" /></label>
+			<label class="hse-field"><span class="req">Employee / Contractor ID</span><input id="cert-employee" bind:value={draft.employee} required data-label="Employee / contractor ID" placeholder="e.g. BM00710 or Outsource" /></label>
 			<label class="hse-field"><span>Certification Type</span>
 				<select bind:value={draft.type}>{#each CERT_TYPES as t (t)}<option value={t}>{t}</option>{/each}</select>
 			</label>
-			<label class="hse-field"><span>Linked app user (for the dashboard card)</span>
+			<label class="hse-field"><span>Linked App User (for the Dashboard Card)</span>
 				<select bind:value={draft.profileId}>
 					<option value="">Match by name</option>
 					{#each users as u (u.id)}<option value={u.id}>{u.name}</option>{/each}
@@ -174,7 +182,12 @@
 			</label>
 			<label class="hse-field"><span>{draft.type} Registration Number</span><input bind:value={draft.registration} /></label>
 			<label class="hse-field"><span>{draft.type} Validity</span><DateInput bind:value={draft.certExpiry} /></label>
-			<label class="hse-field"><span>CIDB validity</span><DateInput bind:value={draft.cidbExpiry} /></label>
+			<label class="hse-field"><span>CIDB Validity</span><DateInput bind:value={draft.cidbExpiry} /></label>
+			<fieldset class="contract">
+				<legend>Employment Contract Date</legend>
+				<label class="hse-field"><span>From</span><DateInput id="cert-contract-start" bind:value={draft.contractStart} /></label>
+				<label class="hse-field"><span>To</span><DateInput id="cert-contract-end" bind:value={draft.contractEnd} min={draft.contractStart || undefined} /></label>
+			</fieldset>
 			<datalist id="cert-users">{#each users as u (u.id)}<option value={u.name}></option>{/each}</datalist>
 		</form>
 	{/if}
@@ -258,6 +271,31 @@
 
 	:global(:root[data-theme='dark']) .badge.bad {
 		color: #f87171;
+	}
+
+	.contract {
+		display: grid;
+		grid-column: 1 / -1;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 12px;
+		min-width: 0;
+		margin: 0;
+		padding: 12px 14px 14px;
+		border: 1px solid var(--line-soft);
+		border-radius: 12px;
+	}
+
+	.contract legend {
+		padding: 0 6px;
+		color: var(--heading);
+		font-size: 13px;
+		font-weight: 700;
+	}
+
+	@media (max-width: 480px) {
+		.contract {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 
 	.export-row {

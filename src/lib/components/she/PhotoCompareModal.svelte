@@ -82,8 +82,8 @@
 	const scores = $derived(
 		check
 			? [
-					{ label: 'Overall similarity', value: check.score, limit: 70 },
-					{ label: 'Same photo (re-upload)', value: check.duplicate_score, limit: limits.duplicate * 100 },
+					{ label: 'Overall Similarity', value: check.score, limit: 70 },
+					{ label: 'Same Photo (Re-Upload)', value: check.duplicate_score, limit: limits.duplicate * 100 },
 					{ label: 'Background', value: check.background_score, limit: limits.background * 100, none: 'Not enough background visible' },
 					{ label: 'Clothing', value: check.clothing_score, limit: limits.clothing * 100, none: 'No people detected in one photo' }
 				]
@@ -121,7 +121,7 @@
 
 <Modal open={open && Boolean(check)} size="xl" {busy} {onclose} ariaLabel="Similar photo check">
 	{#snippet header()}
-		<h2 class="m-title"><TriangleAlert size={20} /> Similar photo detected</h2>
+		<h2 class="m-title"><TriangleAlert size={20} /> Similar Photo Detected</h2>
 		{#if check}
 			<p class="m-sub">
 				{VERDICT_LABELS[check.verdict] ?? check.verdict} · {check.score ?? '-'}% similar · checked {formatDMYTime(check.checked_at)}
@@ -148,7 +148,7 @@
 
 		{#if view === 'side'}
 			<div class="pair">
-				{#each [{ side: 'a', title: 'New submission', url: urlA, failed: failedA, date: check.record_date, by: check.created_by_name, where: place(check.site, check.area) }, { side: 'b', title: 'Earlier submission', url: urlB, failed: failedB, date: check.compared_date, by: check.compared_by_name, where: place(details.compared_site, details.compared_area) }] as p (p.side)}
+				{#each [{ side: 'a', title: 'New Submission', url: urlA, failed: failedA, date: check.record_date, by: check.created_by_name, where: place(check.site, check.area) }, { side: 'b', title: 'Earlier Submission', url: urlB, failed: failedB, date: check.compared_date, by: check.compared_by_name, where: place(details.compared_site, details.compared_area) }] as p (p.side)}
 					<figure class="shot">
 						<figcaption>
 							<b>{p.title}</b>
@@ -228,7 +228,7 @@
 
 		{#if canReview}
 			<label class="note">
-				<span>Review note (optional)</span>
+				<span>Review Note (Optional)</span>
 				<textarea rows="2" maxlength="500" bind:value={note} placeholder="e.g. Same group photo as yesterday; asked the supervisor to resubmit."></textarea>
 			</label>
 		{/if}

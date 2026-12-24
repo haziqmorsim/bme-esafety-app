@@ -19,12 +19,15 @@ export function fromCertRow(r) {
         registration: r.registration_no ?? '',
         certExpiry: r.cert_expiry ?? '',
         cidbExpiry: r.cidb_expiry ?? '',
+        contractStart: r.contract_start ?? '',
+        contractEnd: r.contract_end ?? '',
+        hasContract: 'contract_start' in r,
         updatedAt: r.updated_at ?? r.created_at
     };
 }
 
 export function toCertRow(c) {
-    return {
+    const row = {
         profile_id: c.profileId || null,
         employee_name: c.name.trim(),
         employee_id: c.employee.trim(),
@@ -34,6 +37,11 @@ export function toCertRow(c) {
         cidb_expiry: c.cidbExpiry || null,
         updated_at: new Date().toISOString()
     };
+    if (c.hasContract || c.contractStart || c.contractEnd) {
+        row.contract_start = c.contractStart || null;
+        row.contract_end = c.contractEnd || null;
+    }
+    return row;
 }
 
 export async function loadCertifications({ force = false } = {}) {
@@ -66,6 +74,9 @@ export async function saveCertification(cert) {
         : supabase.from('hse_certifications').insert(row).select('*');
     const { data, error } = await query;
     if (error) {
+        if (/contract_(start|end)/.test(error.message ?? '')) {
+            throw new Error('The Employment Contract Date fields are not set up yet. Run she_v4_migration.sql in the Supabase SQL Editor.');
+        }
         if (/duplicate|unique/i.test(error.message)) throw new Error('Employee ID already exists.');
         throw new Error(friendlyError(error));
     }
@@ -121,6 +132,17 @@ export function validity(expiry, now = new Date()) {
         tone: 'ok',
         days
     };
+}
+
+export function findSssCertification(list, name, profile) {
+    const wanted = String(name ?? '').trim().toLowerCase();
+    if (!wanted) return null;
+    const sss = list.filter((c) => c.type === 'SSS');
+    return (
+        sss.find((c) => c.name.trim().toLowerCase() === wanted) ??
+        (String(profile?.name ?? '').trim().toLowerCase() === wanted ? sss.find((c) => c.profileId === profile.id) : null) ??
+        null
+    );
 }
 
 export function findOwnCertification(list, profile, type) {

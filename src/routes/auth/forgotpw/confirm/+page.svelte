@@ -11,7 +11,7 @@
 		<span class="done-icon">
 			<img src="/icons/confirm.png" alt="" />
 		</span>
-		<h1 class="auth-title">Check your e-mail</h1>
+		<h1 class="auth-title">Check Your E-mail</h1>
 		<p class="auth-sub">We sent a link to reset your password. It can take a minute to arrive.</p>
 		<p class="back"><a href="/signin">Back to sign in</a></p>
 	</div>

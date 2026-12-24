@@ -11,7 +11,7 @@
 		<span class="done-icon">
 			<img src="/icons/confirm.png" alt="" />
 		</span>
-		<h1 class="auth-title">Account created</h1>
+		<h1 class="auth-title">Account Created</h1>
 		<p class="auth-sub">Check your e-mail and follow the link to confirm your account before signing in.</p>
 		<p class="back"><a href="/signin">Back to sign in</a></p>
 	</div>

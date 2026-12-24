@@ -59,7 +59,7 @@
 		{ k: 'date', l: 'Date', t: 'date' },
 		{ k: 'time', l: 'Time', t: 'time' },
 		{ k: 'topic', l: 'Topic', placeholder: 'e.g. Hot work safety' },
-		{ k: 'supervisor', l: 'Conducted by' },
+		{ k: 'supervisor', l: 'Conducted By' },
 		{ k: 'attendees', l: 'Attendees', t: 'number', min: 1, step: 1 }
 	];
 	const blankTbm = () => ({ date: mytToday(), time: '08:00', topic: '', supervisor: $sheProfile?.name ?? '', attendees: '' });
@@ -212,7 +212,7 @@
 			<FieldGrid fields={TBM_FIELDS} bind:values={tbm} idPrefix="tbm" />
 			<PhotoPicker bind:value={files} required />
 			<button class="hse-btn navy lg block" disabled={savingTbm || !canSubmit}>
-				<Send size={17} /> {savingTbm ? 'Submitting…' : 'Submit Entry'}
+				<Send size={17} /> {savingTbm ? 'Submitting…' : 'Submit Toolbox Meeting'}
 			</button>
 		</form>
 
@@ -227,7 +227,7 @@
 				{ key: 'time', label: 'Time' },
 				{ key: 'topic', label: 'Topic', clip: true },
 				{ key: 'site', label: 'Project', sub: (r) => r.location || r.area },
-				{ key: 'supervisor', label: 'Conducted by' },
+				{ key: 'supervisor', label: 'Conducted By' },
 				{ key: 'attendees', label: 'Attendees', type: 'num' },
 				{ key: 'photos', label: 'Attachment(s)', type: 'photo' }
 			]}
@@ -254,12 +254,12 @@
 			{#if !editing}<SubmitTarget bind:area={mhArea} />{/if}
 			<div class="mh-top">
 				<label class="hse-field">
-					<span class="req">Reporting date</span>
+					<span class="req">Reporting Date</span>
 					<DateInput id="mh-date" bind:value={mhDate} required disabled={Boolean(editing)} />
 				</label>
 				<div class="set-all">
 					<label class="hse-field">
-						<span>Set all hours</span>
+						<span>Set All Hours</span>
 						<input type="number" min="0" max="24" step="any" bind:value={allHours} data-no-validate />
 					</label>
 					<button
@@ -277,7 +277,7 @@
 
 			<div class="hse-table-wrap">
 				<table class="hse-table mh-table">
-					<thead><tr><th>Designation</th><th>Heads</th><th>Hours/person</th><th>Manhours</th><th>Remarks</th></tr></thead>
+					<thead><tr><th>Designation</th><th>Heads</th><th>Hours/Person</th><th>Manhours</th><th>Remarks</th></tr></thead>
 					<tbody>
 						{#each mhRows as r, i (i)}
 							<tr>
@@ -312,7 +312,7 @@
 			</div>
 
 			<button class="hse-btn navy lg block" disabled={savingMh || !canSubmit}>
-				<Send size={17} /> {savingMh ? 'Saving…' : editing ? 'Save Correction' : 'Submit Daily Entry'}
+				<Send size={17} /> {savingMh ? 'Saving…' : editing ? 'Save Correction' : 'Submit Manhours & Manpower'}
 			</button>
 			{#if editing}<button type="button" class="hse-btn ghost block" onclick={resetMh}>Cancel Edit</button>{/if}
 		</form>
@@ -334,7 +334,7 @@
 				{ key: 'site', label: 'Project / Area', sub: (r) => r.area },
 				{ key: 'heads', label: 'Manpower', type: 'num' },
 				{ key: 'total', label: 'Manhours', type: 'num' },
-				{ key: 'by', label: 'Submitted by' }
+				{ key: 'by', label: 'Submitted By' }
 			]}
 		>
 			{#snippet actions(r)}

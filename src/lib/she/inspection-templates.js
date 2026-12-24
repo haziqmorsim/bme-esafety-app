@@ -155,29 +155,29 @@ export const MACHINERY = {
 		"Side Mirror (Left & Right)",
 		"Signal Light (if any)"
 	],
-	"Mobile Crane (Daily by Crane Operator)": [
-		"Crane body and structure free from visible damage or cracks",
-		"No damage in tire (bolts, crack, cuts, air pressure & etc)",
-		"Lamp - head, tail, fog, mars light well function",
-		"Side mirror (check for visibility and repair)",
-		"Wind screen (check for cracks, chips and visibility)",
-		"Boom condition (free from damage, crack, jamming & etc)",
-		"Wire rope free from damage",
-		"Hook free from cracks and deformation. Safety latch functioning properly",
-		"Outrigger with spreader mat / steel plate / timber in good and working condition",
-		"Sheaves, pulleys and drum in good condition",
-		"Hydraulic motor, cylinder, pipe not worn, damaged or leaking",
-		"Engine oil, hydraulic oil, diesel oil & radiator coolant level",
-		"No loose or missing bolts and pins",
-		"Switch limit and Anti-two block (ATB) in good condition",
-		"Load Moment Indicator (LMI) in good condition",
-		"Front, reverse and swing horn",
-		"Safe Work Limit (SWL) marked",
-		"Safe working area and exclusion zone established",
-		"Fire extinguisher in operator cabin",
-		"Weather and wind conditions suitable for lifting",
-		"Display Load chart & Operator Competency"
-	],
+	// "Mobile Crane (Daily by Crane Operator)": [
+	// 	"Crane body and structure free from visible damage or cracks",
+	// 	"No damage in tire (bolts, crack, cuts, air pressure & etc)",
+	// 	"Lamp - head, tail, fog, mars light well function",
+	// 	"Side mirror (check for visibility and repair)",
+	// 	"Wind screen (check for cracks, chips and visibility)",
+	// 	"Boom condition (free from damage, crack, jamming & etc)",
+	// 	"Wire rope free from damage",
+	// 	"Hook free from cracks and deformation. Safety latch functioning properly",
+	// 	"Outrigger with spreader mat / steel plate / timber in good and working condition",
+	// 	"Sheaves, pulleys and drum in good condition",
+	// 	"Hydraulic motor, cylinder, pipe not worn, damaged or leaking",
+	// 	"Engine oil, hydraulic oil, diesel oil & radiator coolant level",
+	// 	"No loose or missing bolts and pins",
+	// 	"Switch limit and Anti-two block (ATB) in good condition",
+	// 	"Load Moment Indicator (LMI) in good condition",
+	// 	"Front, reverse and swing horn",
+	// 	"Safe Work Limit (SWL) marked",
+	// 	"Safe working area and exclusion zone established",
+	// 	"Fire extinguisher in operator cabin",
+	// 	"Weather and wind conditions suitable for lifting",
+	// 	"Display Load chart & Operator Competency"
+	// ],
 	"Mobile Crane (by Site / Safety Personnel)": [
 		"Crane body and structure free from visible damage or cracks",
 		"No damage in tire (bolts, crack, cuts, air pressure & etc)",
@@ -494,10 +494,10 @@ export const SIGN_ROLES = {
 		['Inspected by', 'Skylift Operator'],
 		['Verified by', 'SSS / Project Engineer']
 	],
-	'Mobile Crane (Daily by Crane Operator)': [
-		['Inspected by', 'Crane Operator'],
-		['Verified by', 'SSS / Project Engineer']
-	],
+	// 'Mobile Crane (Daily by Crane Operator)': [
+	// 	['Inspected by', 'Crane Operator'],
+	// 	['Verified by', 'SSS / Project Engineer']
+	// ],
 	'Mobile Crane (by Site / Safety Personnel)': [
 		['Inspected by', 'Site Safety Supervisor (SSS)'],
 		['Verified by', 'Project Engineer'],
@@ -512,6 +512,19 @@ export const SIGN_ROLES = {
 export const TAGGING_PDF = {
 	'Fire Extinguisher': '/templates/checklists/fire-extinguisher-tagging.pdf',
 	'Portable Emergency Eyewash': '/templates/checklists/portable-emergency-eyewash-tagging.pdf'
+};
+
+export const UNIT_TYPES = {
+	'Full Body Harness': 'Model',
+	'Chain Pully Block': 'Model',
+	'Cutting Machine': 'Model',
+	'Electric Breaker': 'Model',
+	'Electric Grinder': 'Model',
+	'Fire Extinguisher': 'Area',
+	'Gas Cutting Multiple Set': 'Area',
+	'Gas Cutting Set': 'Area',
+	'Webbing Sling': 'Type',
+	'Welding Set': 'Model'
 };
 
 export const groupOf = (cat) => Object.keys(INSPECTION_GROUPS).find((g) => INSPECTION_GROUPS[g].includes(cat)) ?? '';

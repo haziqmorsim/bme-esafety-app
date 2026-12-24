@@ -140,15 +140,15 @@
 			</div>
 
 			<div class="kpis">
-				<div class="hse-card kpi"><span>Unique sites assessed</span><b data-kpi="sites">{data.sites.length}</b><small>sites</small></div>
-				<div class="hse-card kpi"><span>Total audit records</span><b data-kpi="audits">{data.audits}</b><small>audits</small></div>
+				<div class="hse-card kpi"><span>Unique Sites Assessed</span><b data-kpi="sites">{data.sites.length}</b><small>sites</small></div>
+				<div class="hse-card kpi"><span>Total Audit Records</span><b data-kpi="audits">{data.audits}</b><small>audits</small></div>
 				<div class="hse-card kpi">
-					<span>Overall average score</span>
+					<span>Overall Average Score</span>
 					<b data-kpi="overall">{pct(data.overall, 1)}</b>
 					<small>{#if data.overall != null}{@render tag(data.overall)} {LEVELS[levelOf(data.overall) - 1]}{:else}No score yet{/if}</small>
 				</div>
-				<div class="hse-card kpi"><span>Sites below {TARGET}%</span><b data-kpi="below">{data.belowTarget}</b><small>require attention</small></div>
-				<div class="hse-card kpi"><span>Total findings</span><b data-kpi="findings">{data.totalFindings}</b><small>Partial/No</small></div>
+				<div class="hse-card kpi"><span>Sites Below {TARGET}%</span><b data-kpi="below">{data.belowTarget}</b><small>require attention</small></div>
+				<div class="hse-card kpi"><span>Total Findings</span><b data-kpi="findings">{data.totalFindings}</b><small>Partial/No</small></div>
 			</div>
 
 			{#if !data.audits}
@@ -156,7 +156,7 @@
 			{:else}
 				<div class="panels two">
 					<div class="hse-card">
-						<h3>Monthly trend (vs {TARGET}% target)</h3>
+						<h3>Monthly Trend (vs {TARGET}% Target)</h3>
 						<svg viewBox="0 0 420 214" role="img" aria-label="Average audit score by month">
 							{#each gridLines as v (v)}
 								<text x="0" y={y(v) + 4}>{v}</text>
@@ -172,7 +172,7 @@
 						</svg>
 					</div>
 					<div class="hse-card">
-						<h3>Top items needing focus (total findings)</h3>
+						<h3>Top Items Needing Focus (Total Findings)</h3>
 						{#each data.top as t (t.label)}
 							{@render bar(t.label, t.count, maxFinding, 'focus', t.count)}
 						{:else}
@@ -183,19 +183,19 @@
 
 				<div class="panels">
 					<div class="hse-card">
-						<h3>Performance level distribution (by site)</h3>
+						<h3>Performance Level Distribution (By Site)</h3>
 						{#each data.levels as n, i (i)}
 							{@render bar(`L${i + 1} ${LEVELS[i]}`, n, maxLevel, `l${i + 1}`, n)}
 						{/each}
 					</div>
 					<div class="hse-card">
-						<h3>Department comparison</h3>
+						<h3>Department Comparison</h3>
 						{#each data.departments as d (d.label)}
 							{@render bar(d.label, d.score, 100, `l${levelOf(d.score)}`, pct(d.score))}
 						{/each}
 					</div>
 					<div class="hse-card">
-						<h3>Quarterly performance</h3>
+						<h3>Quarterly Performance</h3>
 						{#each data.quarters as q (q.label)}
 							{@render bar(`${q.label} · L${levelOf(q.score)}`, q.score, 100, `l${levelOf(q.score)}`, pct(q.score))}
 						{/each}
@@ -203,7 +203,7 @@
 				</div>
 
 				<div class="hse-card">
-					<h3>Project tracker</h3>
+					<h3>Project Tracker</h3>
 					<p class="hse-hint">Select a project to drill down. Select it again to show all.</p>
 					<div class="scroller">
 						<table>

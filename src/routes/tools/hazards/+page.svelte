@@ -164,7 +164,7 @@
 
 	<section class="hse-card accent">
 		{#if !review}
-			<h2 class="hse-card-title"><TriangleAlert size={18} /> Submit a new hazard or SHE suggestion</h2>
+			<h2 class="hse-card-title"><TriangleAlert size={18} /> Submit a New Hazard or SHE Suggestion</h2>
 			<div class="hse-fields one">
 				<label class="hse-field"><span>Type</span>
 					<select bind:value={kind}><option value="hazard">Hazard</option><option value="suggestion">SHE Suggestion</option></select>
@@ -183,15 +183,15 @@
 			</div>
 		{:else}
 			<div transition:slide={{ duration: 240 }}>
-				<h2 class="hse-card-title"><Sparkles size={18} /> Review AI analysis – edit before submitting</h2>
+				<h2 class="hse-card-title"><Sparkles size={18} /> Review AI Analysis – Edit Before Submitting</h2>
 				<div class="hse-fields">
 					<label class="hse-field wide"><span class="req">Title</span><input id="haz-title" bind:value={review.title} /></label>
 					<label class="hse-field"><span>Category</span>
 						<select bind:value={review.category}>{#each HAZARD_CATEGORIES as c (c)}<option value={c}>{c}</option>{/each}</select>
 					</label>
 					<label class="hse-field"><span>Activity</span><input bind:value={review.activity} /></label>
-					<label class="hse-field wide"><span>Potential consequence</span><input bind:value={review.consequence} /></label>
-					<label class="hse-field wide"><span>Controls (one per line)</span><textarea rows="5" bind:value={review.controlsText}></textarea></label>
+					<label class="hse-field wide"><span>Potential Consequence</span><input bind:value={review.consequence} /></label>
+					<label class="hse-field wide"><span>Controls (One per Line)</span><textarea rows="5" bind:value={review.controlsText}></textarea></label>
 				</div>
 				<p class="info">
 					<b>Similar existing records:</b>
@@ -264,7 +264,7 @@
 
 <Modal open={Boolean(rejecting)} title="Reject hazard" size="sm" busy={busy} onclose={() => (rejecting = null)}>
 	<p class="reject-title">{rejecting?.title}</p>
-	<label class="hse-field"><span>Reason for rejection (optional)</span><textarea rows="3" bind:value={reason}></textarea></label>
+	<label class="hse-field"><span>Reason for Rejection (Optional)</span><textarea rows="3" bind:value={reason}></textarea></label>
 	{#snippet footer()}
 		<button type="button" class="hse-btn ghost" onclick={() => (rejecting = null)} disabled={busy}>Cancel</button>
 		<button type="button" class="hse-btn red" onclick={confirmReject} disabled={busy}>{busy ? 'Saving…' : 'Reject'}</button>

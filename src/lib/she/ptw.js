@@ -15,6 +15,8 @@ export const LIFTING_DOCS = ['pmaDocument', 'competencyDocument', 'maintenanceRe
 export const HEAVY_LIFT_DOCS = ['liftingPlan', 'craneLogbook', 'craneLoadChart'];
 export const CONFINED_DOCS = ['agt', 'aesp', 'gastest', 'ventilation'];
 
+export const PTW_VALID_DAYS = 7;
+
 export const PENDING_PE = 'Pending Project Engineer';
 export const PENDING_SSS = 'Pending SSS Verification';
 export const REJECTED_SSS = 'Rejected by SSS';

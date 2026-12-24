@@ -428,18 +428,18 @@
 		{#if loadError}<p class="hse-notice danger">{loadError}</p>{/if}
 
 		<div class="filters">
-			<label class="hse-field"><span>Headcount category</span>
+			<label class="hse-field"><span>Headcount Category</span>
 				<select value={book === 0 ? 'group' : 'international'} disabled={groupOpen} onchange={(e) => choose(e.currentTarget.value === 'group' ? 0 : 1)}>
 					<option value="group">Group Headcount</option>
 					<option value="international">International Headcount</option>
 				</select>
 			</label>
-			<label class="hse-field"><span>Report type</span>
+			<label class="hse-field"><span>Report Type</span>
 				<select value={book} disabled={groupOpen} onchange={(e) => choose(Number(e.currentTarget.value))}>
 					{#each book === 0 ? [[0, 'OSH Stat & Accident']] : [[1, 'Contractor Headcount Summary'], [2, 'Average Workers by Project']] as [v, l] (v)}<option value={v}>{l}</option>{/each}
 				</select>
 			</label>
-			<label class="hse-field"><span>Worksheet / reporting period</span>
+			<label class="hse-field"><span>Worksheet / Reporting Period</span>
 				<select value={sn} disabled={groupOpen} onchange={(e) => { sheet = e.currentTarget.value; page = 0; entry = null; }}>
 					{#each names as name (name)}<option value={name}>{name}</option>{/each}
 				</select>
@@ -462,7 +462,7 @@
 	{:else if isStats}
 		<section class="hse-card">
 			<h3 class="hse-card-title">Reporting Details</h3>
-			<label class="hse-field month"><span>Reporting month</span>
+			<label class="hse-field month"><span>Reporting Month</span>
 				<select value={idx} disabled={groupOpen} onchange={(e) => (page = Number(e.currentTarget.value))}>
 					{#each dates as c (c)}<option value={c}>{monthLabel(c)}</option>{/each}
 				</select>
@@ -505,7 +505,7 @@
 		{/if}
 	{:else if isSummary}
 		<section class="hse-card">
-			<label class="hse-field month"><span>Reporting month</span>
+			<label class="hse-field month"><span>Reporting Month</span>
 				<select value={idx} onchange={(e) => (page = Number(e.currentTarget.value))}>
 					{#each dates as r (r)}<option value={r}>{monthLabel(r)}</option>{/each}
 				</select>
@@ -513,7 +513,7 @@
 			{#if idx != null}
 				{@const total = (c) => [0, 1, 2].reduce((s, i) => s + (Number(read(idx, c + i * 2)) || 0), 0)}
 				<div class="summary">
-					<div class="sum-head" aria-hidden="true"><span>Project type</span><span>Local workers</span><span>International workers</span><span>Total</span></div>
+					<div class="sum-head" aria-hidden="true"><span>Project Type</span><span>Local Workers</span><span>International Workers</span><span>Total</span></div>
 					{#each ['Special Project', 'After Sales', 'Project'] as x, i (x)}
 						<div class="sum-row">
 							<b>{x}</b>
@@ -587,7 +587,7 @@
 						</div>
 						{#if !isAvg}
 							<div class="rec-grid">
-								{#each ['Supervisor (OSH-C)', 'Worker (OSH-C)', 'Supervisor (non OSH-C)', 'Worker (non OSH-C)'] as l, i (l)}<span><small>{l}</small>{String(read(r, i + 4))}</span>{/each}
+								{#each ['Supervisor (OSH-C)', 'Worker (OSH-C)', 'Supervisor (Non OSH-C)', 'Worker (Non OSH-C)'] as l, i (l)}<span><small>{l}</small>{String(read(r, i + 4))}</span>{/each}
 							</div>
 						{/if}
 						{#if manager}
@@ -615,7 +615,7 @@
 			{#if groupOpen && manager}
 				<form class="form" onsubmit={(e) => { e.preventDefault(); submitGroup(); }}>
 					<section class="group">
-						<h4>{sn === 'Inc-Acc' ? 'Incident & Accident Details' : 'Non-Compliance Details'} — row {regRow + 1}</h4>
+						<h4>{sn === 'Inc-Acc' ? 'Incident & Accident Details' : 'Non-Compliance Details'} — Row {regRow + 1}</h4>
 						<div class="grid">
 							{#each regCols as c (c)}<label class="hse-field"><span>{String(read(4, c))}</span>{@render cellInput(regRow, c, false, String(read(4, c)))}</label>{/each}
 						</div>
@@ -649,8 +649,8 @@
 			<h3 class="hse-card-title">Headcount Statistics</h3>
 			<p class="hse-hint">Saved / submitted records · {statsBars.metric}</p>
 			<div class="hse-kpis two">
-				<div class="hse-kpi left"><span>Categories / projects</span><b>{statsBars.bars.length}</b></div>
-				<div class="hse-kpi left"><span>Highest reported figure</span><b>{Math.max(0, ...statsBars.bars.map((x) => x.v)).toLocaleString()}</b></div>
+				<div class="hse-kpi left"><span>Categories / Projects</span><b>{statsBars.bars.length}</b></div>
+				<div class="hse-kpi left"><span>Highest Reported Figure</span><b>{Math.max(0, ...statsBars.bars.map((x) => x.v)).toLocaleString()}</b></div>
 			</div>
 			<div class="bars">
 				{#each statsBars.bars as x, i (i)}

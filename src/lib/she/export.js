@@ -4,7 +4,7 @@ import { formatDMY, formatDMYTime, isIsoDate } from '$lib/she/dates';
 
 const SKIP = new Set([
 	'photos', 'observationPhotos', 'rectificationPhotos', 'trainingPhotos', 'attendancePhotos', 'answers', 'items',
-	'createdBy', 'legacy', 'signatures', 'contractorSignature', 'engineerSignature', 'documents'
+	'createdBy', 'legacy', 'signatures', 'contractorSignature', 'engineerSignature', 'documents', 'groupId', 'unitNo'
 ]);
 const MAIN = ['Module', 'ID', 'Date', 'Site', 'Area', 'Status', 'Classification', 'Category', 'Description'];
 
@@ -32,6 +32,7 @@ export function flatten(record) {
 	for (const [k, v] of Object.entries(record)) {
 		if (k.startsWith('_') || SKIP.has(k) || taken.has(k.toLowerCase())) continue;
 		if (v == null || v === '') continue;
+		if (k === 'details' && record.unit) continue;
 		o[k] = text(v);
 	}
 	const photoCount = ['photos', 'observationPhotos', 'rectificationPhotos', 'trainingPhotos', 'attendancePhotos'].reduce((n, k) => n + (record[k]?.length ?? 0), 0);
@@ -145,9 +146,9 @@ button{background:#0876bd;color:#fff;border:0;border-radius:8px;padding:9px 16px
 <button onclick="print()">Print / Save as PDF</button>
 <h1>Boilermech SHE — ${esc(name)}</h1>
 <p>Generated ${esc(formatDMYTime(new Date()))} | ${data.length} record(s)</p>
-<h2>Category chart</h2>
+<h2>Category Chart</h2>
 ${cats.map(([k, n]) => `<div class="row"><span>${esc(k)}</span><div class="bar" style="width:${Math.round((60 * n) / max)}%"></div><b>${n}</b></div>`).join('')}
-<h2>Detailed records</h2>
+<h2>Detailed Records</h2>
 <table><thead><tr>${MAIN.map((k) => `<th>${k}</th>`).join('')}</tr></thead><tbody>
 ${flat.map((r) => `<tr>${MAIN.map((k) => `<td>${esc(String(r[k] ?? '').slice(0, 500))}</td>`).join('')}</tr>`).join('')}
 </tbody></table>

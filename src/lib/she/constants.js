@@ -43,11 +43,8 @@ export const HK_CONDITIONS = ['Satisfactory', 'Needs Improvement', 'Unsatisfacto
 
 export const TRAINING_TOPICS = [
 	'Safety Induction',
-	'CIDB Green Card',
-	'NIOSH Course',
 	'Working at Height',
 	'Confined Space',
-	'Fire Warden',
 	'Electrical'
 ];
 

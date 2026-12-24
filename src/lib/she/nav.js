@@ -33,7 +33,7 @@ import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 import History from '@lucide/svelte/icons/history';
 import CalendarDays from '@lucide/svelte/icons/calendar-days';
 import Rocket from '@lucide/svelte/icons/rocket';
-import UsersRound from '@lucide/svelte/icons/users-round';
+import Toolbox from '@lucide/svelte/icons/toolbox';
 import Ear from '@lucide/svelte/icons/ear';
 import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
 import { can } from '$lib/she/access';
@@ -53,14 +53,14 @@ export const NAV = [
 	{
 		href: '/she/tbm',
 		label: 'Toolbox Meeting',
-		icon: Users,
+		icon: Toolbox,
 		deadline: 'tbm',
 		keywords: ['toolbox', 'tbm', 'tool box', 'manhour', 'manpower', 'mesyuarat', 'taklimat'],
 		children: [
 			{ href: '/she/ptw', label: 'Permit To Work (PTW)', icon: FileBadge, keywords: ['permit', 'ptw', 'permit to work', 'permit kerja', 'sss verification', 'closure'] }
 		]
 	},
-	{ href: '/she/headcounts', label: 'Headcounts', icon: UsersRound, need: 'manager', keywords: ['headcount', 'headcounts', 'osh stat', 'accident statistics', 'contractor headcount', 'average workers', 'manpower summary', 'esg'] },
+	{ href: '/she/headcounts', label: 'Headcounts', icon: Users, need: 'manager', keywords: ['headcount', 'headcounts', 'osh stat', 'accident statistics', 'contractor headcount', 'average workers', 'manpower summary', 'esg'] },
 	{ href: '/she/ppe', label: 'Weekly PPE Checklist', icon: HardHat, deadline: 'ppe', keywords: ['ppe', 'personal protective', 'helmet', 'harness', 'weekly ppe', 'kelengkapan'] },
 	{ href: '/she/hkp', label: 'Housekeeping Inspection', icon: BrushCleaning, deadline: 'hkp', keywords: ['hkp', 'housekeeping', 'kebersihan', 'kemas'] },
 	{ href: '/she/calendar-view', label: 'Calendar View', icon: CalendarDays, keywords: ['calendar', 'calendar view', 'working day', 'working days', 'submission status', 'holiday', 'holidays', 'kalendar', 'hari bekerja', 'cuti'] },

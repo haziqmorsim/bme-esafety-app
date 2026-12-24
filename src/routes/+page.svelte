@@ -60,14 +60,14 @@
 	const hazIn = $derived(within(haz));
 
 	const kpis = $derived([
-		{ label: 'Total incidents', value: incIn.length },
-		{ label: 'Near misses', value: incIn.filter((r) => r.cls === 'Near Miss').length },
+		{ label: 'Total Incidents', value: incIn.length },
+		{ label: 'Near Misses', value: incIn.filter((r) => r.cls === 'Near Miss').length },
 		{ label: 'Total UAUC', value: within(uauc).length },
-		{ label: 'Hazards submitted', value: hazIn.filter((h) => h.kind === 'hazard').length },
-		{ label: 'Pending hazard approvals', value: hazIn.filter((h) => h.status === 'Pending SHE Review').length, tone: 'alert' },
-		{ label: 'SHE suggestions', value: hazIn.filter((h) => h.kind === 'suggestion').length },
-		{ label: 'Open corrective actions', value: within(actions).length, tone: 'alert' },
-		{ label: 'Overdue actions', value: within(overdue).length, tone: 'danger' }
+		{ label: 'Hazards Submitted', value: hazIn.filter((h) => h.kind === 'hazard').length },
+		{ label: 'Pending Hazard Approvals', value: hazIn.filter((h) => h.status === 'Pending SHE Review').length, tone: 'alert' },
+		{ label: 'SHE Suggestions', value: hazIn.filter((h) => h.kind === 'suggestion').length },
+		{ label: 'Open Corrective Actions', value: within(actions).length, tone: 'alert' },
+		{ label: 'Overdue Actions', value: within(overdue).length, tone: 'danger' }
 	]);
 
 	const errors = $derived(KEYS.map((k) => $loadErrors[k]).filter(Boolean));
@@ -126,7 +126,7 @@
 			{/if}
 		</section>
 		<section class="hse-card" style="--i:2">
-			<h2 class="hse-card-title"><ChartBar size={18} /> Top Recurring Hazards (by category)</h2>
+			<h2 class="hse-card-title"><ChartBar size={18} /> Top Recurring Hazards (By Category)</h2>
 			{#if insights.categories.length}
 				<ChartBox build={(P) => hazardCategoryChart(insights.categories, P)} height={240} label="Top hazard categories" />
 			{:else}
@@ -140,13 +140,13 @@
 		<section class="hse-card insights" style="--i:3">
 			<h2 class="hse-card-title"><Lightbulb size={18} /> Knowledge Insights</h2>
 			<dl>
-				<dt>Repeated hazards</dt>
+				<dt>Repeated Hazards</dt>
 				<dd>{insights.repeated.length ? insights.repeated.map((r) => `${r[0]} ×${r[1]}`).join('; ') : '-'}</dd>
-				<dt>Recurring unsafe acts / conditions</dt>
+				<dt>Recurring Unsafe Acts / Conditions</dt>
 				<dd>{insights.unsafe.length ? insights.unsafe.map((r) => `${r[0]} ×${r[1]}`).join('; ') : '-'}</dd>
-				<dt>Common incident causes</dt>
+				<dt>Common Incident Causes</dt>
 				<dd>{insights.causes.length ? insights.causes.map((r) => `${r[0]} ×${r[1]}`).join(', ') : '-'}</dd>
-				<dt>Frequently recommended controls</dt>
+				<dt>Frequently Recommended Controls</dt>
 				<dd>{insights.controls.length ? insights.controls.map((r) => `${r[0]} ×${r[1]}`).join('; ') : '-'}</dd>
 			</dl>
 		</section>

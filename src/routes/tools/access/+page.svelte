@@ -11,8 +11,8 @@
 	import Save from '@lucide/svelte/icons/save';
 	import { requireUser } from '$lib/auth-guard';
 	import { appSettings, saveSettings, validateLocations, LOCATION_NAME_MAX } from '$lib/settings';
-	import { sheProfile, SHE_ROLES, loadSheProfile, displayName } from '$lib/she/context';
-	import { fromStored, toStored } from '$lib/she/stored-values';
+	import { sheProfile, SHE_ROLES, DEVELOPER, roleOf, loadSheProfile, displayName } from '$lib/she/context';
+	import { toStored } from '$lib/she/stored-values';
 	import { hasAdminDepartment } from '$lib/admin';
 	import { logAudit, friendlyError } from '$lib/she/data';
 	import { toast } from '$lib/stores/toast';
@@ -79,18 +79,23 @@
 	let open = $state(null);
 	let saving = $state(null);
 
+	const USER_COLUMNS = 'id, email, first_name, last_name, nickname, department, position, hse_role, hse_sites, hse_areas';
+	let developerReady = true;
+
 	async function loadUsers() {
 		loadingUsers = true;
-		const { data, error } = await supabase
-			.from('profiles')
-			.select('id, email, first_name, last_name, nickname, department, position, hse_role, hse_sites, hse_areas')
-			.order('first_name', { ascending: true });
+		const fetchUsers = (columns) => supabase.from('profiles').select(columns).order('first_name', { ascending: true });
+		let { data, error } = await fetchUsers(`${USER_COLUMNS}, is_developer`);
+		if (error && /is_developer/.test(error.message ?? '')) {
+			developerReady = false;
+			({ data, error } = await fetchUsers(USER_COLUMNS));
+		}
 		usersError = error ? friendlyError(error) : '';
 		users = (data ?? []).map((u) => ({
 			...u,
 			name: displayName(u, u.email ?? 'User'),
 			adminDept: hasAdminDepartment(u.department),
-			draft: { role: fromStored(u.hse_role ?? 'Submitter'), sites: [...(u.hse_sites ?? [])], areas: [...(u.hse_areas ?? [])] }
+			draft: { role: roleOf(u), sites: [...(u.hse_sites ?? [])], areas: [...(u.hse_areas ?? [])] }
 		}));
 		loadingUsers = false;
 	}
@@ -100,7 +105,7 @@
 	);
 
 	const dirty = (u) =>
-		u.draft.role !== fromStored(u.hse_role ?? 'Submitter') ||
+		u.draft.role !== roleOf(u) ||
 		JSON.stringify(u.draft.sites) !== JSON.stringify(u.hse_sites ?? []) ||
 		JSON.stringify(u.draft.areas) !== JSON.stringify(u.hse_areas ?? []);
 
@@ -111,11 +116,16 @@
 	async function saveUser(u) {
 		saving = u.id;
 		try {
-			const patch = { hse_role: toStored(u.draft.role), hse_sites: u.draft.sites, hse_areas: u.draft.areas };
+			const developer = u.draft.role === DEVELOPER;
+			if (developer && !developerReady) {
+				throw new Error('The Developer role is not set up yet. Run she_v4_migration.sql in the Supabase SQL Editor.');
+			}
+			const patch = { hse_role: toStored(developer ? 'SHE Admin' : u.draft.role), hse_sites: u.draft.sites, hse_areas: u.draft.areas };
+			if (developerReady) patch.is_developer = developer;
 			const { data, error } = await supabase.from('profiles').update(patch).eq('id', u.id).select('id');
 			if (error) throw error;
 			if (!data?.length) throw new Error('The user was not updated. You may not have permission.');
-			Object.assign(u, { hse_role: patch.hse_role, hse_sites: [...patch.hse_sites], hse_areas: [...patch.hse_areas] });
+			Object.assign(u, { hse_role: patch.hse_role, is_developer: developer, hse_sites: [...patch.hse_sites], hse_areas: [...patch.hse_areas] });
 			users = [...users];
 			logAudit('Changed SHE access', u.email ?? u.id, `${u.draft.role}; sites: ${patch.hse_sites.join(', ') || 'all'}`);
 			toast.success(`Access saved for ${u.name}.`);
@@ -137,7 +147,7 @@
 		</div>
 
 		<section class="hse-card accent">
-			<h2 class="hse-card-title"><Building2 size={18} /> Sites and areas</h2>
+			<h2 class="hse-card-title"><Building2 size={18} /> Sites and Areas</h2>
 			<div class="hse-grid-2">
 				<div>
 					<p class="label"><Building2 size={15} /> Sites ({sites.length})</p>
@@ -166,18 +176,18 @@
 			</div>
 			<div class="save-row">
 				<span class="hse-hint">Removing a site or area does not change existing records; they keep their site name.</span>
-				<button type="button" class="hse-btn" onclick={saveLocations} disabled={!locationsDirty || savingLocations}><Save size={15} /> {savingLocations ? 'Saving…' : 'Save sites & areas'}</button>
+				<button type="button" class="hse-btn" onclick={saveLocations} disabled={!locationsDirty || savingLocations}><Save size={15} /> {savingLocations ? 'Saving…' : 'Save Sites & Areas'}</button>
 			</div>
 		</section>
 
 		<section class="hse-card">
 			<div class="users-head">
-				<h2 class="hse-card-title"><Users size={18} /> User access assignments</h2>
+				<h2 class="hse-card-title"><Users size={18} /> User Access Assignments</h2>
 				<label class="search"><Search size={16} /><input class="hse-input" placeholder="Search users" bind:value={query} /></label>
 			</div>
 			<p class="hse-hint roles">
 				<b>Viewer</b> read-only · <b>Submitter</b> submits records · <b>Site Admin</b> changes and deletes records of their sites ·
-				<b>SHE Admin</b> everything. Users in the Admin department are always SHE Admins. No sites selected = all sites.
+				<b>SHE Admin</b> everything · <b>Developer</b> same access as SHE Admin, plus View As to see the app as another role. Users in the Admin department are always SHE Admins. No sites selected = all sites.
 			</p>
 			{#if usersError}<p class="hse-notice danger">{usersError}</p>{/if}
 
@@ -193,7 +203,7 @@
 								<small>{u.position ? `${u.position}` : ''}</small>
 							</div>
 							<label class="role">
-								<span>SHE role</span>
+								<span>SHE Role</span>
 								<select class="hse-input" bind:value={u.draft.role}>
 									{#each SHE_ROLES as r (r)}<option value={r}>{r}</option>{/each}
 								</select>
@@ -209,13 +219,13 @@
 							{#if open === u.id}
 								<div class="pick" transition:slide={{ duration: 220 }}>
 									<fieldset>
-										<legend>Allowed sites</legend>
+										<legend>Allowed Sites</legend>
 										{#each $appSettings.hse_sites as s (s)}
 											<label><input type="checkbox" checked={u.draft.sites.includes(s)} onchange={() => (u.draft.sites = toggle(u.draft.sites, s))} /> {s}</label>
 										{/each}
 									</fieldset>
 									<fieldset>
-										<legend>Allowed areas</legend>
+										<legend>Allowed Areas</legend>
 										{#each $appSettings.hse_areas as a (a)}
 											<label><input type="checkbox" checked={u.draft.areas.includes(a)} onchange={() => (u.draft.areas = toggle(u.draft.areas, a))} /> {a}</label>
 										{/each}

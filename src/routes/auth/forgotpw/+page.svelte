@@ -42,7 +42,7 @@
 </svelte:head>
 
 <AuthShell>
-	<h1 class="auth-title">Forgot your password?</h1>
+	<h1 class="auth-title">Forgot Your Password?</h1>
 	<p class="auth-sub">Enter your e-mail and we will send you a link to reset it.</p>
 	<form use:validation on:submit={sendReset}>
 		<div class="auth-field">

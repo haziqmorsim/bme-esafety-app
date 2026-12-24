@@ -11,7 +11,9 @@
 	import { validation, flagInvalid } from '$lib/validation';
 	import { PTW_WORKFLOWS, PTW_HIGH_RISK } from '$lib/she/constants';
 	import { mytToday } from '$lib/she/deadlines';
-	import { newPermitNo, PTW_DOC_LABELS, CONFINED_DOCS, liftingDocsFor } from '$lib/she/ptw';
+	import { toIsoDate } from '$lib/she/dates';
+	import { shiftDay } from '$lib/she/weekly';
+	import { newPermitNo, PTW_VALID_DAYS, PTW_DOC_LABELS, CONFINED_DOCS, liftingDocsFor } from '$lib/she/ptw';
 	import { toast } from '$lib/stores/toast';
 
 	let { disabled = false } = $props();
@@ -20,8 +22,6 @@
 		type: 'General',
 		sub: 'Hot Work',
 		date: mytToday(),
-		vfrom: '',
-		vto: '',
 		scope: '',
 		controlMeasure: ''
 	});
@@ -40,6 +40,8 @@
 	const confined = $derived(form.type === 'High Risk' && form.sub === 'Confined Space');
 	const lifting = $derived(form.type === 'High Risk' && form.sub === 'Lifting');
 	const liftDocs = $derived(lifting ? liftingDocsFor(tonnes) : []);
+	const highRisk = $derived(form.type === 'High Risk');
+	const validUntil = $derived(toIsoDate(form.date) ? shiftDay(form.date, PTW_VALID_DAYS) : '');
 	const heavy = $derived(lifting && Number(tonnes) >= 5);
 
 	function resetDocs() {
@@ -53,10 +55,11 @@
 		if (saving) return;
 		try {
 			requireSite($selectedSite);
-			const from = Date.parse(form.vfrom);
-			const to = Date.parse(form.vto);
-			if (to <= from) return flagInvalid('#ptw-vto', 'Valid To must be after Valid From.');
-			if (to <= Date.now()) return flagInvalid('#ptw-vto', 'Valid To must be in the future.');
+			const vfrom = `${form.date}T00:00:00+08:00`;
+			const vto = `${validUntil}T23:59:59+08:00`;
+			if (!(Date.parse(vto) > Date.now())) {
+				return flagInvalid('#ptw-date', `The permit would already be expired. Choose an Issue Date within the last ${PTW_VALID_DAYS} days.`);
+			}
 			if (lifting && !(Number(tonnes) > 0)) return flagInvalid('#ptw-tonnes', 'Enter the lifting load in tonnes.');
 			saving = true;
 			const documents = {};
@@ -69,6 +72,8 @@
 			const by = client ? $sheProfile?.name ?? 'Client permit' : company.trim();
 			await createRecord('ptw', {
 				...form,
+				vfrom,
+				vto,
 				controlMeasure: client ? '' : form.controlMeasure,
 				sub: form.type === 'High Risk' ? form.sub : '-',
 				no: newPermitNo(form.type, form.date),
@@ -126,9 +131,17 @@
 				</select>
 			</label>
 		{/if}
-		<label class="hse-field"><span class="req">Issue Date</span><DateInput bind:value={form.date} required /></label>
-		<label class="hse-field"><span class="req">Valid From</span><DateInput id="ptw-vfrom" time bind:value={form.vfrom} required /></label>
-		<label class="hse-field"><span class="req">Valid To</span><DateInput id="ptw-vto" time bind:value={form.vto} required /></label>
+		<label class="hse-field"><span class="req">Issue Date</span><DateInput id="ptw-date" bind:value={form.date} required /></label>
+		<label class="hse-field">
+			<span>Valid Until</span>
+			<DateInput id="ptw-valid-until" value={validUntil} disabled />
+			<small class="hse-hint">
+				Set automatically to {PTW_VALID_DAYS} days after the Issue Date.{#if highRisk}{' '}High Risk permits still expire 24 hours after the Project Engineer approves them.{/if}
+			</small>
+		</label>
+		{#if highRisk}
+			<p class="hse-notice daily"><span><b>Submission Open Daily.</b> You can submit a High Risk permit every day, even if an earlier permit is still valid.</span></p>
+		{/if}
 		<label class="hse-field wide"><span class="req">Scope of Work</span><textarea rows="3" bind:value={form.scope} required></textarea></label>
 		{#if !client}
 			<label class="hse-field wide"><span>Control Measures</span><textarea rows="3" bind:value={form.controlMeasure}></textarea></label>
@@ -187,7 +200,7 @@
 		</a>
 		<div class="hse-grid2">
 			<label class="hse-field">
-				<span class="req">Lifting Load (tonnes)</span>
+				<span class="req">Lifting Load (Tonnes)</span>
 				<input id="ptw-tonnes" type="number" min="0.001" step="any" inputmode="decimal" bind:value={tonnes} required />
 			</label>
 			{#if heavy}<p class="hse-notice warn heavy">5 tonnes or more: upload the lifting plan, crane logbook and crane load chart as well.</p>{/if}
@@ -233,6 +246,7 @@
 		color: var(--heading);
 	}
 
+	.daily,
 	.heavy {
 		grid-column: 1 / -1;
 		margin: 0;

@@ -54,7 +54,7 @@
 		{ k: 'contractor', l: 'Contractor Involved' },
 		{ k: 'by', l: 'Issuing Officer' },
 		{ k: 'status', l: 'Status', t: 'select', o: SWO_STATUSES },
-		{ k: 'lifted', l: 'Lift-off Date', t: 'date', opt: !lifted },
+		{ k: 'lifted', l: 'Lift-Off Date', t: 'date', opt: !lifted },
 		{ k: 'verifier', l: 'Clearance Verified By', opt: !lifted },
 		{ k: 'hazard', l: 'Hazard Details', t: 'textarea' },
 		{ k: 'offence', l: 'Unsafe Act / Condition', t: 'textarea', hint: 'Offence committed, e.g. ' + SWO_OFFENCES[2] },
@@ -191,7 +191,7 @@
 	{#if liftRow}
 		<p class="lift-text">{liftRow.contractor || liftRow.area || liftRow.site} · issued {formatDMY(liftRow.date)}</p>
 		<form id="lift-form" class="hse-fields one" onsubmit={confirmLift} use:validation>
-			<label class="hse-field"><span class="req">Lift-off Date</span><DateInput id="swo-lift-date" bind:value={liftDate} required /></label>
+			<label class="hse-field"><span class="req">Lift-Off Date</span><DateInput id="swo-lift-date" bind:value={liftDate} required /></label>
 			<label class="hse-field"><span class="req">Clearance Verified By</span><input bind:value={liftVerifier} required /></label>
 		</form>
 	{/if}

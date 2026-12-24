@@ -7,6 +7,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import Modal from '$lib/components/Modal.svelte';
+	import TableFilter from '$lib/components/she/TableFilter.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { sheProfile, selectedSite, ALL_SITES } from '$lib/she/context';
 	import { photoUrl } from '$lib/she/data';
@@ -27,6 +28,8 @@
 		CLAIM_AMOUNTS,
 		SSS_AMOUNTS
 	} from '$lib/she/travel';
+	import { matchesSearch, inDateRange } from '$lib/she/table-filter';
+	import { titleCase } from '$lib/title-case';
 	import { toast } from '$lib/stores/toast';
 	import { validation, flagInvalid } from '$lib/validation';
 
@@ -42,7 +45,10 @@
 	const isHod = $derived(Boolean(profile?.isHod));
 	const privileged = $derived(Boolean(profile?.isManager) && mode === 'register');
 
+	const LIST_TITLES = { my: 'My Submissions', approvals: 'Pending Approvals', processing: 'Administration Processing', register: 'Travels & Claims Register' };
 	let query = $state('');
+	let from = $state('');
+	let to = $state('');
 	let kindFilter = $state('All');
 	let statusFilter = $state('All');
 	let siteFilter = $state('All');
@@ -69,10 +75,11 @@
 				(kindFilter === 'All' || r.kind === kindFilter) &&
 				(statusFilter === 'All' || r.status === statusFilter) &&
 				(siteFilter === 'All' || r.site === siteFilter) &&
-				[r.ref, r.requestor, r.site, r.kind, r.status, r.draft?.hotel, r.draft?.project, ...(r.legs ?? []).map((l) => l['Project name/no.'])]
-					.join(' ')
-					.toLowerCase()
-					.includes(query.trim().toLowerCase())
+				inDateRange(r.createdAt, from, to) &&
+				matchesSearch(
+					[r.ref, r.requestor, r.site, r.kind, r.status, r.draft?.hotel, r.draft?.project, ...(r.legs ?? []).map((l) => l['Project name/no.'])],
+					query
+				)
 		)
 	);
 
@@ -144,7 +151,7 @@
 		date: 'Claim date',
 		project: 'Project'
 	};
-	const editLabel = (k) => LABELS[k] ?? k;
+	const editLabel = (k) => titleCase(LABELS[k] ?? k);
 
 	async function saveEdit(event) {
 		event.preventDefault();
@@ -236,7 +243,7 @@
 		<div class="export">
 			<h3 class="hse-card-title"><Download size={17} /> Excel Export</h3>
 			<label class="hse-field">
-				<span>Records to export</span>
+				<span>Records to Export</span>
 				<select bind:value={exportScope}>
 					<option>Approved / Processing / Completed</option>
 					<option>All active statuses</option>
@@ -254,8 +261,11 @@
 		<p class="hse-notice warn">Administration (Admin department) or HOD (SHE Admin role) access is required to approve requests.</p>
 	{/if}
 
+	<div class="hse-table-head">
+		<h3 class="hse-card-title">{LIST_TITLES[mode]}</h3>
+		<TableFilter bind:query bind:from bind:to placeholder="Search requests" dateLabel="Submission Date" onchange={() => (page = 1)} />
+	</div>
 	<div class="filters">
-		<input class="hse-input" placeholder="Search reference, requestor or project" bind:value={query} oninput={() => (page = 1)} />
 		<select class="hse-input" bind:value={kindFilter} onchange={() => (page = 1)}>
 			<option value="All">All types</option><option value="TRF">TRF</option><option value="Claim">Claim</option><option value="SSS Expense">SSS Expense</option>
 		</select>
@@ -275,7 +285,7 @@
 	{#if privileged}
 		<div class="reg-foot">
 			<span class="hse-hint">{list.length} matching records</span>
-			<button type="button" class="hse-btn ghost sm" onclick={() => { query = ''; kindFilter = 'All'; statusFilter = 'All'; siteFilter = 'All'; page = 1; }}>Reset filters</button>
+			<button type="button" class="hse-btn ghost sm" onclick={() => { query = ''; from = ''; to = ''; kindFilter = 'All'; statusFilter = 'All'; siteFilter = 'All'; page = 1; }}>Reset filters</button>
 		</div>
 	{/if}
 	{#if $travelError}<p class="hse-notice danger">{$travelError}</p>{/if}
@@ -303,7 +313,7 @@
 				<p class="hse-notice warn">Saving amendments returns this record to Pending Admin Review for fresh approval. Existing attachments are retained.</p>
 				<div class="hse-grid2">
 					<label class="hse-field"><span class="req">Requestor</span><input bind:value={editing.requestor} required /></label>
-					<label class="hse-field"><span>Project / site</span><input bind:value={editing.site} /></label>
+					<label class="hse-field"><span>Project / Site</span><input bind:value={editing.site} /></label>
 					{#each Object.keys(editing.draft) as k (k)}
 						<label class="hse-field">
 							<span>{editLabel(k)}</span>
@@ -319,19 +329,19 @@
 					<div class="line"><b>Trip {i + 1}</b>
 						<div class="hse-grid2">
 							{#each Object.keys({ 'Project name/no.': '', ...leg }) as k (k)}
-								<label class="hse-field"><span class:req={r.kind === 'TRF' && k === 'Project name/no.'}>{k}</span><input bind:value={editing.legs[i][k]} required={r.kind === 'TRF' && k === 'Project name/no.'} data-label="{k} (trip {i + 1})" /></label>
+								<label class="hse-field"><span class:req={r.kind === 'TRF' && k === 'Project name/no.'}>{titleCase(k)}</span><input bind:value={editing.legs[i][k]} required={r.kind === 'TRF' && k === 'Project name/no.'} data-label="{titleCase(k)} (trip {i + 1})" /></label>
 							{/each}
 						</div>
 					</div>
 				{/each}
-				<label class="hse-field"><span class="req">Amendment reason</span><textarea rows="2" bind:value={note} required data-message="Enter the amendment reason."></textarea></label>
+				<label class="hse-field"><span class="req">Amendment Reason</span><textarea rows="2" bind:value={note} required data-message="Enter the amendment reason."></textarea></label>
 			</form>
 		{:else}
 			<div class="detail">
 				<div class="hse-detail">
 					<div><div class="k">Type</div><div class="v">{r.kind}</div></div>
 					<div><div class="k">Requestor</div><div class="v" data-no-translate>{r.requestor}</div></div>
-					<div><div class="k">Project / site</div><div class="v" data-no-translate>{[r.projectCode, r.site].filter(Boolean).join(' — ') || '—'}</div></div>
+					<div><div class="k">Project / Site</div><div class="v" data-no-translate>{[r.projectCode, r.site].filter(Boolean).join(' — ') || '—'}</div></div>
 					<div><div class="k">Submitted</div><div class="v">{formatDMYTime(r.createdAt)}</div></div>
 					{#if r.kind !== 'TRF'}<div><div class="k">Total (RM)</div><div class="v">{Number(r.total || 0).toFixed(2)}</div></div>{/if}
 					{#each Object.entries(r.draft).filter(([, v]) => v !== '' && v != null) as [k, v] (k)}
@@ -339,25 +349,25 @@
 					{/each}
 				</div>
 				{#each r.legs as leg, i (i)}
-					<section class="hse-panel"><h4>Business trip {i + 1}</h4>
+					<section class="hse-panel"><h4>Business Trip {i + 1}</h4>
 						<div class="hse-detail">
 							{#each Object.entries(leg).filter(([, v]) => v) as [k, v] (k)}
-								<div><div class="k">{k}</div><div class="v" data-no-translate>{k === 'Departure date' ? formatDMY(v) : v}</div></div>
+								<div><div class="k">{titleCase(k)}</div><div class="v" data-no-translate>{k === 'Departure date' ? formatDMY(v) : v}</div></div>
 							{/each}
 						</div>
 					</section>
 				{/each}
 				{#each r.extra as person, i (i)}
-					<section class="hse-panel"><h4>Additional traveller {i + 1}</h4>
+					<section class="hse-panel"><h4>Additional Traveller {i + 1}</h4>
 						<div class="hse-detail">
 							{#each Object.entries(person).filter(([, v]) => v) as [k, v] (k)}
-								<div><div class="k">{k}</div><div class="v" data-no-translate>{v}</div></div>
+								<div><div class="k">{titleCase(k)}</div><div class="v" data-no-translate>{v}</div></div>
 							{/each}
 						</div>
 					</section>
 				{/each}
 				{#if r.kind === 'TRF' && (r.hotelFiles.length || privileged)}
-					<section class="hse-panel"><h4>Hotel documents</h4>
+					<section class="hse-panel"><h4>Hotel Documents</h4>
 						<div class="files">
 							{#each r.hotelFiles as a (a.path)}
 								<button type="button" class="hse-link-btn" onclick={() => openFile(a)}><Paperclip size={14} /> <span data-no-translate>{a.name}</span></button>
@@ -371,7 +381,7 @@
 					</section>
 				{/if}
 				{#if r.attachments.length}
-					<section class="hse-panel"><h4>Supporting attachments</h4>
+					<section class="hse-panel"><h4>Supporting Attachments</h4>
 						<div class="files">
 							{#each r.attachments as a (a.path)}
 								<button type="button" class="hse-link-btn" onclick={() => openFile(a)}><Paperclip size={14} /> <span data-no-translate>{a.name}</span></button>
@@ -387,7 +397,7 @@
 					</ul>
 				</section>
 				{#if allowedTransitions(profile, r).length || isAdm}
-					<label class="hse-field"><span>Review comments / reason</span><textarea id="travel-note" rows="2" bind:value={note}></textarea></label>
+					<label class="hse-field"><span>Review Comments / Reason</span><textarea id="travel-note" rows="2" bind:value={note}></textarea></label>
 				{/if}
 			</div>
 		{/if}

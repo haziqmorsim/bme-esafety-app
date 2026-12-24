@@ -58,7 +58,7 @@
 
 <div class="sig">
 	{#if required}<Need ok={Boolean(value)} {label} message={requiredMessage || `${label} is required. Sign inside the box.`} />{/if}
-	<span class="sig-label">{label}{#if required}<em> *</em>{/if}</span>
+	<span class="sig-label">{label}{#if required}&nbsp;<em> *</em>{/if}</span>
 	<canvas
 		bind:this={canvas}
 		width="600"

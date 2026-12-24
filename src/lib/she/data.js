@@ -6,6 +6,7 @@ import { classifyIncident } from '$lib/she/constants';
 import { PHOTO_CHECK_MODULES, requestPhotoCheck } from '$lib/she/photo-check';
 import { scopeRecords } from '$lib/she/access';
 import { recheckSubmissions } from '$lib/she/overdue';
+import { formatWorkingTime, shortTime } from '$lib/she/working-time';
 
 const PAGE = 1000;
 
@@ -279,7 +280,7 @@ export const MODULES = {
 		dateKey: 'date',
 		upload: { bucket: 'hkp_uploads', folder: 'hkp_site' },
 		select:
-			'id, created_at, created_by, created_by_name, site, area, project_name, location, activity_date, inspector, hk_condition, remarks, report_day, hkp_photo_path, photo_paths, entry_source',
+			'id, created_at, created_by, created_by_name, site, area, project_name, location, activity_date, inspector, hk_condition, remarks, report_day, hkp_photo_path, photo_paths, entry_source, work_in, work_out, break_hours',
 		fromRow: (r) => {
 			const day = r.report_day ?? {};
 			const paths = r.photo_paths?.length ? r.photo_paths : r.hkp_photo_path ? [r.hkp_photo_path] : [];
@@ -291,6 +292,10 @@ export const MODULES = {
 				remarks: r.remarks ?? '',
 				uaucCount: num(day.uauc),
 				gpCount: num(day.good_practice),
+				workIn: shortTime(r.work_in),
+				workOut: shortTime(r.work_out),
+				breakHours: r.break_hours == null ? null : Number(r.break_hours),
+				workingTime: formatWorkingTime(r.work_in, r.work_out, r.break_hours),
 				photos: photos('hkp_uploads', paths),
 				legacy: r.entry_source !== 'hse'
 			};
@@ -302,6 +307,9 @@ export const MODULES = {
 			location: v.area || null,
 			activity_date: v.date,
 			inspector: v.inspector,
+			work_in: v.workIn || null,
+			work_out: v.workOut || null,
+			break_hours: v.workIn && v.workOut ? Number(v.breakHours) || 0 : null,
 			hk_condition: v.status,
 			remarks: v.remarks || null,
 			photo_paths: v.photoPaths ?? [],
@@ -460,6 +468,10 @@ export const MODULES = {
 			signatures: r.signatures ?? {},
 			inventory: r.inventory ?? null,
 			details: r.details ?? null,
+			unitType: r.details?.unitType ?? '',
+			unit: r.details?.unit ?? '',
+			groupId: r.details?.groupId ?? '',
+			unitNo: r.details?.unitNo ?? null,
 			updatedAt: r.updated_at,
 			updatedBy: r.updated_by_name ?? '',
 			photos: photos('hse_uploads', r.photo_paths)
@@ -804,6 +816,24 @@ export async function createRecord(key, values) {
 		requestPhotoCheck(key, record.id);
 	}
 	return record;
+}
+
+export async function createRecords(key, list) {
+	const mod = MODULES[key];
+	const supabase = getSupabase();
+	const profile = get(sheProfile);
+	if (!supabase || !profile) throw new Error('You are not signed in.');
+	if (!profile.canSubmit) throw new Error('Your role is Viewer, so you cannot submit SHE records.');
+
+	const rows = list.map((values) => ({ ...mod.toRow(values), created_by: profile.id, created_by_name: profile.name }));
+	const { data, error } = await supabase.from(mod.table).insert(rows).select(mod.select);
+	if (error) throw new Error(friendlyError(error));
+
+	const created = (data ?? []).map(mod.fromRow);
+	records.update((r) => ({ ...r, [key]: [...created, ...(r[key] ?? [])] }));
+	recheckSubmissions();
+	for (const record of created) logAudit('Created record', `${key}:${record.id}`, mod.label);
+	return created;
 }
 
 export async function updateRecord(key, id, patch, auditAction = 'Updated record') {

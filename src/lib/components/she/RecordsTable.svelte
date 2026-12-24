@@ -4,6 +4,7 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import PhotoThumb from '$lib/components/she/PhotoThumb.svelte';
 	import PhotoCompareModal from '$lib/components/she/PhotoCompareModal.svelte';
+	import TableFilter from '$lib/components/she/TableFilter.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { formatDMY, formatDMYTime, isIsoDate } from '$lib/she/dates';
 	import { sheProfile } from '$lib/she/context';
@@ -11,13 +12,14 @@
 	import Download from '@lucide/svelte/icons/download';
 	import { exportExcel } from '$lib/she/export';
 	import { mytToday } from '$lib/she/deadlines';
+	import { matchesSearch, inDateRange } from '$lib/she/table-filter';
 	import { toast } from '$lib/stores/toast';
 
 	/**
 	 * @type {{
 	 *   rows: any[], cols: any[], title?: string, loading?: boolean, error?: string,
 	 *   pageSize?: number, empty?: string, actions?: any, statusClass?: (v: any) => string,
-	 *   photoCheck?: string, exportName?: string, showTotal?: boolean
+	 *   photoCheck?: string, exportName?: string, showTotal?: boolean, dateOf?: (row: any) => string
 	 * }}
 	 */
 	let {
@@ -32,14 +34,22 @@
 		photoCheck = '',
 		exportName = '',
 		showTotal = true,
+		dateOf = (row) => row.date || row.createdAt,
 		statusClass = (v) => (/open|pending|overdue|unsatisfactory/i.test(String(v)) ? 'bad' : /closed|lifted|approved|active|satisfactory|submitted/i.test(String(v)) ? 'ok' : 'info')
 	} = $props();
 
 	let page = $state(1);
 	let card = $state();
-	const visible = $derived(pageSlice(rows, page, pageSize));
+	let query = $state('');
+	let from = $state('');
+	let to = $state('');
+	const filtering = $derived(Boolean(query.trim() || from || to));
+	const filtered = $derived(
+		filtering ? rows.filter((row) => inDateRange(dateOf(row), from, to) && matchesSearch(searchText(row), query)) : rows
+	);
+	const visible = $derived(pageSlice(filtered, page, pageSize));
 
-	const listKey = $derived(`${rows.length}:${rows[0]?.id ?? ''}`);
+	const listKey = $derived(`${filtered.length}:${filtered[0]?.id ?? ''}`);
 	$effect(() => {
 		listKey;
 		page = 1;
@@ -69,7 +79,7 @@
 		if (exporting) return;
 		exporting = true;
 		try {
-			await exportExcel(rows.map((r) => ({ _module: exportName, ...r })), `Boilermech-${exportName.replace(/[^A-Za-z0-9]+/g, '-')}-${mytToday()}`);
+			await exportExcel(filtered.map((r) => ({ _module: exportName, ...r })), `Boilermech-${exportName.replace(/[^A-Za-z0-9]+/g, '-')}-${mytToday()}`);
 		} catch (e) {
 			toast.error(e?.message ?? 'Could not export.');
 		} finally {
@@ -88,16 +98,21 @@
 		if (typeof v === 'string' && isIsoDate(v)) return v.length > 10 ? formatDMYTime(v) : formatDMY(v);
 		return String(v);
 	}
+
+	function searchText(row) {
+		return [...cols.filter((col) => col.type !== 'photo').flatMap((col) => [value(row, col), col.sub?.(row)]), row.site, row.area, row.by];
+	}
 </script>
 
 <section class="hse-card records" class:cards={rows.length > 0} bind:this={card}>
-	<div class="head">
+	<div class="hse-table-head">
 		<h3 class="hse-card-title">
 			<History size={18} /> {title}{#if showTotal && !loading}<span class="total">({rows.length} total)</span>{/if}
 			{#if pendingCount}
-				<span class="flag-count"><TriangleAlert size={13} /> {pendingCount} similar photo{pendingCount === 1 ? '' : 's'} to review</span>
+				<span class="flag-count"><TriangleAlert size={13} /> {pendingCount} Similar Photo{pendingCount === 1 ? '' : 's'} to Review</span>
 			{/if}
 		</h3>
+		<TableFilter bind:query bind:from bind:to />
 	</div>
 
 	{#if error}
@@ -165,7 +180,7 @@
 							{#if actions}<td class="actions" data-label="Action">{@render actions(row)}</td>{/if}
 						</tr>
 					{:else}
-						<tr><td colspan={cols.length + (actions ? 1 : 0)} class="hse-empty">{empty}</td></tr>
+						<tr><td colspan={cols.length + (actions ? 1 : 0)} class="hse-empty">{filtering ? 'No records match the search or dates.' : empty}</td></tr>
 					{/each}
 				{/if}
 			</tbody>
@@ -173,12 +188,12 @@
 	</div>
 
 	{#if !(loading && !rows.length)}
-		<Pagination bind:page totalItems={rows.length} {pageSize} onchange={changedPage} />
+		<Pagination bind:page totalItems={filtered.length} {pageSize} onchange={changedPage} />
 	{/if}
 
 	{#if exportName}
 		<div class="export-row">
-			<button type="button" class="hse-btn navy" onclick={exportAll} disabled={exporting || !rows.length}>
+			<button type="button" class="hse-btn navy" onclick={exportAll} disabled={exporting || !filtered.length}>
 				<Download size={16} /> {exporting ? 'Exporting…' : 'Export to Excel'}
 			</button>
 		</div>
@@ -192,10 +207,6 @@
 <style>
 	.records {
 		animation-delay: 120ms;
-	}
-
-	.head h3 {
-		margin-bottom: 12px;
 	}
 
 	.total {

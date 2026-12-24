@@ -91,7 +91,7 @@
 </svelte:head>
 
 <AuthShell>
-	<h1 class="auth-title">Change your password</h1>
+	<h1 class="auth-title">Change Your Password</h1>
 	{#if checking}
 		<p class="auth-sub">Checking your account…</p>
 	{:else}
@@ -111,7 +111,7 @@
 				/>
 			</div>
 			<div class="auth-field">
-				<label for="confirm-password">Confirm new password</label>
+				<label for="confirm-password">Confirm New Password</label>
 				<PasswordInput
 					id="confirm-password"
 					bind:value={confirmPassword}

@@ -98,8 +98,8 @@
 			<label class="hse-field"><span>Module</span>
 				<select bind:value={mod}>{#each OPTIONS as [key, label] (key)}<option value={key}>{label}</option>{/each}</select>
 			</label>
-			<label class="hse-field"><span>From date</span><DateInput bind:value={from} /></label>
-			<label class="hse-field"><span>To date</span><DateInput bind:value={to} /></label>
+			<label class="hse-field"><span>From Date</span><DateInput bind:value={from} /></label>
+			<label class="hse-field"><span>To Date</span><DateInput bind:value={to} /></label>
 		</div>
 		<p class="hse-hint scope">
 			Site and area follow the selection at the top of the page ({$selectedSite}{$selectedArea !== 'All Areas' ? ' · ' + $selectedArea : ''}). Hazards are exported for every site.
@@ -113,7 +113,7 @@
 	</section>
 
 	<section class="hse-card">
-		<h2>Category breakdown</h2>
+		<h2>Category Breakdown</h2>
 		{#each counts.slice(0, 15) as [label, n], i (label)}
 			<div class="bar-row" style="--i:{i}">
 				<span class="bar-label">{label}</span>

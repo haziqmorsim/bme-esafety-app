@@ -74,10 +74,10 @@
 			.sort((a, b) => a.site.localeCompare(b.site))
 	);
 	const kpis = $derived([
-		['Total deployments', visible.length, 'navy'],
+		['Total Deployments', visible.length, 'navy'],
 		['Completed', visible.filter((r) => overallStatus(r, today) === 'Completed').length, 'green'],
-		['In progress / pending', visible.filter((r) => overallStatus(r, today) !== 'Completed').length, 'amber'],
-		['With overdue tasks', visible.filter((r) => stats(r, null, today).late > 0).length, 'red']
+		['In Progress / Pending', visible.filter((r) => overallStatus(r, today) !== 'Completed').length, 'amber'],
+		['With Overdue Tasks', visible.filter((r) => stats(r, null, today).late > 0).length, 'red']
 	]);
 	const tone = (s) => (s === 'Completed' ? 'ok' : s === 'Overdue' ? 'bad' : s === 'Not Started' ? '' : 'warn');
 
@@ -280,7 +280,7 @@
 
 		{#if manager}
 			<details open={x.status === 'N/A' || x.status === 'Pending' || Boolean(x.remarks)}>
-				<summary>Remarks / N/A reason</summary>
+				<summary>Remarks / N/A Reason</summary>
 				<textarea rows="2" value={x.remarks || ''} onchange={(e) => change(t, { remarks: e.currentTarget.value })}></textarea>
 			</details>
 			{#if phase === 'pre'}
@@ -382,7 +382,7 @@
 					{@const st = overallStatus(r, today)}
 					<div class="ov-row" class:active={opened && rec?.id === r.id}>
 						<div class="cell site"><strong data-no-translate>{r.site}</strong><small data-no-translate>{r.project}</small></div>
-						<div class="cell"><small class="lbl">Deployment date</small>{formatDMY(r.start) || '—'}</div>
+						<div class="cell"><small class="lbl">Deployment Date</small>{formatDMY(r.start) || '—'}</div>
 						{#each [[pre, 'pre', 'Pre-Deployment'], [dep, 'dep', 'Deployment']] as [x, p, label] (p)}
 							<div class="cell prog">
 								<small class="lbl">{label}</small>
@@ -392,7 +392,7 @@
 									<small class="ok">All requirements completed</small>
 								{:else if x.n}
 									<details>
-										<summary>Outstanding items ({x.n - x.c})</summary>
+										<summary>Outstanding Items ({x.n - x.c})</summary>
 										<ul>{#each DEP_TASKS.filter((t) => t.phase === p && !['Completed', 'N/A'].includes(val(r, t).status)) as t (t.id)}<li>{t.name}</li>{/each}</ul>
 									</details>
 								{/if}
@@ -446,17 +446,17 @@
 				{/if}
 
 				<div class="controls">
-					<label class="hse-field"><span>Checklist type</span>
+					<label class="hse-field"><span>Checklist Type</span>
 						<select bind:value={phase} onchange={() => { section = ''; statusFilter = ''; }}>
 							{#each PHASES as [k, l] (k)}<option value={k}>{l}</option>{/each}
 						</select>
 					</label>
-					<label class="hse-field"><span>Checklist section</span>
+					<label class="hse-field"><span>Checklist Section</span>
 						<select value={current} onchange={(e) => (section = e.currentTarget.value)}>
 							{#each sections as g, i (g)}<option value={g}>{i + 1}. {g}</option>{/each}
 						</select>
 					</label>
-					<label class="hse-field"><span>Find requirement</span><input bind:value={query} placeholder="Type to filter" /></label>
+					<label class="hse-field"><span>Find Requirement</span><input bind:value={query} placeholder="Type to filter" /></label>
 					<label class="hse-field"><span>{manager ? 'Status filter' : 'Show'}</span>
 						<select bind:value={statusFilter}>
 							{#if manager}

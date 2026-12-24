@@ -15,7 +15,7 @@
 	import { mytToday } from '$lib/she/deadlines';
 	import { formatDMY } from '$lib/she/dates';
 	import { toast } from '$lib/stores/toast';
-	import { validation, flagInvalid } from '$lib/validation';
+	import { validation } from '$lib/validation';
 
 	onMount(async () => {
 		if (!(await requireUser())) return;
@@ -35,8 +35,7 @@
 		type: 'In-house',
 		trainer: '',
 		attendees: '',
-		hours: '',
-		expiry: ''
+		hours: ''
 	});
 	let form = $state(blank());
 	let area = $state('');
@@ -54,8 +53,7 @@
 		{ k: 'type', l: 'Provider', t: 'select', o: ['In-house', 'External'] },
 		{ k: 'trainer', l: 'Trainer' },
 		{ k: 'attendees', l: 'Attended', t: 'number', step: 1, min: 0 },
-		{ k: 'hours', l: 'Hours', t: 'number', step: 0.5, min: 0 },
-		{ k: 'expiry', l: 'Expiry Date', t: 'date', opt: true }
+		{ k: 'hours', l: 'Hours', t: 'number', step: 0.5, min: 0 }
 	];
 
 	async function submit(event) {
@@ -64,9 +62,6 @@
 		try {
 			requireSite($selectedSite);
 			const topic = form.topic === 'Others' ? form.customTopic.trim() : form.topic;
-			if (form.expiry && form.expiry <= form.date) {
-				return flagInvalid('#trn2-expiry', 'The expiry date must be after the training date.');
-			}
 			saving = true;
 			const [trainingPaths, attendancePaths] = await Promise.all([
 				uploadFiles('trn', trainingFiles),

@@ -23,6 +23,7 @@
 		allowanceTaken
 	} from '$lib/she/travel';
 	import { onMount } from 'svelte';
+	import { titleCase } from '$lib/title-case';
 	import { toast } from '$lib/stores/toast';
 
 	/** @type {{ kind: 'trf' | 'claim' | 'sss' }} */
@@ -157,7 +158,7 @@
 
 <form class="hse-card accent hse-form travel" onsubmit={submit} use:validation>
 	<section class="hse-panel">
-		<h4>Session & access</h4>
+		<h4>Session & Access</h4>
 		<div class="panel-body">
 			<strong data-no-translate>{$sheProfile?.name ?? '—'}</strong>
 			<p class="hse-hint">{$sheProfile?.isAdministration ? 'Administration' : $sheProfile?.isHod ? 'HOD' : 'Employee'} · Project: <span data-no-translate>{projectText || 'All Projects'}</span></p>
@@ -166,45 +167,45 @@
 
 	{#if kind === 'trf'}
 		<p class="hse-hint">TRF · Revision 3 · Administration review and HOD approval required two weeks before travel.</p>
-		<section class="hse-panel"><h4>Requestor information</h4><div class="panel-body hse-grid2">
-			{@render field('Requestor company', 'Requestor company')}
-			{@render field('Requestor designation', 'Requestor designation')}
-			{@render field('Requestor department', 'Requestor department')}
+		<section class="hse-panel"><h4>Requestor Information</h4><div class="panel-body hse-grid2">
+			{@render field('Requestor Company', 'Requestor company')}
+			{@render field('Requestor Designation', 'Requestor designation')}
+			{@render field('Requestor Department', 'Requestor department')}
 		</div></section>
-		<section class="hse-panel"><h4>Traveller information</h4><div class="panel-body hse-grid2">
-			{@render field('Traveller name', 'Traveller name')}
-			{@render field('Traveller company', 'Traveller company')}
-			{@render field('Traveller designation', 'Traveller designation')}
-			{@render field('Traveller department', 'Traveller department')}
-			{@render field('I/C or passport reference', 'identity', 'text', false)}
-			{@render field('Mobile number', 'mobile', 'text', false)}
+		<section class="hse-panel"><h4>Traveller Information</h4><div class="panel-body hse-grid2">
+			{@render field('Traveller Name', 'Traveller name')}
+			{@render field('Traveller Company', 'Traveller company')}
+			{@render field('Traveller Designation', 'Traveller designation')}
+			{@render field('Traveller Department', 'Traveller department')}
+			{@render field('I/C or Passport Reference', 'identity', 'text', false)}
+			{@render field('Mobile Number', 'mobile', 'text', false)}
 		</div></section>
-		<section class="hse-panel"><h4>Travel arrangements</h4><div class="panel-body hse-grid2">
-			{@render field('Mode of travel', 'mode', 'text', true, ['Road', 'Air', 'Others'])}
-			{@render field('Vehicle type', 'vehicle', 'text', false, ['Company Vehicle', 'Personal Vehicle', 'Others'])}
-			{@render field('Car registration / other details', 'registration', 'text', false)}
-			{@render field('Fare to be borne by', 'payer', 'text', true, PAYERS)}
+		<section class="hse-panel"><h4>Travel Arrangements</h4><div class="panel-body hse-grid2">
+			{@render field('Mode of Travel', 'mode', 'text', true, ['Road', 'Air', 'Others'])}
+			{@render field('Vehicle Type', 'vehicle', 'text', false, ['Company Vehicle', 'Personal Vehicle', 'Others'])}
+			{@render field('Car Registration / Other Details', 'registration', 'text', false)}
+			{@render field('Fare to Be Borne by', 'payer', 'text', true, PAYERS)}
 			{@render field('Hotel', 'hotel', 'text', false)}
-			{@render field('Check-in Date', 'hotelCheckIn', 'date', false)}
+			{@render field('Check-In Date', 'hotelCheckIn', 'date', false)}
 			<label class="hse-field">
-				<span>Check-out Date</span>
+				<span>Check-Out Date</span>
 				<DateInput id="trf-checkout" bind:value={() => draft.hotelCheckOut ?? '', (v) => (draft = { ...draft, hotelCheckOut: v })} min={draft.hotelCheckIn || undefined} />
 			</label>
 		</div></section>
-		<section class="hse-panel"><h4>Business trip details</h4><div class="panel-body lines">
+		<section class="hse-panel"><h4>Business Trip Details</h4><div class="panel-body lines">
 			<Need ok={legs.length > 0} label="Business trip" message="Add at least one trip." />
 			{#each legs as leg, i (i)}
 				<div class="line">
 					<div class="hse-grid2">
 						{#each LEG_FIELDS as [k, t] (k)}
 							<label class="hse-field">
-								<span class:req={!OPTIONAL_LEG.includes(k)}>{k === 'Project name/no.' ? 'Project Name/No.' : k}</span>
+								<span class:req={!OPTIONAL_LEG.includes(k)}>{titleCase(k)}</span>
 								{#if t === 'date'}
-									<DateInput required message="{k} (trip {i + 1}) is required." bind:value={() => leg[k] ?? '', (v) => (legs[i] = { ...legs[i], [k]: v })} />
+									<DateInput required message="{titleCase(k)} (trip {i + 1}) is required." bind:value={() => leg[k] ?? '', (v) => (legs[i] = { ...legs[i], [k]: v })} />
 								{:else if !t}
-									<textarea rows="2" required={!OPTIONAL_LEG.includes(k)} data-label="{k === 'Project name/no.' ? 'Project Name/No.' : k} (trip {i + 1})" value={leg[k] ?? ''} oninput={(e) => (legs[i] = { ...legs[i], [k]: e.currentTarget.value })}></textarea>
+									<textarea rows="2" required={!OPTIONAL_LEG.includes(k)} data-label="{titleCase(k)} (trip {i + 1})" value={leg[k] ?? ''} oninput={(e) => (legs[i] = { ...legs[i], [k]: e.currentTarget.value })}></textarea>
 								{:else}
-									<input type={t || 'text'} required={!OPTIONAL_LEG.includes(k)} data-label="{k === 'Project name/no.' ? 'Project Name/No.' : k} (trip {i + 1})" value={leg[k] ?? ''} oninput={(e) => (legs[i] = { ...legs[i], [k]: e.currentTarget.value })} />
+									<input type={t || 'text'} required={!OPTIONAL_LEG.includes(k)} data-label="{titleCase(k)} (trip {i + 1})" value={leg[k] ?? ''} oninput={(e) => (legs[i] = { ...legs[i], [k]: e.currentTarget.value })} />
 								{/if}
 							</label>
 						{/each}
@@ -214,19 +215,19 @@
 			{/each}
 			<button type="button" class="hse-btn navy sm" onclick={() => (legs = [...legs, { 'Project name/no.': projectText }])}><Plus size={14} /> Add row</button>
 		</div></section>
-		<section class="hse-panel"><h4>Additional travellers</h4><div class="panel-body lines">
+		<section class="hse-panel"><h4>Additional Travellers</h4><div class="panel-body lines">
 			{#each extra as person, i (i)}
 				<div class="line">
 					<div class="hse-grid2">
 						{#each EXTRA_FIELDS as k (k)}
 							<label class="hse-field">
-								<span class="req">{k}</span>
+								<span class="req">{titleCase(k)}</span>
 								{#if k === 'Fare to be borne by'}
-									<select required data-label="{k} (traveller {i + 1})" value={person[k] ?? ''} onchange={(e) => (extra[i] = { ...extra[i], [k]: e.currentTarget.value })}>
+									<select required data-label="{titleCase(k)} (traveller {i + 1})" value={person[k] ?? ''} onchange={(e) => (extra[i] = { ...extra[i], [k]: e.currentTarget.value })}>
 										<option value="">Select</option>{#each PAYERS as p (p)}<option value={p}>{p}</option>{/each}
 									</select>
 								{:else}
-									<input required data-label="{k} (traveller {i + 1})" value={person[k] ?? ''} oninput={(e) => (extra[i] = { ...extra[i], [k]: e.currentTarget.value })} />
+									<input required data-label="{titleCase(k)} (traveller {i + 1})" value={person[k] ?? ''} oninput={(e) => (extra[i] = { ...extra[i], [k]: e.currentTarget.value })} />
 								{/if}
 							</label>
 						{/each}
@@ -241,13 +242,13 @@
 			<button type="button" class="hse-btn ghost sm" onclick={copyYesterday} disabled={!previous}><Copy size={14} /> Copy Yesterday's Claim</button>
 			<small class="hse-hint">{previous ? 'Copies trip details and site allowance only. Review before submitting.' : 'No claim from yesterday for this project.'}</small>
 		</div>
-		<section class="hse-panel"><h4>Claim information</h4><div class="panel-body hse-grid2">
-			{@render field('Claim date', 'date', 'date')}
+		<section class="hse-panel"><h4>Claim Information</h4><div class="panel-body hse-grid2">
+			{@render field('Claim Date', 'date', 'date')}
 			{@render field('Project', 'project')}
 			{@render field('Travel Location (From-To)', 'route')}
-			{@render field('Related TRF reference', 'trf', 'text', false)}
+			{@render field('Related TRF Reference', 'trf', 'text', false)}
 		</div></section>
-		<section class="hse-panel"><h4>Expense breakdown</h4><div class="panel-body hse-grid2">
+		<section class="hse-panel"><h4>Expense Breakdown</h4><div class="panel-body hse-grid2">
 			<Need ok={total > 0} label="Claim amount" message="Enter the claim amount." />
 			<label class="hse-field">
 				<span>Site Allowance</span>
@@ -270,53 +271,53 @@
 		</div></section>
 		<div class="hse-total">Total claim: RM {total.toFixed(2)}</div>
 	{:else}
-		<section class="hse-panel"><h4>Employee & project</h4><div class="panel-body hse-grid2">
+		<section class="hse-panel"><h4>Employee & Project</h4><div class="panel-body hse-grid2">
 			<Need ok={total > 0} label="Expense amount" message="Enter at least one amount." />
-			{@render field('Employee name', 'Employee name')}
-			{@render field('Employee number', 'Employee number')}
+			{@render field('Employee Name', 'Employee name')}
+			{@render field('Employee Number', 'Employee number')}
 			{@render field('Project ID', 'Project ID')}
-			{@render field('Project name', 'Project name')}
+			{@render field('Project Name', 'Project name')}
 		</div></section>
 		<section class="hse-panel"><h4>Flight</h4><div class="panel-body hse-grid2">
 			{@render field('Flight from', 'Flight from', 'text', false)}
-			{@render field('Outbound date', 'Outbound date', 'date', false)}
+			{@render field('Outbound Date', 'Outbound date', 'date', false)}
 			{@render field('Flight to', 'Flight to', 'text', false)}
-			{@render field('Return date', 'Return date', 'date', false)}
-			{@render field('Return flights', 'Return flights', 'text', false, ['Yes', 'No'])}
-			{@render field('Flight amount (RM)', 'Flight amount', 'number', false)}
+			{@render field('Return Date', 'Return date', 'date', false)}
+			{@render field('Return Flights', 'Return flights', 'text', false, ['Yes', 'No'])}
+			{@render field('Flight Amount (RM)', 'Flight amount', 'number', false)}
 		</div></section>
-		<section class="hse-panel"><h4>Petrol mileage — daily commute</h4><div class="panel-body hse-grid2">
+		<section class="hse-panel"><h4>Petrol Mileage — Daily Commute</h4><div class="panel-body hse-grid2">
 			{@render field('Leave', 'Daily commute from', 'text', false)}
 			{@render field('To', 'Daily commute to', 'text', false)}
 			{@render field('KM', 'Daily commute km', 'number', false)}
 			{@render field('Amount (RM)', 'Daily commute amount', 'number', false)}
 		</div></section>
-		<section class="hse-panel"><h4>Petrol mileage — home leave</h4><div class="panel-body hse-grid2">
+		<section class="hse-panel"><h4>Petrol Mileage — Home Leave</h4><div class="panel-body hse-grid2">
 			{@render field('Leave', 'Home leave from', 'text', false)}
 			{@render field('To', 'Home leave to', 'text', false)}
 			{@render field('KM', 'Home leave km', 'number', false)}
 			{@render field('Amount (RM)', 'Home leave amount', 'number', false)}
 		</div></section>
 		<section class="hse-panel"><h4>Accommodation</h4><div class="panel-body hse-grid2">
-			{@render field('Room rental rate', 'Room rental rate', 'number', false)}
-			{@render field('Rental rate basis', 'Rental rate basis', 'text', false, ['Per day', 'Per month'])}
+			{@render field('Room Rental Rate', 'Room rental rate', 'number', false)}
+			{@render field('Rental Rate Basis', 'Rental rate basis', 'text', false, ['Per day', 'Per month'])}
 			{@render field('Tenure from', 'Tenure from', 'date', false)}
 			{@render field('Tenure to', 'Tenure to', 'date', false)}
-			{@render field('Room rental amount (RM)', 'Room rental amount', 'number', false)}
+			{@render field('Room Rental Amount (RM)', 'Room rental amount', 'number', false)}
 		</div></section>
-		<section class="hse-panel"><h4>Site expenses</h4><div class="panel-body hse-grid2">
-			{@render field('Printing & stationery details and justification', 'Printing & stationery details and justification', 'text', false)}
-			{@render field('Printing amount (RM)', 'Printing amount', 'number', false)}
-			{@render field('Safety equipment details', 'Safety equipment details', 'text', false)}
-			{@render field('Safety equipment amount (RM)', 'Safety equipment amount', 'number', false)}
-			{@render field('Other details', 'Other details', 'text', false)}
-			{@render field('Other amount (RM)', 'Other amount', 'number', false)}
+		<section class="hse-panel"><h4>Site Expenses</h4><div class="panel-body hse-grid2">
+			{@render field('Printing & Stationery Details and Justification', 'Printing & stationery details and justification', 'text', false)}
+			{@render field('Printing Amount (RM)', 'Printing amount', 'number', false)}
+			{@render field('Safety Equipment Details', 'Safety equipment details', 'text', false)}
+			{@render field('Safety Equipment Amount (RM)', 'Safety equipment amount', 'number', false)}
+			{@render field('Other Details', 'Other details', 'text', false)}
+			{@render field('Other Amount (RM)', 'Other amount', 'number', false)}
 		</div></section>
 		<div class="hse-total">Total requested: RM {total.toFixed(2)}</div>
 	{/if}
 
 	<section class="hse-panel">
-		<h4>Supporting attachments{needsFiles ? ' (required)' : ''}</h4>
+		<h4>Supporting Attachments{needsFiles ? ' (Required)' : ''}</h4>
 		<div class="panel-body">
 			{#if needsFiles}<Need ok={files.length > 0} label="Supporting documents" message="Attach the supporting documents (needed for claims other than site allowance)." />{/if}
 			<label class="hse-btn ghost sm upload" for="travel-files-{kind}"><Paperclip size={14} /> Upload a File</label>
@@ -333,7 +334,7 @@
 	</section>
 
 	<button class="hse-btn navy lg block" disabled={saving || !$sheProfile}>
-		<Send size={17} /> {saving ? 'Submitting…' : 'Submit for approval'}
+		<Send size={17} /> {saving ? 'Submitting…' : 'Submit for Approval'}
 	</button>
 </form>
 

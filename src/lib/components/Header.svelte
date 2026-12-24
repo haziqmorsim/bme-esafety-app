@@ -5,7 +5,7 @@
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import { getSupabase } from '$lib/supabase';
-	import { sheProfile, clearSheProfile } from '$lib/she/context';
+	import { sheProfile, clearSheProfile, setViewAs, DEVELOPER, VIEW_AS_ROLES } from '$lib/she/context';
 	import { clearRecords } from '$lib/she/data';
 	import { toast } from '$lib/stores/toast';
 	import { language } from '$lib/i18n';
@@ -76,6 +76,16 @@
 	</a>
 
 	<div class="right">
+		{#if $sheProfile?.isDeveloper}
+			<label class="view-as" class:active={$sheProfile.viewAs}>
+				<span>View As</span>
+				<select value={$sheProfile.viewAs} onchange={(e) => setViewAs(e.currentTarget.value)} aria-label="View As">
+					<option value="">{DEVELOPER}</option>
+					{#each VIEW_AS_ROLES as role (role)}<option value={role}>{role}</option>{/each}
+				</select>
+			</label>
+		{/if}
+
 		<div class="lang" role="group" aria-label="Language / Bahasa" data-no-translate>
 			<button type="button" class:on={$language === 'en'} aria-pressed={$language === 'en'} onclick={() => language.set('en')}>EN</button>
 			<button type="button" class:on={$language === 'ms'} aria-pressed={$language === 'ms'} onclick={() => language.set('ms')}>MY</button>
@@ -187,6 +197,40 @@
 	:global(:root[data-theme='dark']) .lang button.on {
 		background: var(--bm-cyan);
 		color: #052e56;
+	}
+
+	.view-as {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		color: var(--hd-sub);
+		font-size: 12px;
+		font-weight: 700;
+		white-space: nowrap;
+	}
+
+	.view-as select {
+		min-width: 0;
+		min-height: 38px;
+		padding: 0 28px 0 10px;
+		border: 1px solid var(--hd-line);
+		border-radius: 10px;
+		background-color: var(--hd-chip);
+		color: var(--hd-ink);
+		font-size: 13px;
+		font-weight: 700;
+		text-overflow: ellipsis;
+	}
+
+	.view-as option {
+		background: #ffffff;
+		color: #073b70;
+	}
+
+	.view-as.active select {
+		border-color: var(--bm-amber, #d58a19);
+		box-shadow: 0 0 0 2px rgba(213, 138, 25, 0.3);
 	}
 
 	.menu-btn {
@@ -353,6 +397,7 @@
 		background: var(--hd-chip);
 		color: var(--hd-ink);
 		font-weight: 700;
+		white-space: nowrap;
 	}
 
 	.signout:hover:not(:disabled) {
@@ -366,6 +411,10 @@
 	}
 
 	@media (max-width: 1023px) {
+		.view-as span {
+			display: none;
+		}
+
 		.menu-btn {
 			display: grid;
 			place-items: center;
@@ -403,6 +452,21 @@
 
 		.brand-text {
 			display: none;
+		}
+
+		.right {
+			min-width: 0;
+		}
+
+		.view-as {
+			flex: 0 1 auto;
+		}
+
+		.view-as select {
+			width: 100%;
+			max-width: 118px;
+			padding: 0 20px 0 8px;
+			font-size: 12px;
 		}
 
 		.signout,

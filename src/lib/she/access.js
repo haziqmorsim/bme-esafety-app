@@ -15,6 +15,7 @@ export function can(profile, need) {
 
 export function userType(profile) {
     if (!profile) return '';
+    if (profile.isDeveloper && !profile.viewAs) return 'Developer';
     if (profile.isSubcontractor) return 'Subcontractor';
     if (profile.isProjectEngineer) return 'Project Engineer';
     if (profile.isAdministration) return 'Administration';

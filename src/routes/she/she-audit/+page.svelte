@@ -2,6 +2,9 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import Send from '@lucide/svelte/icons/send';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Save from '@lucide/svelte/icons/save';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { requireUser } from '$lib/auth-guard';
 	import SubmitTarget from '$lib/components/she/SubmitTarget.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
@@ -12,13 +15,17 @@
 	import { records, visibleRecords, loadModules, loadState, loadErrors, filterBySite, createRecord, uploadImages, requireSite } from '$lib/she/data';
 	import { selectedSite, selectedArea, sheProfile, projectOptions, ALL_SITES } from '$lib/she/context';
 	import { SHE_AUDIT_ITEMS, SHE_AUDIT_SECTIONS } from '$lib/she/she-audit';
-	import { mytToday } from '$lib/she/deadlines';
+	import { saveAuditDraft, loadAuditDraft, deleteAuditDraft } from '$lib/she/audit-draft';
+	import { certifications, loadCertifications, findSssCertification, validity } from '$lib/she/certifications';
+	import { clock, mytToday } from '$lib/she/deadlines';
+	import { formatDMY, formatDMYTime } from '$lib/she/dates';
 	import { toast } from '$lib/stores/toast';
 	import { validation } from '$lib/validation';
 
 	onMount(async () => {
 		if (!(await requireUser())) return;
 		loadModules(['sheaudit', 'trn', 'tbm']);
+		loadCertifications();
 	});
 
 	const audits = $derived(filterBySite($visibleRecords.sheaudit, $selectedSite, $selectedArea));
@@ -26,13 +33,19 @@
 	const STATUSES = ['Yes', 'Partial', 'No', 'N/A'];
 
 	let business = $state('');
-	let auditor = $state($sheProfile?.name ?? '');
+	let auditors = $state([$sheProfile?.name ?? '']);
 	$effect(() => {
 		const name = $sheProfile?.name;
 		if (name) untrack(() => {
-			if (!auditor) auditor = name;
+			if (!auditors[0]) auditors[0] = name;
 		});
 	});
+
+	async function addAuditor() {
+		auditors.push('');
+		await tick();
+		document.getElementById(`auditor-${auditors.length - 1}`)?.focus();
+	}
 	let date = $state(mytToday());
 	let area = $state('');
 	let answers = $state({});
@@ -72,11 +85,14 @@
 		const isInduction = (r) => /^(safety induction|induction)$/i.test(String(r.topic || ''));
 		const induction = training.filter(isInduction);
 		const other = training.filter((r) => !isInduction(r));
+		const sss = findSssCertification($certifications, selected?.people?.[3]?.name, $sheProfile);
 		return {
 			cidbNotification: selected?.cidbNotification || '',
 			oshcName: selected?.people?.[2]?.name || '',
 			oshcRegistration: selected?.oshcRegistration || '',
 			jkkp12: selected?.jkkp12 || '',
+			sssRegistration: sss?.registration || '',
+			sssValidity: sss?.certExpiry ? `${formatDMY(sss.certExpiry)} (${validity(sss.certExpiry, $clock).label})` : '',
 			inductionSessions: induction.length,
 			inductionAttendance: induction.reduce((n, r) => n + (Number(r.attendees) || 0), 0),
 			trainingSessions: other.length,
@@ -89,9 +105,9 @@
 		['oshcName', 'OSH-C Name'],
 		['oshcRegistration', 'OSH-C Registration Number'],
 		['jkkp12', 'JKKP 12 Number'],
-		['inductionAttendance', 'Safety Induction Attendance'],
+		['sssRegistration', 'SSS Registration Number'],
+		['sssValidity', 'SSS Validity'],
 		['inductionSessions', 'Safety Induction Sessions'],
-		['trainingSessions', 'Training Sessions'],
 		['electricalSessions', 'Electrical Training'],
 		['tbmSessions', 'Toolbox Meetings']
 	];
@@ -143,6 +159,90 @@
 		setTimeout(() => document.getElementById(`audit-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
 	}
 
+	const draftKey = $derived(canSubmit && selected && $sheProfile ? `${$sheProfile.id}|${selected.name}` : '');
+	let openKey = '';
+	let savedAt = $state('');
+	let restored = $state(false);
+	let savingDraft = $state(false);
+
+	const hasEntries = () => Object.values(answers).some((a) => Object.values(a ?? {}).some(Boolean)) || Object.values(photos).some((p) => p?.length);
+
+	function draftValues() {
+		return $state.snapshot({ business, auditors, date, area, answers, sectionPage });
+	}
+
+	async function storeDraft(key) {
+		savedAt = await saveAuditDraft(key, { ...draftValues(), photos });
+	}
+
+	function clearEntries() {
+		answers = {};
+		photos = {};
+		attempted = false;
+		savedAt = '';
+		restored = false;
+	}
+
+	async function openDraft(key) {
+		if (openKey && hasEntries()) {
+			const from = openKey;
+			const values = { ...draftValues(), photos };
+			await saveAuditDraft(from, values).catch(() => toast.error('The draft for the previous project could not be saved.'));
+		}
+		const switching = Boolean(openKey);
+		openKey = key;
+		if (switching) clearEntries();
+		const draft = await loadAuditDraft(key).catch(() => null);
+		if (!draft || openKey !== key) return;
+		business = draft.business || business;
+		auditors = draft.auditors?.length ? draft.auditors : auditors;
+		date = draft.date || date;
+		area = draft.area ?? area;
+		answers = { ...draft.answers, ...answers };
+		photos = { ...draft.photos, ...photos };
+		sectionPage = draft.sectionPage || 1;
+		savedAt = draft.savedAt;
+		restored = true;
+	}
+
+	$effect(() => {
+		const key = draftKey;
+		if (key && key !== openKey) untrack(() => openDraft(key));
+	});
+
+	async function saveDraft() {
+		if (savingDraft) return;
+		try {
+			requireSite($selectedSite);
+			if (!draftKey) throw new Error('Select an assigned project in the page banner before saving a draft.');
+			savingDraft = true;
+			await storeDraft(draftKey);
+			toast.success('Draft saved on this device.');
+		} catch (error) {
+			toast.error(error?.message ?? 'The draft could not be saved.');
+		} finally {
+			savingDraft = false;
+		}
+	}
+
+	let lastSection = 1;
+	$effect(() => {
+		const section = sectionPage;
+		if (section === lastSection) return;
+		lastSection = section;
+		untrack(() => {
+			if (openKey && openKey === draftKey && hasEntries() && !saving) storeDraft(openKey).catch(() => {});
+		});
+	});
+
+	async function discardDraft() {
+		if (!confirm('Discard this draft? All answers and attachments entered for this audit are removed.')) return;
+		await deleteAuditDraft(openKey).catch(() => {});
+		clearEntries();
+		sectionPage = 1;
+		toast.success('Draft discarded.');
+	}
+
 	async function submit(event) {
 		event.preventDefault();
 		if (saving) return;
@@ -174,7 +274,7 @@
 				date,
 				business,
 				project: selected.name,
-				auditor,
+				auditor: [...new Set(auditors.map((a) => a.trim()).filter(Boolean))].join(', '),
 				items,
 				summary: { ...summary },
 				linked: { ...linked, projectCode: selected.code },
@@ -182,9 +282,9 @@
 				area
 			});
 			toast.success(isAdmin ? `SHE Audit submitted. Final score: ${scoreText}` : 'SHE Audit submitted successfully.');
-			answers = {};
-			photos = {};
-			attempted = false;
+			clearEntries();
+			auditors = [auditors[0]];
+			deleteAuditDraft(openKey).catch(() => {});
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -202,6 +302,13 @@
 		<p class="hse-notice warn">Your SHE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
+	{#if restored}
+		<div class="hse-notice draft-note">
+			<span><b>Draft Restored</b> · saved {formatDMYTime(savedAt)} on this device.</span>
+			<button type="button" class="hse-btn ghost sm" onclick={discardDraft}><Trash2 size={14} /> Discard Draft</button>
+		</div>
+	{/if}
+
 	<form class="hse-form" onsubmit={submit} use:validation>
 		<section class="hse-card accent details" bind:this={top}>
 			<h2 class="hse-card-title"><ShieldCheck size={18} /> Audit Details</h2>
@@ -212,7 +319,21 @@
 					<span class="req">Project Audited</span>
 					<div class="readonly" data-no-translate>{selected ? [selected.code, selected.name].filter(Boolean).join(' — ') : 'Select an assigned project in the page banner'}</div>
 				</div>
-				<label class="hse-field"><span class="req">Audited By</span><input bind:value={auditor} required /></label>
+				<div class="auditors">
+					{#each auditors as _, i (i)}
+						<div class="auditor-row">
+							<label class="hse-field">
+								<span class="req">{i ? `Audited By (${i + 1})` : 'Audited By'}</span>
+								<input id="auditor-{i}" bind:value={auditors[i]} required data-label="Audited By" />
+							</label>
+							{#if i === 0}
+								<button type="button" class="hse-btn ghost" onclick={addAuditor}><Plus size={15} /> Add</button>
+							{:else}
+								<button type="button" class="hse-btn red" onclick={() => auditors.splice(i, 1)} aria-label="Delete auditor {i + 1}"><Trash2 size={15} /> Delete</button>
+							{/if}
+						</div>
+					{/each}
+				</div>
 				<label class="hse-field"><span class="req">Audit Date</span><DateInput bind:value={date} required /></label>
 			</div>
 			<div class="linked">
@@ -317,9 +438,14 @@
 		{/if}
 
 		<div class="submit-bar">
-			<span class="hse-hint">{answered}/{SHE_AUDIT_ITEMS.length} items answered</span>
+			<span class="hse-hint">
+				{answered}/{SHE_AUDIT_ITEMS.length} items answered{#if savedAt}{' '}· Draft saved {formatDMYTime(savedAt)}{/if}
+			</span>
+			<button type="button" class="hse-btn ghost lg" onclick={saveDraft} disabled={savingDraft || saving || !canSubmit}>
+				<Save size={17} /> {savingDraft ? 'Saving…' : 'Save as Draft'}
+			</button>
 			<button class="hse-btn navy lg" disabled={saving || !canSubmit}>
-				<Send size={17} /> {saving ? 'Submitting…' : 'Submit Monthly SHE Audit'}
+				<Send size={17} /> {saving ? 'Submitting…' : 'Submit SHE Audit'}
 			</button>
 		</div>
 	</form>
@@ -352,6 +478,35 @@
 		background: var(--surface-alt);
 		color: var(--heading);
 		font-weight: 700;
+	}
+
+	.auditors {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		min-width: 0;
+	}
+
+	.auditor-row {
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+	}
+
+	.auditor-row .hse-field {
+		flex: 1;
+	}
+
+	.auditor-row .hse-btn {
+		flex-shrink: 0;
+		min-width: 96px;
+		margin-top: 22px;
+	}
+
+	.draft-note {
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
 	}
 
 	.linked {

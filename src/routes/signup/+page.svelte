@@ -97,7 +97,7 @@
 
 <AuthShell wide>
 			<form use:validation on:submit|preventDefault={signUp}>
-				<h1 class="auth-title">Create your account</h1>
+				<h1 class="auth-title">Create Your Account</h1>
 				<p class="auth-sub">Fill in your details. You will confirm your e-mail before signing in.</p>
 				<p><label for="first_name">First Name</label></p>
 				<p>

@@ -95,7 +95,7 @@ export const overdueForms = readable({}, (set) => {
     );
 
     const onReturn = () => {
-        if (document.visibilityState === 'visible') recheckSubmission();
+        if (document.visibilityState === 'visible') recheckSubmissions();
     };
     document.addEventListener('visibilitychange', onReturn);
 

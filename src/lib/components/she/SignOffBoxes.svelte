@@ -26,7 +26,7 @@
 					<DateInput bind:value={() => value[i]?.date || date, (v) => set(i, 'date', v)} required message="{title} date is required." />
 				</label>
 			</div>
-			<SignaturePad bind:value={() => value[i]?.sig ?? '', (v) => set(i, 'sig', v)} label="Sign" required requiredMessage="{title} signature is required. Sign inside the box." />
+			<SignaturePad bind:value={() => value[i]?.sig ?? '', (v) => set(i, 'sig', v)} label="Signature" required requiredMessage="{title} signature is required. Sign inside the box." />
 		</div>
 	{/each}
 </div>

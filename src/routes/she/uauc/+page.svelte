@@ -4,7 +4,6 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Eye from '@lucide/svelte/icons/eye';
 	import Wrench from '@lucide/svelte/icons/wrench';
-	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 	import { requireUser } from '$lib/auth-guard';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
@@ -17,7 +16,9 @@
 	import { mytToday } from '$lib/she/deadlines';
 	import { formatDMY } from '$lib/she/dates';
 	import DateInput from '$lib/components/she/DateInput.svelte';
+	import TableFilter from '$lib/components/she/TableFilter.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
+	import { matchesSearch, inDateRange } from '$lib/she/table-filter';
 	import { toast } from '$lib/stores/toast';
 	import { validation } from '$lib/validation';
 
@@ -183,6 +184,8 @@
 
 	let statusFilter = $state('All');
 	let search = $state('');
+	let from = $state('');
+	let to = $state('');
 	let colFilters = $state({});
 
 	const colValue = (r, k) =>
@@ -216,13 +219,16 @@
 		colFilters = {};
 		statusFilter = 'All';
 		search = '';
+		from = '';
+		to = '';
 	}
 
 	const visible = $derived(
 		scoped.filter(
 			(r) =>
 				(statusFilter === 'All' || r.status === statusFilter) &&
-				(!search || [r.no, r.description, r.details, r.category, r.site, r.area].join(' ').toLowerCase().includes(search.toLowerCase())) &&
+				inDateRange(r.date, from, to) &&
+				matchesSearch([r.no, r.date, r.classification, r.category, r.description, r.details, r.rectification, r.site, r.area, r.status], search) &&
 				Object.entries(colFilters).every(([k, v]) => !v || colValue(r, k) === v)
 		)
 	);
@@ -320,7 +326,7 @@
 					{/each}
 				</div>
 			{/if}
-			<PhotoPicker bind:value={newObservation} title="Observation Attachment(s) (optional)" existingCount={keptObservation.length} />
+			<PhotoPicker bind:value={newObservation} title="Observation Attachment(s) (Optional)" existingCount={keptObservation.length} />
 
 			<div class="hse-form-section rect">
 				<p class="hse-form-label"><Wrench size={14} /> Rectification / Corrective Action</p>
@@ -336,7 +342,7 @@
 						{/each}
 					</div>
 				{/if}
-				<PhotoPicker bind:value={newRectification} title="Rectification Attachment(s) (required to close)" existingCount={keptRectification.length} />
+				<PhotoPicker bind:value={newRectification} title="Rectification Attachment(s) (Required to Close)" existingCount={keptRectification.length} />
 				<p class="auto">
 					Automatic status:
 					<strong class={willClose ? 'hse-status-closed' : 'hse-status-open'}>{willClose ? 'Closed' : 'Open'}</strong>
@@ -353,17 +359,13 @@
 
 	<section class="hse-card register" bind:this={register}>
 		<div class="reg-head">
-			<h2 class="hse-card-title">UAUC Register — Filter by column</h2>
-			<div class="reg-tools">
+			<h2 class="hse-card-title">UAUC Register — Filter by Column</h2>
+			<TableFilter bind:query={search} bind:from bind:to placeholder="Search observations" showClear={false}>
 				<select class="hse-input" bind:value={statusFilter} aria-label="Status">
 					{#each ['All', 'Open', 'Closed'] as s (s)}<option value={s}>{s}</option>{/each}
 				</select>
-				<label class="search">
-					<Search size={16} />
-					<input class="hse-input" placeholder="Search observations" bind:value={search} />
-				</label>
 				<button type="button" class="hse-btn ghost" onclick={clearFilters}><X size={15} /> Clear Filters</button>
-			</div>
+			</TableFilter>
 		</div>
 
 		{#if $loadErrors.uauc}<p class="hse-notice danger">{$loadErrors.uauc}</p>{/if}
@@ -481,34 +483,6 @@
 		margin: 0;
 	}
 
-	.reg-tools {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
-	}
-
-	.reg-tools select {
-		width: 130px;
-	}
-
-	.search {
-		position: relative;
-		display: flex;
-		align-items: center;
-	}
-
-	.search :global(svg) {
-		position: absolute;
-		left: 10px;
-		color: var(--muted);
-	}
-
-	.search input {
-		width: 240px;
-		padding-left: 32px;
-	}
-
 	.wide {
 		min-width: 1040px;
 	}
@@ -555,19 +529,5 @@
 
 	.register {
 		scroll-margin-top: 80px;
-	}
-
-	@media (max-width: 640px) {
-		.reg-tools,
-		.search,
-		.search input,
-		.reg-tools select {
-			width: 100%;
-		}
-
-		.reg-tools :global(.hse-btn) {
-			width: 100%;
-		}
-
 	}
 </style>

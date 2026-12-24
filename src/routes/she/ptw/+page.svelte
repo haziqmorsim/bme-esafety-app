@@ -122,7 +122,7 @@
 				{#if confined.length}
 					<div class="aesp">
 						<label class="hse-field">
-							<span class="req">Confined space permit</span>
+							<span class="req">Confined Space Permit</span>
 							<select bind:value={aespPermit}>
 								<option value="">Select permit</option>
 								{#each confined as r (r.id)}
@@ -130,7 +130,7 @@
 								{/each}
 							</select>
 						</label>
-						<label class="hse-field"><span class="req">Worker name</span><input bind:value={workerName} /></label>
+						<label class="hse-field"><span class="req">Worker Name</span><input bind:value={workerName} /></label>
 						<DocUpload bind:value={workerCert} label="AESP Competency Certificate" />
 						<button type="button" class="hse-btn navy" onclick={addWorker} disabled={addingWorker}>{addingWorker ? 'Adding…' : 'Add AESP Worker'}</button>
 					</div>

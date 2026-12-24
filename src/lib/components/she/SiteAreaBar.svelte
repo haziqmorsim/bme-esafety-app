@@ -15,7 +15,7 @@
 
 <div class="site-bar noprint">
 	<label class="pick">
-		<span class="pick-label"><Building2 size={15} /> Select site</span>
+		<span class="pick-label"><Building2 size={15} /> Select Site</span>
 		<select bind:value={$selectedSite} aria-label="Select site">
 			<option value={ALL_SITES}>{ALL_SITES}</option>
 			{#each $siteOptions as site (site)}
@@ -24,7 +24,7 @@
 		</select>
 	</label>
 	<label class="pick">
-		<span class="pick-label"><MapPin size={15} /> Select area</span>
+		<span class="pick-label"><MapPin size={15} /> Select Area</span>
 		<select bind:value={$selectedArea} aria-label="Select area">
 			<option value={ALL_AREAS}>{ALL_AREAS}</option>
 			{#each $areaOptions as area (area)}

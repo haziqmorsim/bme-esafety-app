@@ -89,7 +89,7 @@
 </svelte:head>
 
 <AuthShell>
-	<h1 class="auth-title">Reset your password</h1>
+	<h1 class="auth-title">Reset Your Password</h1>
 	{#if !canReset}
 		<p class="auth-sub">This reset link is invalid or has expired. Request a new one to continue.</p>
 		<a href="/auth/forgotpw" class="link-button">Request a new link</a>
@@ -97,7 +97,7 @@
 		<p class="auth-sub">Choose a new password with at least 8 characters.</p>
 		<form use:validation on:submit={submitNewPassword}>
 			<div class="auth-field">
-				<label for="new-password">New password</label>
+				<label for="new-password">New Password</label>
 				<PasswordInput
 					id="new-password"
 					bind:value={password}
@@ -106,7 +106,7 @@
 				/>
 			</div>
 			<div class="auth-field">
-				<label for="confirm-password">Confirm new password</label>
+				<label for="confirm-password">Confirm New Password</label>
 				<PasswordInput
 					id="confirm-password"
 					bind:value={confirmPassword}

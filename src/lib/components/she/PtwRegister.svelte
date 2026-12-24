@@ -9,6 +9,7 @@
 	import Lock from '@lucide/svelte/icons/lock';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Modal from '$lib/components/Modal.svelte';
+	import TableFilter from '$lib/components/she/TableFilter.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import SignaturePad from '$lib/components/she/SignaturePad.svelte';
 	import DocUpload from '$lib/components/she/DocUpload.svelte';
@@ -32,6 +33,7 @@
 		statusTone,
 		countdown
 	} from '$lib/she/ptw';
+	import { matchesSearch, inDateRange } from '$lib/she/table-filter';
 	import { toast } from '$lib/stores/toast';
 	import { flagInvalid, clearFieldError } from '$lib/validation';
 
@@ -49,6 +51,8 @@
 	const LIFT_KEYS = [...LIFTING_DOCS, ...HEAVY_LIFT_DOCS];
 
 	let query = $state('');
+	let from = $state('');
+	let to = $state('');
 	let filter = $state('All');
 	let page = $state(1);
 	let selectedId = $state(null);
@@ -57,7 +61,8 @@
 	const list = $derived(
 		records.filter(
 			(x) =>
-				[x.no, x.site, x.area, x.contractorName, x.scope].join(' ').toLowerCase().includes(query.trim().toLowerCase()) &&
+				inDateRange(x.date, from, to) &&
+				matchesSearch([x.no, x.site, x.area, x.contractorName, x.by, x.scope, x.type, x.sub], query) &&
 				(filter === 'All' || permitStatus(x, now).startsWith(filter))
 		)
 	);
@@ -255,7 +260,7 @@
 			'Validity Period',
 			[
 				['Valid From', x.vfrom ? formatDMYTime(x.vfrom) : ''],
-				['Valid To', x.vto ? formatDMYTime(x.vto) : ''],
+				['Valid Until', x.vto ? formatDMYTime(x.vto) : ''],
 				['Expired At', x.expiredAt ? formatDMYTime(x.expiredAt) : ''],
 				['Closure Reason', x.closureReason],
 				['Closure Requested At', x.closureRequestedAt ? formatDMYTime(x.closureRequestedAt) : ''],
@@ -285,7 +290,14 @@
 </script>
 
 <section class="hse-card ptw-register">
-	<h2 class="hse-card-title">{TITLES[role]}</h2>
+	<div class="hse-table-head">
+		<h2 class="hse-card-title">{TITLES[role]}</h2>
+		<TableFilter bind:query bind:from bind:to placeholder="Search permits" dateLabel="Issue Date" onchange={() => (page = 1)}>
+			<select class="hse-input" bind:value={filter} onchange={() => (page = 1)} aria-label="Status">
+				{#each STATUS_FILTERS as f (f)}<option value={f}>{f === 'All' ? 'All Statuses' : f}</option>{/each}
+			</select>
+		</TableFilter>
+	</div>
 	<p class="hse-hint">Subcontractors submit permits; Project Engineers approve; the assigned SSS verifies. No PTW — No Work.</p>
 
 	{#if role === 'engineer' && !records.some((x) => x.status === PENDING_PE || closureStep(x, 'engineer'))}
@@ -296,13 +308,6 @@
 			<ShieldCheck size={15} /> {records.filter((x) => x.status === PENDING_SSS).length} permit(s) waiting for your SSS verification.
 		</p>
 	{/if}
-
-	<div class="filters">
-		<input class="hse-input" placeholder="Search permit, project, work area or contractor" bind:value={query} oninput={() => (page = 1)} />
-		<select class="hse-input" bind:value={filter} onchange={() => (page = 1)}>
-			{#each STATUS_FILTERS as f (f)}<option value={f}>{f}</option>{/each}
-		</select>
-	</div>
 
 	<div class="list">
 		{#each pageSlice(list, page, 15) as x (x.id)}
@@ -327,7 +332,7 @@
 
 	{#if canDelete}
 		<details class="trail">
-			<summary>Deletion Audit Trail (excluded from records and charts) ({deleted.length})</summary>
+			<summary>Deletion Audit Trail (Excluded from Records and Charts) ({deleted.length})</summary>
 			{#each deleted as x (x.id)}
 				<div class="hse-list-row">
 					<div>
@@ -435,7 +440,7 @@
 								</button>
 							</div>
 							<label class="hse-field">
-								<span class="req">Lifting Load (tonnes)</span>
+								<span class="req">Lifting Load (Tonnes)</span>
 								<input id="ptw-load" type="number" min="0.001" step="any" inputmode="decimal" bind:value={load} readonly={!correcting} oninput={() => (signature = '')} />
 							</label>
 							<div class="hse-grid2" id="ptw-docs">
@@ -459,9 +464,9 @@
 						{/if}
 
 						<label class="hse-field"><span class="req">Project Engineer Name</span><input id="ptw-name" bind:value={name} /></label>
-						<div id="ptw-sign"><SignaturePad bind:value={signature} label="Project Engineer Signature (required to approve)" /></div>
+						<div id="ptw-sign"><SignaturePad bind:value={signature} label="Project Engineer Signature (Required to Approve)" /></div>
 						<div id="ptw-validity"></div>
-						<label class="hse-field"><span>Decline reason (required to decline)</span><textarea id="ptw-reason" rows="2" bind:value={reason}></textarea></label>
+						<label class="hse-field"><span>Decline Reason (Required to Decline)</span><textarea id="ptw-reason" rows="2" bind:value={reason}></textarea></label>
 					</div>
 				</section>
 			{/if}
@@ -471,9 +476,9 @@
 					<h4>SSS Verification — No PTW, No Work</h4>
 					<div class="review-body">
 						<p class="hse-hint">Check the permit, documents and site conditions before signing. Verifying makes the permit active; rejecting returns it as incomplete.</p>
-						<label class="hse-field"><span class="req">Verifier name</span><input id="ptw-vname" bind:value={name} oninput={() => (signature = '')} /></label>
-						<div id="ptw-vsign"><SignaturePad bind:value={signature} label="SSS Signature (required to verify)" /></div>
-						<label class="hse-field"><span>Verification comments / rejection reason (required to reject)</span><textarea id="ptw-vreason" rows="2" bind:value={reason}></textarea></label>
+						<label class="hse-field"><span class="req">Verifier Name</span><input id="ptw-vname" bind:value={name} oninput={() => (signature = '')} /></label>
+						<div id="ptw-vsign"><SignaturePad bind:value={signature} label="SSS Signature (Required to Verify)" /></div>
+						<label class="hse-field"><span>Verification Comments / Rejection Reason (Required to Reject)</span><textarea id="ptw-vreason" rows="2" bind:value={reason}></textarea></label>
 					</div>
 				</section>
 			{/if}
@@ -488,7 +493,7 @@
 								: 'The subcontractor has requested closure. Verify the work is complete, then sign to close the permit.'}
 						</p>
 						<label class="hse-field"><span class="req">Name</span><input id="ptw-cname" bind:value={closeName} /></label>
-						<div id="ptw-csign"><SignaturePad bind:value={closeSig} label="Signature (required)" /></div>
+						<div id="ptw-csign"><SignaturePad bind:value={closeSig} label="Signature (Required)" /></div>
 					</div>
 				</section>
 			{/if}
@@ -514,14 +519,8 @@
 </Modal>
 
 <style>
-	.filters {
-		display: grid;
-		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-		gap: 10px;
-		margin: 10px 0;
-	}
-
 	.list {
+		margin-top: 10px;
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
@@ -641,10 +640,6 @@
 	}
 
 	@media (max-width: 640px) {
-		.filters {
-			grid-template-columns: minmax(0, 1fr);
-		}
-
 		.sigs img {
 			max-width: 100%;
 		}

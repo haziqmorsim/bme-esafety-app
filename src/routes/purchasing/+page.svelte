@@ -6,10 +6,10 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
-	import Search from '@lucide/svelte/icons/search';
 	import Send from '@lucide/svelte/icons/send';
 	import { requireUser } from '$lib/auth-guard';
 	import DateInput from '$lib/components/she/DateInput.svelte';
+	import TableFilter from '$lib/components/she/TableFilter.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { projectList } from '$lib/she/context';
 	import { loadProjects } from '$lib/she/projects';
@@ -31,6 +31,7 @@
 		removeRecord,
 		exportPurchasing
 	} from '$lib/she/purchasing';
+	import { matchesSearch, inDateRange } from '$lib/she/table-filter';
 	import { toast } from '$lib/stores/toast';
 	import { validation, flagInvalid } from '$lib/validation';
 
@@ -84,13 +85,16 @@
 	}
 
 	let search = $state('');
+	let pFrom = $state('');
+	let pTo = $state('');
 	let payFilter = $state('All');
 	let pPage = $state(1);
 	const pVisible = $derived(
 		$purchases.filter(
 			(r) =>
 				(payFilter === 'All' || r.paymentStatus === payFilter) &&
-				[r.item, r.supplier, r.project, r.sss].join(' ').toLowerCase().includes(search.trim().toLowerCase())
+				inDateRange(r.paymentDate || r.receiveDate || r.createdAt, pFrom, pTo) &&
+				matchesSearch([r.item, r.supplier, r.project, r.sss, r.paymentStatus, r.deliveryStatus], search)
 		)
 	);
 	const amount = (r) => (Number(r.totalAmount) || 0) + (Number(r.deliveryCharge) || 0);
@@ -135,9 +139,11 @@
 	}
 
 	let taSearch = $state('');
+	let tFrom = $state('');
+	let tTo = $state('');
 	let tPage = $state(1);
 	const tVisible = $derived(
-		$tenancies.filter((r) => [r.project, r.sss, r.type, r.status].join(' ').toLowerCase().includes(taSearch.trim().toLowerCase()))
+		$tenancies.filter((r) => inDateRange(r.startDate, tFrom, tTo) && matchesSearch([r.project, r.sss, r.type, r.status], taSearch))
 	);
 	const open = $derived($tenancies.filter((r) => r.status === 'Open'));
 	const rent = $derived(open.reduce((a, r) => a + (Number(r.monthlyRental) || 0), 0));
@@ -245,13 +251,16 @@
 		</section>
 
 		<section class="hse-card">
-			<h3 class="hse-card-title">Purchase Register</h3>
-			<div class="filters">
-				<span class="icon-input"><Search size={15} /><input class="hse-input" placeholder="Search item, supplier, project or 3S" bind:value={search} oninput={() => (pPage = 1)} /></span>
-				<select class="hse-input" bind:value={payFilter} onchange={() => (pPage = 1)}>{#each ['All', ...PAYMENT] as o (o)}<option>{o}</option>{/each}</select>
+			<div class="hse-table-head">
+				<h3 class="hse-card-title">Purchase Register</h3>
+				<TableFilter bind:query={search} bind:from={pFrom} bind:to={pTo} placeholder="Search purchases" dateLabel="Payment Date" onchange={() => (pPage = 1)}>
+					<select class="hse-input" bind:value={payFilter} onchange={() => (pPage = 1)} aria-label="Payment Status">{#each ['All', ...PAYMENT] as o (o)}<option>{o}</option>{/each}</select>
+				</TableFilter>
+			</div>
+			<div class="reg-row">
+				<p class="hse-hint">{pVisible.length} matching records · dates filter by payment date, or by receive date when unpaid</p>
 				<button type="button" class="hse-btn navy sm" onclick={() => exportPurchasing('purchase', pVisible)} disabled={!pVisible.length}><Download size={14} /> Export Excel</button>
 			</div>
-			<p class="hse-hint">{pVisible.length} matching records</p>
 			<div class="rows">
 				{#each pageSlice(pVisible, pPage, 15) as r (r.id)}
 					<article class="rec">
@@ -261,8 +270,8 @@
 						</div>
 						<div class="rec-grid">
 							<span><small>Qty</small>{r.quantity}</span>
-							<span><small>Unit price</small>{r.unitPrice === '' || r.unitPrice == null ? '—' : money(r.unitPrice)}</span>
-							<span><small>Delivery charge</small>{r.deliveryCharge === '' || r.deliveryCharge == null ? '—' : money(r.deliveryCharge)}</span>
+							<span><small>Unit Price</small>{r.unitPrice === '' || r.unitPrice == null ? '—' : money(r.unitPrice)}</span>
+							<span><small>Delivery Charge</small>{r.deliveryCharge === '' || r.deliveryCharge == null ? '—' : money(r.deliveryCharge)}</span>
 							<span><small>Payment</small><em class="hse-tag {r.paymentStatus === 'Paid' ? 'ok' : 'warn'}">{r.paymentStatus}</em> {formatDMY(r.paymentDate)}</span>
 							<span><small>Delivery</small><em class="hse-tag {r.deliveryStatus === 'Received' ? 'ok' : 'warn'}">{r.deliveryStatus}</em> {formatDMY(r.receiveDate)}</span>
 							<span><small>Project / 3S</small><span data-no-translate>{r.project || '—'} · {r.sss || '—'}</span></span>
@@ -332,12 +341,14 @@
 		</section>
 
 		<section class="hse-card">
-			<h3 class="hse-card-title">Tenancy & Accommodation Register</h3>
-			<div class="filters two">
-				<span class="icon-input"><Search size={15} /><input class="hse-input" placeholder="Search project, 3S, accommodation or status" bind:value={taSearch} oninput={() => (tPage = 1)} /></span>
+			<div class="hse-table-head">
+				<h3 class="hse-card-title">Tenancy & Accommodation Register</h3>
+				<TableFilter bind:query={taSearch} bind:from={tFrom} bind:to={tTo} placeholder="Search tenancies" dateLabel="Tenancy Start Date" onchange={() => (tPage = 1)} />
+			</div>
+			<div class="reg-row">
+				<p class="hse-hint">{tVisible.length} matching records · dates filter by tenancy start date</p>
 				<button type="button" class="hse-btn navy sm" onclick={() => exportPurchasing('tenancy', tVisible)} disabled={!tVisible.length}><Download size={14} /> Export Excel</button>
 			</div>
-			<p class="hse-hint">{tVisible.length} matching records</p>
 			<div class="rows">
 				{#each pageSlice(tVisible, tPage, 15) as r (r.id)}
 					<article class="rec">
@@ -346,10 +357,10 @@
 							<em class="hse-tag {r.status === 'Open' ? 'ok' : ''}">{r.status}</em>
 						</div>
 						<div class="rec-grid">
-							<span><small>Monthly rental</small>{money(r.monthlyRental)}</span>
+							<span><small>Monthly Rental</small>{money(r.monthlyRental)}</span>
 							<span><small>Deposit</small>{money(r.deposit)}</span>
-							<span><small>Check-in</small>{formatDMY(r.startDate) || '—'}</span>
-							<span><small>Check-out</small>{formatDMY(r.endDate) || '—'}</span>
+							<span><small>Check-In</small>{formatDMY(r.startDate) || '—'}</span>
+							<span><small>Check-Out</small>{formatDMY(r.endDate) || '—'}</span>
 							<span>
 								<small>Agreement</small>
 								{#if r.agreement?.path}<button type="button" class="hse-link-btn" onclick={() => openAgreement(r.agreement)}><Paperclip size={13} /> View file</button>{:else}—{/if}
@@ -463,32 +474,17 @@
 		background: #087b83;
 	}
 
-	.filters {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) 160px auto;
-		gap: 10px;
-		margin-bottom: 6px;
-	}
-
-	.filters.two {
-		grid-template-columns: minmax(0, 1fr) auto;
-	}
-
-	.icon-input {
-		position: relative;
+	.reg-row {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		margin-bottom: 8px;
 	}
 
-	.icon-input :global(svg) {
-		position: absolute;
-		left: 10px;
-		color: var(--muted);
-	}
-
-	.icon-input input {
-		width: 100%;
-		padding-left: 34px !important;
+	.reg-row p {
+		margin: 0;
 	}
 
 	.rows {
@@ -589,11 +585,6 @@
 
 	@media (max-width: 640px) {
 		.graphs,
-		.filters,
-		.filters.two {
-			grid-template-columns: minmax(0, 1fr);
-		}
-
 		.tabs button {
 			flex: 1;
 			justify-content: center;
