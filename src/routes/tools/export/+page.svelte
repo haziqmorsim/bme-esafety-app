@@ -1,8 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
-	import FileSpreadsheet from '@lucide/svelte/icons/file-spreadsheet';
-	import FileText from '@lucide/svelte/icons/file-text';
 	import Download from '@lucide/svelte/icons/download';
+	import Printer from '@lucide/svelte/icons/printer';
 	import { requireUser } from '$lib/auth-guard';
 	import { records, loadModules, loadState, MODULES, MODULE_KEYS, filterBySite } from '$lib/she/data';
 	import { selectedSite, selectedArea, ALL_SITES } from '$lib/she/context';
@@ -106,8 +105,8 @@
 		</p>
 		<h3 class="count">{loading ? 'Loading…' : `${data.length} matching record${data.length === 1 ? '' : 's'}`}</h3>
 		<div class="row">
-			<button type="button" class="hse-btn" onclick={excel} disabled={busy || !data.length}><FileSpreadsheet size={16} /> Download Excel</button>
-			<button type="button" class="hse-btn navy" onclick={pdf} disabled={!data.length}><FileText size={16} /> PDF + Graph</button>
+			<button type="button" class="hse-btn green" onclick={excel} disabled={busy || !data.length}><Download size={16} /> Excel</button>
+			<button type="button" class="hse-btn navy" onclick={pdf} disabled={!data.length}><Printer size={16} /> PDF</button>
 			<button type="button" class="hse-btn ghost" onclick={csv} disabled={!data.length}><Download size={16} /> Download CSV</button>
 		</div>
 	</section>
@@ -219,6 +218,10 @@
 	}
 
 	@media (max-width: 640px) {
+		.row .hse-btn {
+			width: 100%;
+		}
+
 		.bar-row {
 			grid-template-columns: 110px 1fr 32px;
 		}

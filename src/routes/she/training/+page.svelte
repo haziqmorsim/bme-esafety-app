@@ -116,6 +116,14 @@
 		</button>
 	</form>
 
+	{#if $sheProfile?.isAdmin}
+		<h2 class="hse-title">Training Performance</h2>
+		<div class="hse-grid-2">
+			<section class="hse-card" style="--i:1"><ChartBox build={(P) => CHARTS.trn(D, P)[0]} label="Training attendance" /></section>
+			<section class="hse-card" style="--i:2"><ChartBox build={(P) => CHARTS.trn(D, P)[1]} label="Training hours" /></section>
+		</div>
+	{/if}
+
 	<RecordsTable
 		rows={D.trn}
 		loading={$loadState.trn !== 'ready'}
@@ -133,12 +141,4 @@
 			{ key: 'attendancePhotos', label: 'Attendance Evidence', type: 'photo' }
 		]}
 	/>
-
-	{#if $sheProfile?.isAdmin}
-		<h2 class="hse-title">Training Performance</h2>
-		<div class="hse-grid-2">
-			<section class="hse-card" style="--i:1"><ChartBox build={(P) => CHARTS.trn(D, P)[0]} label="Training attendance" /></section>
-			<section class="hse-card" style="--i:2"><ChartBox build={(P) => CHARTS.trn(D, P)[1]} label="Training hours" /></section>
-		</div>
-	{/if}
 </div>

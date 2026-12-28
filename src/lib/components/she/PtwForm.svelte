@@ -1,5 +1,6 @@
 <script>
 	import Send from '@lucide/svelte/icons/send';
+	import Printer from '@lucide/svelte/icons/printer';
 	import Download from '@lucide/svelte/icons/download';
 	import DateInput from '$lib/components/she/DateInput.svelte';
 	import DocUpload from '$lib/components/she/DocUpload.svelte';
@@ -184,8 +185,14 @@
 					<Download size={14} /> Download Standard Ventilation Plan Template (.xlsx)
 				</a>
 				<small class="hse-hint">Complete the standard Excel template and upload the completed workbook.</small>
-				<a class="hse-download" href="/templates/health-declaration-aesp.pdf" download="Health Declaration AESP.pdf"><Download size={14} /> Download AESP Health Declaration (PDF)</a>
-				<a class="hse-download" href="/templates/log-in-log-out.pdf" download="Log In Log Out.pdf"><Download size={14} /> Download Log In & Log Out (PDF)</a>
+				<div class="hse-doc">
+					<span>AESP Health Declaration</span>
+					<a class="hse-btn navy" href="/templates/health-declaration-aesp.pdf" download="Health Declaration AESP.pdf" aria-label="Download AESP Health Declaration (PDF)" title="Download AESP Health Declaration (PDF)"><Printer size={16} /> PDF</a>
+				</div>
+				<div class="hse-doc">
+					<span>Log In & Log Out</span>
+					<a class="hse-btn navy" href="/templates/log-in-log-out.pdf" download="Log In Log Out.pdf" aria-label="Download Log In & Log Out (PDF)" title="Download Log In & Log Out (PDF)"><Printer size={16} /> PDF</a>
+				</div>
 			</div>
 		</div>
 	{/if}

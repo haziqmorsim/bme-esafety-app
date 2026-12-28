@@ -1,11 +1,11 @@
 <script>
 	import Eye from '@lucide/svelte/icons/eye';
+	import Printer from '@lucide/svelte/icons/printer';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
-	import FileDown from '@lucide/svelte/icons/file-down';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Modal from '$lib/components/Modal.svelte';
@@ -396,8 +396,8 @@
 				<section class="hse-panel">
 					<h4>Original Permit Form</h4>
 					<div class="docs">
-						<button type="button" class="hse-btn navy sm" onclick={exportPdf} disabled={exportingPdf}>
-							<FileDown size={15} /> {exportingPdf ? 'Preparing PDF…' : 'Export Original PTW (PDF)'}
+						<button type="button" class="hse-btn navy" onclick={exportPdf} disabled={exportingPdf}>
+							<Printer size={16} /> {exportingPdf ? 'Preparing PDF…' : 'PDF'}
 						</button>
 						<small class="hse-hint">Record copy on the original {originalTemplateKey(r)} permit form. Checklist answers and fields the system does not record stay blank. Review before official use.</small>
 					</div>
@@ -642,6 +642,12 @@
 	@media (max-width: 640px) {
 		.sigs img {
 			max-width: 100%;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.docs .hse-btn {
+			align-self: stretch;
 		}
 	}
 </style>

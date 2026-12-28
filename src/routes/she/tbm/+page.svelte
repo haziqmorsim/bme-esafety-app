@@ -216,6 +216,13 @@
 			</button>
 		</form>
 
+		{#if isAdmin}
+			<h2 class="hse-title">Toolbox Meeting Performance</h2>
+			<section class="hse-card">
+				<ChartBox build={(P) => CHARTS.tbm(D, P)[0]} height={320} label="Toolbox meeting chart" />
+			</section>
+		{/if}
+
 		<RecordsTable
 			rows={D.tbm}
 			loading={$loadState.tbm !== 'ready'}
@@ -232,13 +239,6 @@
 				{ key: 'photos', label: 'Attachment(s)', type: 'photo' }
 			]}
 		/>
-
-		{#if isAdmin}
-			<h2 class="hse-title">Toolbox Meeting Performance</h2>
-			<section class="hse-card">
-				<ChartBox build={(P) => CHARTS.tbm(D, P)[0]} height={320} label="Toolbox meeting chart" />
-			</section>
-		{/if}
 	{:else}
 		<div class="hse-kpis three">
 			{#each [['Latest Daily Manhours', stats.daily], ['Cumulative Monthly', stats.month], ['Recorded Safe Manhours', stats.safe]] as [label, value], i (label)}

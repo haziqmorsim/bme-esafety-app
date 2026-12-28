@@ -15,6 +15,7 @@
 	import { uploadFiles, photoUrl } from '$lib/she/data';
 	import { mytToday } from '$lib/she/deadlines';
 	import { formatDMY } from '$lib/she/dates';
+	import Pagination from '$lib/components/Pagination.svelte';
 	import {
 		DEP_TASKS,
 		PHASES,
@@ -81,6 +82,9 @@
 	]);
 	const tone = (s) => (s === 'Completed' ? 'ok' : s === 'Overdue' ? 'bad' : s === 'Not Started' ? '' : 'warn');
 
+	const PER_PAGE = 10;
+	let ovPage = $state(1);
+	let ovCard = $state();
 	let selected = $state('');
 	let opened = $state(false);
 	let phase = $state('pre');
@@ -344,8 +348,8 @@
 					<p class="hse-hint">Project readiness and mobilisation. Projects and SSS assignments are linked to Project Management.</p>
 				</div>
 				<div class="tools">
-					<button type="button" class="hse-btn navy sm" onclick={runExport} disabled={exporting || !visible.length}><Download size={14} /> Export Excel</button>
-					<button type="button" class="hse-btn ghost sm" onclick={() => window.print()}><Printer size={14} /> Print / PDF</button>
+					<button type="button" class="hse-btn green" onclick={runExport} disabled={exporting || !visible.length}><Download size={16} /> Excel</button>
+					<button type="button" class="hse-btn navy" onclick={() => window.print()}><Printer size={16} /> PDF</button>
 				</div>
 			</div>
 			<div class="hse-kpis kpis">
@@ -355,32 +359,32 @@
 			</div>
 		</section>
 
-		<section class="hse-card">
+		<section class="hse-card overview-card" bind:this={ovCard}>
 			<h3 class="hse-card-title">Project Deployment Overview</h3>
 			<div class="filters">
-				<label class="hse-field search"><span>Search</span><span class="icon-input"><Search size={15} /><input placeholder="Project, code or SSS" bind:value={oq} /></span></label>
+				<label class="hse-field search"><span>Search</span><span class="icon-input"><Search size={15} /><input placeholder="Project, code or SSS" bind:value={oq} oninput={() => (ovPage = 1)} /></span></label>
 				<label class="hse-field"><span>Project</span>
-					<select bind:value={op}><option value="">All projects</option>{#each [...new Map(visible.map((r) => [r.project, r.site]))] as [k, l] (k)}<option value={k}>{l} ({k})</option>{/each}</select>
+					<select bind:value={op} onchange={() => (ovPage = 1)}><option value="">All projects</option>{#each [...new Map(visible.map((r) => [r.project, r.site]))] as [k, l] (k)}<option value={k}>{l} ({k})</option>{/each}</select>
 				</label>
 				<label class="hse-field"><span>SSS</span>
-					<select bind:value={os}><option value="">All SSS</option>{#each [...new Map(visible.map((r) => [r.person || 'unassigned', r.person ? nameOf(r) : 'Unassigned']))] as [k, l] (k)}<option value={k}>{l}</option>{/each}</select>
+					<select bind:value={os} onchange={() => (ovPage = 1)}><option value="">All SSS</option>{#each [...new Map(visible.map((r) => [r.person || 'unassigned', r.person ? nameOf(r) : 'Unassigned']))] as [k, l] (k)}<option value={k}>{l}</option>{/each}</select>
 				</label>
 				<label class="hse-field"><span>Status</span>
-					<select bind:value={ot}><option value="">All statuses</option>{#each STATUSES as s (s)}<option value={s}>{s}</option>{/each}</select>
+					<select bind:value={ot} onchange={() => (ovPage = 1)}><option value="">All statuses</option>{#each STATUSES as s (s)}<option value={s}>{s}</option>{/each}</select>
 				</label>
 				<label class="hse-field"><span>Progress</span>
-					<select bind:value={og}><option value="">Any progress</option><option value="zero">0%</option><option value="partial">1–99%</option><option value="full">100%</option></select>
+					<select bind:value={og} onchange={() => (ovPage = 1)}><option value="">Any progress</option><option value="zero">0%</option><option value="partial">1–99%</option><option value="full">100%</option></select>
 				</label>
-				<button type="button" class="hse-btn ghost sm clear" onclick={() => (oq = op = os = ot = og = '')}>Clear filters</button>
+				<button type="button" class="hse-btn ghost sm clear" onclick={() => { oq = op = os = ot = og = ''; ovPage = 1; }}>Clear filters</button>
 			</div>
 
 			<div class="overview">
 				<div class="ov-head" aria-hidden="true"><span>Project</span><span>Deployment date</span><span>Pre-Deployment</span><span>Deployment</span><span>Owner / Status</span><span></span></div>
-				{#each overview as r (r.id)}
+				{#each overview as r, n (r.id)}
 					{@const pre = stats(r, 'pre', today)}
 					{@const dep = stats(r, 'dep', today)}
 					{@const st = overallStatus(r, today)}
-					<div class="ov-row" class:active={opened && rec?.id === r.id}>
+					<div class="ov-row" class:active={opened && rec?.id === r.id} class:off-page={Math.ceil((n + 1) / PER_PAGE) !== ovPage}>
 						<div class="cell site"><strong data-no-translate>{r.site}</strong><small data-no-translate>{r.project}</small></div>
 						<div class="cell"><small class="lbl">Deployment Date</small>{formatDMY(r.start) || '—'}</div>
 						{#each [[pre, 'pre', 'Pre-Deployment'], [dep, 'dep', 'Deployment']] as [x, p, label] (p)}
@@ -404,6 +408,9 @@
 				{:else}
 					<p class="hse-empty">{$deploymentState === 'loading' ? 'Loading deployments…' : visible.length ? 'No deployments match the filters.' : 'No active projects with an SSS. Assign the Site Safety Supervisor in Project Management.'}</p>
 				{/each}
+			</div>
+			<div class="pager">
+				<Pagination bind:page={ovPage} totalItems={overview.length} pageSize={PER_PAGE} itemLabel="deployments" onchange={() => ovCard?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
 			</div>
 		</section>
 	{/if}
@@ -560,6 +567,10 @@
 		padding-left: 34px !important;
 	}
 
+	.overview-card {
+		scroll-margin-top: 80px;
+	}
+
 	.overview {
 		display: flex;
 		flex-direction: column;
@@ -569,13 +580,14 @@
 	.ov-head,
 	.ov-row {
 		display: grid;
-		grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) auto;
+		grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) 90px;
 		gap: 12px;
 		align-items: start;
 	}
 
 	.ov-head {
 		padding: 10px 14px;
+		border: 1px solid transparent;
 		border-radius: 10px;
 		background: var(--surface-alt);
 		color: var(--muted);
@@ -590,6 +602,10 @@
 		border: 1px solid var(--line-soft);
 		border-radius: 12px;
 		background: var(--surface);
+	}
+
+	.ov-row.off-page {
+		display: none;
 	}
 
 	.ov-row.active {
@@ -935,6 +951,25 @@
 		gap: 8px;
 	}
 
+	@media (min-width: 1101px) {
+		.ov-head,
+		.ov-row .cell {
+			text-align: center;
+		}
+
+		.ov-row .cell .hse-tag {
+			align-self: center;
+		}
+
+		.ov-row .cell details ul {
+			text-align: left;
+		}
+
+		.ov-row .act {
+			align-items: center;
+		}
+	}
+
 	@media (max-width: 1100px) {
 		.filters {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1016,8 +1051,23 @@
 		.tools,
 		.act,
 		.upload,
-		.review {
+		.review,
+		.pager {
 			display: none !important;
+		}
+
+		.ov-row.off-page {
+			display: grid;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.tools {
+			width: 100%;
+		}
+
+		.tools .hse-btn {
+			flex: 1;
 		}
 	}
 </style>

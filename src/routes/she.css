@@ -1238,6 +1238,29 @@
 	color: #ffd48a;
 }
 
+.hse-doc {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 8px 8px 8px 13px;
+	border: 1px solid var(--line-soft);
+	border-radius: 10px;
+	background: var(--brand-tint, #e7f0f8);
+	color: var(--heading);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.hse-doc .hse-btn {
+	flex-shrink: 0;
+	text-decoration: none;
+}
+
+.hse-doc + .hse-hint {
+	margin-top: 8px;
+}
+
 .hse-download {
 	display: block;
 	padding: 11px 13px;

@@ -83,7 +83,7 @@
 			<select class="hse-input month" bind:value={month} aria-label="Report month">
 				{#each months as m (m)}<option value={m}>{m}</option>{/each}
 			</select>
-			<button type="button" class="hse-btn navy" onclick={() => window.print()}><Printer size={17} /> Print / Export Official PDF Report</button>
+			<button type="button" class="hse-btn navy" onclick={() => window.print()}><Printer size={16} /> PDF</button>
 		</div>
 	</div>
 

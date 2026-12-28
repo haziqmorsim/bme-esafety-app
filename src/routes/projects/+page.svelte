@@ -204,9 +204,12 @@
 		</div>
 	</section>
 
-	<div class="view-toggle">
-		<button type="button" class="hse-btn" class:navy={view === 'cards'} class:ghost={view !== 'cards'} onclick={() => (view = 'cards')}><LayoutGrid size={16} /> Card View</button>
-		<button type="button" class="hse-btn" class:navy={view === 'timeline'} class:ghost={view !== 'timeline'} onclick={() => (view = 'timeline')}><GanttChart size={16} /> Timeline View</button>
+	<div class="view-row">
+		<button type="button" class="hse-btn green" onclick={exportExcel} disabled={!filtered.length}><Download size={16} /> Excel</button>
+		<div class="view-toggle">
+			<button type="button" class="hse-btn" class:navy={view === 'cards'} class:ghost={view !== 'cards'} onclick={() => (view = 'cards')}><LayoutGrid size={16} /> <span class="long">Card View</span><span class="short">Card</span></button>
+			<button type="button" class="hse-btn" class:navy={view === 'timeline'} class:ghost={view !== 'timeline'} onclick={() => (view = 'timeline')}><GanttChart size={16} /> <span class="long">Timeline View</span><span class="short">Timeline</span></button>
+		</div>
 	</div>
 
 	{#if loading}
@@ -260,10 +263,6 @@
 			<Pagination bind:page totalItems={filtered.length} pageSize={20} itemLabel="projects" />
 		</section>
 	{/if}
-
-	<section class="hse-card export-row">
-		<button type="button" class="hse-btn navy" onclick={exportExcel} disabled={!filtered.length}><Download size={16} /> Export to Excel</button>
-	</section>
 </div>
 
 <Modal open={Boolean(draft)} title={draft?.id ? `Edit ${draft.code}` : 'New Project'} size="xl" busy={saving} onclose={() => (draft = null)}>
@@ -342,6 +341,17 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 10px;
+	}
+
+	.view-row {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+	}
+
+	.view-toggle .short {
+		display: none;
 	}
 
 	.view-toggle {
@@ -516,11 +526,6 @@
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
 
-	.export-row {
-		display: flex;
-		justify-content: flex-start;
-	}
-
 	@media (max-width: 900px) {
 		.hse-kpis.four,
 		.person-grid,
@@ -543,6 +548,29 @@
 	}
 
 	@media (max-width: 560px) {
+		.view-row {
+			gap: 8px;
+		}
+
+		.view-toggle {
+			flex-wrap: nowrap;
+			gap: 6px;
+		}
+
+		.view-row .hse-btn {
+			gap: 6px;
+			padding: 0 10px;
+			font-size: 13px;
+		}
+
+		.view-toggle .long {
+			display: none;
+		}
+
+		.view-toggle .short {
+			display: inline;
+		}
+
 		.person-grid,
 		.person-grid.four {
 			grid-template-columns: minmax(0, 1fr);

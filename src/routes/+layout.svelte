@@ -120,7 +120,7 @@
 				picker: false
 			};
 		}
-		const NO_PICKER = ['/she/calendar-view', '/she/deployment', '/she/headcounts'];
+		const NO_PICKER = ['/she/calendar-view', '/she/deployment', '/she/headcounts', '/she/records'];
 		const picker =
 			(path.startsWith('/she/') && !NO_PICKER.includes(path)) ||
 			(path.startsWith('/travel/') && path !== '/travel/history') ||

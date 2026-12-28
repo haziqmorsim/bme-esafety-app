@@ -251,7 +251,7 @@
 			</label>
 			<div class="btns">
 				{#each ['TRF', 'Claims', 'SSS Expenses', 'TRF and Claims'] as w (w)}
-					<button type="button" class="hse-btn navy sm" disabled={exporting} onclick={() => runExport(w)}><Download size={14} /> Export {w} (.xlsx)</button>
+					<button type="button" class="hse-btn green" disabled={exporting} onclick={() => runExport(w)}><Download size={16} /> Export {w} (.xlsx)</button>
 				{/each}
 			</div>
 		</div>
@@ -500,6 +500,10 @@
 	}
 
 	@media (max-width: 640px) {
+		.btns {
+			flex-direction: column;
+		}
+
 		.filters {
 			grid-template-columns: minmax(0, 1fr);
 		}

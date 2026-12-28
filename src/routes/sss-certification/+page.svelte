@@ -126,7 +126,7 @@
 	<section class="hse-card">
 		<div class="toolbar">
 			<button type="button" class="hse-btn navy" onclick={() => (draft = blank())}><Plus size={16} /> Add Profile</button>
-			<button type="button" class="hse-btn navy" onclick={exportExcel} disabled={!rows.length}><Download size={16} /> Export register (.xlsx)</button>
+			<button type="button" class="hse-btn green" onclick={exportExcel} disabled={!rows.length}><Download size={16} /> Excel</button>
 		</div>
 		<input class="hse-input" placeholder="Search name, ID or registration number" bind:value={query} oninput={() => (page = 1)} />
 		{#if $certError}<p class="hse-notice danger">{$certError}</p>{/if}
@@ -160,9 +160,6 @@
 			</table>
 		</div>
 		<Pagination bind:page totalItems={rows.length} pageSize={20} />
-		<div class="export-row">
-			<button type="button" class="hse-btn navy" onclick={exportExcel} disabled={!rows.length}><Download size={16} /> Export to Excel</button>
-		</div>
 	</section>
 </div>
 
@@ -212,6 +209,10 @@
 		flex-wrap: wrap;
 		gap: 10px;
 		margin-bottom: 12px;
+	}
+
+	.toolbar .hse-btn.green {
+		margin-left: auto;
 	}
 
 	.sub {
@@ -298,11 +299,9 @@
 		}
 	}
 
-	.export-row {
-		display: flex;
-		justify-content: flex-end;
-		margin-top: 14px;
-		padding-top: 14px;
-		border-top: 1px solid var(--line-soft);
+	@media (max-width: 640px) {
+		.toolbar .hse-btn {
+			flex: 1;
+		}
 	}
 </style>

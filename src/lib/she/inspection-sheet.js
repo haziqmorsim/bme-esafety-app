@@ -31,7 +31,7 @@ export function sheetHtml(list, { projectId = '', pictures = [] } = {}) {
     const columns = 3 + list.length * span;
 
     let section = '';
-    let busy = '';
+    let body = '';
     (first.answers ?? []).forEach((answer, i) => {
         const text = String(answer.item ?? '');
         const cut = text.indexOf(' — ');

@@ -193,8 +193,8 @@
 
 	{#if exportName}
 		<div class="export-row">
-			<button type="button" class="hse-btn navy" onclick={exportAll} disabled={exporting || !filtered.length}>
-				<Download size={16} /> {exporting ? 'Exporting…' : 'Export to Excel'}
+			<button type="button" class="hse-btn green" onclick={exportAll} disabled={exporting || !filtered.length}>
+				<Download size={16} /> {exporting ? 'Exporting…' : 'Excel'}
 			</button>
 		</div>
 	{/if}
@@ -433,6 +433,12 @@
 
 		.cards .hse-table tbody tr td[colspan]::before {
 			content: none;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.export-row .hse-btn {
+			width: 100%;
 		}
 	}
 

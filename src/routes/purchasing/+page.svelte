@@ -259,7 +259,7 @@
 			</div>
 			<div class="reg-row">
 				<p class="hse-hint">{pVisible.length} matching records · dates filter by payment date, or by receive date when unpaid</p>
-				<button type="button" class="hse-btn navy sm" onclick={() => exportPurchasing('purchase', pVisible)} disabled={!pVisible.length}><Download size={14} /> Export Excel</button>
+				<button type="button" class="hse-btn green" onclick={() => exportPurchasing('purchase', pVisible)} disabled={!pVisible.length}><Download size={16} /> Excel</button>
 			</div>
 			<div class="rows">
 				{#each pageSlice(pVisible, pPage, 15) as r (r.id)}
@@ -347,7 +347,7 @@
 			</div>
 			<div class="reg-row">
 				<p class="hse-hint">{tVisible.length} matching records · dates filter by tenancy start date</p>
-				<button type="button" class="hse-btn navy sm" onclick={() => exportPurchasing('tenancy', tVisible)} disabled={!tVisible.length}><Download size={14} /> Export Excel</button>
+				<button type="button" class="hse-btn green" onclick={() => exportPurchasing('tenancy', tVisible)} disabled={!tVisible.length}><Download size={16} /> Excel</button>
 			</div>
 			<div class="rows">
 				{#each pageSlice(tVisible, tPage, 15) as r (r.id)}
@@ -602,6 +602,12 @@
 		.rec-actions .hse-btn {
 			flex: 1;
 			justify-content: center;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.reg-row .hse-btn {
+			width: 100%;
 		}
 	}
 </style>

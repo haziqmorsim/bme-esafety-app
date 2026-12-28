@@ -1,13 +1,13 @@
 <script>
 	import { onMount, tick, untrack } from 'svelte';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+	import Printer from '@lucide/svelte/icons/printer';
 	import Send from '@lucide/svelte/icons/send';
 	import Download from '@lucide/svelte/icons/download';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
-	import FileDown from '@lucide/svelte/icons/file-down';
 	import { requireUser } from '$lib/auth-guard';
 	import SubmitTarget from '$lib/components/she/SubmitTarget.svelte';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
@@ -430,7 +430,10 @@ footer{font-size:8pt;color:#555;margin-top:6px}section:last-of-type{page-break-a
 		{:else}
 			<form class="hse-form" bind:this={formEl} onsubmit={submit} use:validation>
 				{#if TAGGING_PDF[cat]}
-					<div><a class="hse-btn ghost sm" href={TAGGING_PDF[cat]} download><Download size={15} /> Download Tagging (PDF)</a></div>
+					<div class="hse-doc">
+						<span>Tagging</span>
+						<a class="hse-btn navy" href={TAGGING_PDF[cat]} download aria-label="Download Tagging (PDF)" title="Download Tagging (PDF)"><Printer size={16} /> PDF</a>
+					</div>
 				{/if}
 
 				<div class="hse-grid2">
@@ -554,7 +557,7 @@ footer{font-size:8pt;color:#555;margin-top:6px}section:last-of-type{page-break-a
 
 		<section class="hse-card">
 			<div class="hse-table-head">
-				<h3 class="hse-card-title">Manage Inspection Records</h3>
+				<h3 class="hse-card-title">Recent Records</h3>
 				<TableFilter bind:query bind:from bind:to placeholder="Search inspections" dateLabel="Inspection Date" onchange={() => (managePage = 1)} />
 			</div>
 			<div class="manage">
@@ -588,8 +591,8 @@ footer{font-size:8pt;color:#555;margin-top:6px}section:last-of-type{page-break-a
 				</div>
 				<div class="export-actions">
 					<span class="hse-hint">{exRows.length} record(s) selected</span>
-					<button type="button" class="hse-btn ghost" disabled={!exRows.length} onclick={exportTemplates}><FileDown size={16} /> Export Checklist (PDF template)</button>
-					<button type="button" class="hse-btn navy" disabled={exporting || !D.insp.length} onclick={exportAll}><Download size={16} /> Export to Excel</button>
+					<button type="button" class="hse-btn navy" disabled={!exRows.length} onclick={exportTemplates} aria-label="Export Checklist (PDF template)" title="Export Checklist (PDF template)"><Printer size={16} /> PDF</button>
+					<button type="button" class="hse-btn green" disabled={exporting || !D.insp.length} onclick={exportAll}><Download size={16} /> Excel</button>
 				</div>
 			</div>
 		</section>
@@ -898,6 +901,13 @@ footer{font-size:8pt;color:#555;margin-top:6px}section:last-of-type{page-break-a
 	@media (max-width: 640px) {
 		.export-grid {
 			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
+	@media (max-width: 640px) {
+		.export-actions .hse-hint,
+		.export-actions .hse-btn {
+			width: 100%;
 		}
 	}
 </style>

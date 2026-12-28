@@ -422,7 +422,7 @@
 				<h2 class="hse-card-title"><UsersRound size={18} /> Headcounts</h2>
 				<p class="hse-hint">Workforce reporting & OSH statistics</p>
 			</div>
-			<button type="button" class="hse-btn navy sm" onclick={runExport} disabled={busy || groupOpen || !wb}><Download size={14} /> Export Excel</button>
+			<button type="button" class="hse-btn green" onclick={runExport} disabled={busy || groupOpen || !wb}><Download size={16} /> Excel</button>
 		</div>
 
 		{#if loadError}<p class="hse-notice danger">{loadError}</p>{/if}
@@ -468,7 +468,7 @@
 				</select>
 			</label>
 			{#if manager && !groupOpen}
-				<button type="button" class="hse-btn navy sm add" onclick={beginGroup}><Plus size={14} /> Add / Edit Monthly Data</button>
+				<button type="button" class="hse-btn navy add" onclick={beginGroup}><Plus size={14} /> Add / Edit Monthly Data</button>
 			{/if}
 		</section>
 		{#if groupOpen && manager}
@@ -1003,6 +1003,12 @@
 		.footer .hse-btn {
 			flex: 1;
 			justify-content: center;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.title-row .hse-btn {
+			width: 100%;
 		}
 	}
 </style>

@@ -3,6 +3,7 @@ import FolderKanban from '@lucide/svelte/icons/folder-kanban';
 import BadgeCheck from '@lucide/svelte/icons/badge-check';
 import Users from '@lucide/svelte/icons/users';
 import FileBadge from '@lucide/svelte/icons/file-badge';
+import Database from '@lucide/svelte/icons/database';
 import HardHat from '@lucide/svelte/icons/hard-hat';
 import BrushCleaning from '@lucide/svelte/icons/brush-cleaning';
 import ClipboardList from '@lucide/svelte/icons/clipboard-list';
@@ -50,6 +51,7 @@ export const NAV = [
 		need: 'staff',
 		keywords: ['deployment', 'my deployment', 'mobilisation', 'mobilization', 'pre-deployment', 'readiness', 'checklist', 'penempatan']
 	},
+	{ href: '/she/records', label: 'SHE e-Form Records', icon: Database, keywords: ['e-form records', 'records', 'site safety', 'e-form information', 'submitted forms', 'rekod'] },
 	{
 		href: '/she/tbm',
 		label: 'Toolbox Meeting',
@@ -60,9 +62,9 @@ export const NAV = [
 			{ href: '/she/ptw', label: 'Permit To Work (PTW)', icon: FileBadge, keywords: ['permit', 'ptw', 'permit to work', 'permit kerja', 'sss verification', 'closure'] }
 		]
 	},
-	{ href: '/she/headcounts', label: 'Headcounts', icon: Users, need: 'manager', keywords: ['headcount', 'headcounts', 'osh stat', 'accident statistics', 'contractor headcount', 'average workers', 'manpower summary', 'esg'] },
 	{ href: '/she/ppe', label: 'Weekly PPE Checklist', icon: HardHat, deadline: 'ppe', keywords: ['ppe', 'personal protective', 'helmet', 'harness', 'weekly ppe', 'kelengkapan'] },
 	{ href: '/she/hkp', label: 'Housekeeping Inspection', icon: BrushCleaning, deadline: 'hkp', keywords: ['hkp', 'housekeeping', 'kebersihan', 'kemas'] },
+	{ href: '/she/headcounts', label: 'Headcounts', icon: Users, need: 'manager', keywords: ['headcount', 'headcounts', 'osh stat', 'accident statistics', 'contractor headcount', 'average workers', 'manpower summary', 'esg'] },
 	{ href: '/she/calendar-view', label: 'Calendar View', icon: CalendarDays, keywords: ['calendar', 'calendar view', 'working day', 'working days', 'submission status', 'holiday', 'holidays', 'kalendar', 'hari bekerja', 'cuti'] },
 	{ href: '/submission-history', label: 'Submission History', icon: History, hidden: true, keywords: ['submission history', 'my submissions', 'history', 'past submissions', 'sejarah', 'penghantaran saya'] },
 	{

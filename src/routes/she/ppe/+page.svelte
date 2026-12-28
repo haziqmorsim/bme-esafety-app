@@ -1,6 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import HardHat from '@lucide/svelte/icons/hard-hat';
+	import Printer from '@lucide/svelte/icons/printer';
 	import Send from '@lucide/svelte/icons/send';
 	import Download from '@lucide/svelte/icons/download';
 	import { requireUser } from '$lib/auth-guard';
@@ -145,9 +146,10 @@
 	</section>
 
 	<section class="hse-card">
-		<a class="hse-download" href="/templates/weekly-ppe-checklist-v4.pdf" download="Weekly PPE Checklist v4.pdf">
-			<Download size={15} /> Download Standard Weekly PPE Checklist (PDF)
-		</a>
+		<div class="hse-doc">
+			<span>Standard Weekly PPE Checklist</span>
+			<a class="hse-btn navy" href="/templates/weekly-ppe-checklist-v4.pdf" download="Weekly PPE Checklist v4.pdf" aria-label="Download Standard Weekly PPE Checklist (PDF)" title="Download Standard Weekly PPE Checklist (PDF)"><Printer size={16} /> PDF</a>
+		</div>
 		<p class="hse-hint">Complete the template and upload the completed checklist.</p>
 	</section>
 
@@ -209,7 +211,7 @@
 		</div>
 		<Pagination bind:page totalItems={table.length} pageSize={20} />
 		<div class="export-row">
-			<button type="button" class="hse-btn navy" onclick={exportAll} disabled={exporting || !table.length}><Download size={16} /> Export to Excel</button>
+			<button type="button" class="hse-btn green" onclick={exportAll} disabled={exporting || !table.length}><Download size={16} /> Excel</button>
 		</div>
 	</section>
 </div>
@@ -255,5 +257,11 @@
 		margin-top: 14px;
 		padding-top: 14px;
 		border-top: 1px solid var(--line-soft);
+	}
+
+	@media (max-width: 640px) {
+		.export-row .hse-btn {
+			width: 100%;
+		}
 	}
 </style>

@@ -452,7 +452,7 @@
 
 	{#if isAdmin}
 		<RecordsTable
-			title="Submitted SHE Audits"
+			title="Recent Records"
 			rows={audits}
 			loading={$loadState.sheaudit !== 'ready'}
 			error={$loadErrors.sheaudit}

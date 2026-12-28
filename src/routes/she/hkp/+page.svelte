@@ -135,6 +135,14 @@
 		</button>
 	</form>
 
+	{#if $sheProfile?.isAdmin}
+		{#each Array(charts) as _, i (i)}
+			<section class="hse-card" style="--i:{i + 1}">
+				<ChartBox build={(P) => CHARTS.hk(D, P)[i]} label="Housekeeping chart" />
+			</section>
+		{/each}
+	{/if}
+
 	<RecordsTable
 		rows={D.hk}
 		loading={$loadState.hk !== 'ready'}
@@ -151,16 +159,6 @@
 			{ key: 'photos', label: 'Attachment(s)', type: 'photo' }
 		]}
 	/>
-
-	{#if $sheProfile?.isAdmin}
-		<div class="hse-grid-2">
-			{#each Array(charts) as _, i (i)}
-				<section class="hse-card" style="--i:{i + 1}">
-					<ChartBox build={(P) => CHARTS.hk(D, P)[i]} label="Housekeeping chart" />
-				</section>
-			{/each}
-		</div>
-	{/if}
 </div>
 
 <style>
