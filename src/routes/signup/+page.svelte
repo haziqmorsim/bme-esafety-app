@@ -6,9 +6,7 @@
 	import { toast } from '$lib/stores/toast';
 	import { REGIONS } from '$lib/data/regions';
 
-	let first_name = '';
-	let last_name = '';
-	let nickname = '';
+	let full_name = '';
 	let employee_no = '';
 	let email = '';
 	let password = '';
@@ -69,9 +67,7 @@
 		const result = await callEdgeFunction('confirm-account', {
 			email: email.trim(),
 			password,
-			first_name,
-			last_name,
-			nickname,
+			full_name: full_name.trim(),
 			employee_no,
 			phone,
 			position,
@@ -99,39 +95,16 @@
 			<form use:validation on:submit|preventDefault={signUp}>
 				<h1 class="auth-title">Create Your Account</h1>
 				<p class="auth-sub">Fill in your details. You will confirm your e-mail before signing in.</p>
-				<p><label for="first_name">First Name</label></p>
+				<p><label for="full_name">Full Name</label></p>
 				<p>
 					<input
-						id="first_name"
-						name="first_name"
+						id="full_name"
+						name="full_name"
 						type="text"
-						bind:value={first_name}
-						placeholder="Mohd Ali bin"
+						bind:value={full_name}
+						placeholder="Mohd Ali bin Abu"
 						class="input-box"
-						required
-					/>
-				</p>
-				<p><label for="last_name">Last Name</label></p>
-				<p>
-					<input
-						id="last_name"
-						name="last_name"
-						type="text"
-						bind:value={last_name}
-						placeholder="Abu"
-						class="input-box"
-						required
-					/>
-				</p>
-				<p><label for="nickname">Nickname</label></p>
-				<p>
-					<input
-						id="nickname"
-						name="nickname"
-						type="text"
-						bind:value={nickname}
-						placeholder="Ali"
-						class="input-box"
+						autocomplete="name"
 						required
 					/>
 				</p>

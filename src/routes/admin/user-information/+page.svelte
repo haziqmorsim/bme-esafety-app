@@ -41,8 +41,7 @@
 	let lastSignIn = {};
 	let lastSignInLoaded = false;
 	const emptyAddForm = () => ({
-		first_name: '',
-		last_name: '',
+		full_name: '',
 		employee_no: '',
 		nickname: '',
 		email: '',
@@ -54,8 +53,7 @@
 	});
 	let addForm = emptyAddForm();
 	let editForm = {
-		first_name: '',
-		last_name: '',
+		full_name: '',
 		employee_no: '',
 		nickname: '',
 		email: '',
@@ -72,7 +70,7 @@
 	let selectedDepartment = 'All';
 
 	$: filteredUsers = users.filter((u) => {
-		const name = `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim();
+		const name = u.full_name ?? '';
 		const haystack = `${name} ${u.email ?? ''} ${u.department ?? ''}`.toLowerCase();
 
 		const matchesSearch = haystack.includes(searchText.toLowerCase());
@@ -91,9 +89,9 @@
 		const { data, error } = await supabase
 			.from('profiles')
 			.select(
-				'id, first_name, last_name, nickname, email, phone, department, position, region, created_at, employee_no'
+				'id, full_name, nickname, email, phone, department, position, region, created_at, employee_no'
 			)
-			.order('first_name');
+			.order('full_name');
 
 		if (error) {
 			errorMsg = error.message;
@@ -142,15 +140,14 @@
 	$: canResetTempPassword =
 		!!selectedUser && lastSignInLoaded && !lastSignIn[selectedUser.id];
 
-	const fullName = (user) => `${user?.first_name ?? ''} ${user?.last_name ?? ''}`.trim() || user?.email || 'User';
+	const fullName = (user) => user?.full_name?.trim() || user?.email || 'User';
 
 	const openEditModal = (user) => {
 		selectedUser = user;
 		const { chosen, other } = splitDepartments(user.department);
 		editOtherDepartments = other;
 		editForm = {
-			first_name: user.first_name ?? '',
-			last_name: user.last_name ?? '',
+			full_name: user.full_name ?? '',
 			employee_no: user.employee_no ?? '',
 			nickname: user.nickname ?? '',
 			email: user.email ?? '',
@@ -225,15 +222,12 @@
 	function validate(form, isNew) {
 		const e = {};
 		const blank = (v) => !String(v ?? '').trim();
-		if (blank(form.first_name)) e.first_name = 'First name is required.';
-		if (blank(form.last_name)) e.last_name = 'Last name is required.';
+		if (blank(form.full_name)) e.full_name = 'Full name is required.';
 		if (blank(form.employee_no)) e.employee_no = 'Employee No. is required.';
-		if (blank(form.nickname)) e.nickname = 'Nickname is required.';
 		if (blank(form.email)) e.email = 'E-mail address is required.';
 		else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
 			e.email = 'Enter a valid e-mail address.';
 		}
-		if (!form.department?.length) e.department = 'Select at least one department.';
 		if (blank(form.position)) e.position = 'Position is required.';
 		if (blank(form.region)) e.region = 'Region is required.';
 		if (isNew || form.resetPassword) {
@@ -258,7 +252,7 @@
 		submitted = true;
 		if (!validate(addForm, true)) return;
 
-		const first = addForm.first_name.trim();
+		const full_name = addForm.full_name.trim();
 		const email = addForm.email.trim();
 
 		isSaving = true;
@@ -276,7 +270,7 @@
 				},
 				body: JSON.stringify({
 					...addForm,
-					first_name: first,
+					full_name,
 					email,
 					department: [...addForm.department]
 				})
@@ -287,7 +281,7 @@
 
 			const created = result.user;
 			users = [...users, created].sort((a, b) =>
-				(a.first_name ?? '').localeCompare(b.first_name ?? '')
+				(a.full_name ?? '').localeCompare(b.full_name ?? '')
 			);
 			isSaving = false;
 			showAddModal = false;
@@ -324,8 +318,7 @@
 		const id = selectedUser.id;
 		const resetPassword = canResetTempPassword && editForm.resetPassword;
 		const payload = {
-			first_name: editForm.first_name.trim() || null,
-			last_name: editForm.last_name.trim() || null,
+			full_name: editForm.full_name.trim() || null,
 			employee_no: editForm.employee_no.trim() || null,
 			nickname: editForm.nickname.trim() || null,
 			email: editForm.email.trim() || null,
@@ -460,7 +453,7 @@
 		<div class="user-card">
 			<div class="user-info">
 				<div class="user-heading">
-					<h3>{`${u.first_name ?? ''} ${u.last_name ?? ''}`.trim() || '—'}</h3>
+					<h3>{u.full_name?.trim() || '—'}</h3>
 					<h3>{`${u.employee_no ?? '-'}`}</h3>
 				</div>
 				<p><b>E-mail:</b> {u.email}</p>
@@ -492,14 +485,9 @@
 		onchange={revalidate}
 	>
 		<label>
-			<span class="label-text">First Name: <span class="required">*</span></span>
-			<input type="text" bind:value={editForm.first_name} class:invalid={fieldErr.first_name} />
-			{#if fieldErr.first_name}<span class="field-err">{fieldErr.first_name}</span>{/if}
-		</label>
-		<label>
-			<span class="label-text">Last Name: <span class="required">*</span></span>
-			<input type="text" bind:value={editForm.last_name} class:invalid={fieldErr.last_name} />
-			{#if fieldErr.last_name}<span class="field-err">{fieldErr.last_name}</span>{/if}
+			<span class="label-text">Full Name: <span class="required">*</span></span>
+			<input type="text" bind:value={editForm.full_name} class:invalid={fieldErr.full_name} />
+			{#if fieldErr.full_name}<span class="field-err">{fieldErr.full_name}</span>{/if}
 		</label>
 		<label>
 			<span class="label-text">Employee No.: <span class="required">*</span></span>
@@ -623,14 +611,9 @@
 		onchange={revalidate}
 	>
 		<label>
-			<span class="label-text">First Name: <span class="required">*</span></span>
-			<input type="text" bind:value={addForm.first_name} autocomplete="off" class:invalid={fieldErr.first_name} />
-			{#if fieldErr.first_name}<span class="field-err">{fieldErr.first_name}</span>{/if}
-		</label>
-		<label>
-			<span class="label-text">Last Name: <span class="required">*</span></span>
-			<input type="text" bind:value={addForm.last_name} autocomplete="off" class:invalid={fieldErr.last_name} />
-			{#if fieldErr.last_name}<span class="field-err">{fieldErr.last_name}</span>{/if}
+			<span class="label-text">Full Name: <span class="required">*</span></span>
+			<input type="text" bind:value={addForm.full_name} autocomplete="off" class:invalid={fieldErr.full_name} />
+			{#if fieldErr.full_name}<span class="field-err">{fieldErr.full_name}</span>{/if}
 		</label>
 		<label>
 			<span class="label-text">Employee No.: <span class="required">*</span></span>

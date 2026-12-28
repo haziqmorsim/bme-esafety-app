@@ -114,11 +114,12 @@
 		}
 
 		if (user) {
-			const meta = user.user_metadata ?? {};
+			const meta = { ...(user.user_metadata ?? {}) };
+			meta.full_name ||= [meta.first_name, meta.last_name].filter(Boolean).join(' ').trim();
 
 			const { data: profile, error: profileError } = await supabase
 				.from('profiles')
-				.select('id, email, first_name, last_name, nickname, phone, department, position, region')
+				.select('id, email, full_name, nickname, phone, department, position, region')
 				.eq('id', user.id)
 				.single();
 
@@ -126,8 +127,7 @@
 				await supabase.from('profiles').insert({
 					id: user.id,
 					email: user.email,
-					first_name: meta.first_name ?? null,
-					last_name: meta.last_name ?? null,
+					full_name: meta.full_name || null,
 					nickname: meta.nickname ?? null,
 					phone: meta.phone ?? null,
 					department: meta.department ?? null,
@@ -137,8 +137,7 @@
 			} else if (profile) {
 				const patch = {};
 				const keys = [
-					'first_name',
-					'last_name',
+					'full_name',
 					'nickname',
 					'phone',
 					'department',

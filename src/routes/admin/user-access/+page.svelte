@@ -16,7 +16,7 @@
 	let selectedMenuAccess = [];
 
 	const getUserName = (user) => {
-		return `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim();
+		return user.full_name?.trim() ?? '';
 	};
 
 	$: filteredUsers =
@@ -231,8 +231,8 @@
 
 		const { data, error } = await supabase
 			.from('profiles')
-			.select('id, first_name, last_name, email, department, menu_access, created_at')
-			.order('first_name');
+			.select('id, full_name, email, department, menu_access, created_at')
+			.order('full_name');
 
 		if (error) {
 			errorMsg = error.message;

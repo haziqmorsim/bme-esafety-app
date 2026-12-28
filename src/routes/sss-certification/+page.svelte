@@ -30,7 +30,7 @@
 	onMount(async () => {
 		if (!(await requireUser())) return;
 		loadCertifications({ force: true });
-		const { data } = (await getSupabase()?.from('profiles').select('id, first_name, last_name, nickname, email').order('first_name')) ?? {};
+		const { data } = (await getSupabase()?.from('profiles').select('id, full_name, nickname, email').order('full_name')) ?? {};
 		users = (data ?? []).map((p) => ({ id: p.id, name: displayName(p, p.email) }));
 	});
 

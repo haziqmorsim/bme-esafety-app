@@ -75,8 +75,7 @@ export async function POST({ request }) {
 
     const email = String(body?.email ?? '').trim().toLowerCase();
     const password = typeof body?.temporaryPassword === 'string' ? body.temporaryPassword : '';
-    const first_name = clean(body?.first_name);
-    const last_name = clean(body?.last_name);
+    const full_name = clean(body?.full_name);
     const employee_no = clean(body?.employee_no);
     const nickname = clean(body?.nickname);
     const phone = clean(body?.phone);
@@ -84,7 +83,7 @@ export async function POST({ request }) {
     const region = clean(body?.region);
     const department = toDepartment(body?.department);
 
-    if (!first_name) error(400, 'First name is required.');
+    if (!full_name) error(400, 'Full name is required.');
     if (!EMAIL_RE.test(email)) error(400, 'Enter a valid e-mail address.');
     if (password.length < MIN_PASSWORD) {
         error(400, `The temporary password must be at least ${MIN_PASSWORD} characters.`);
@@ -97,7 +96,7 @@ export async function POST({ request }) {
         email,
         password,
         email_confirm: true,
-        user_metadata: { first_name, last_name, employee_no, nickname, phone, department, position, region },
+        user_metadata: { full_name, employee_no, nickname, phone, department, position, region },
         app_metadata: { must_change_password: true }
     });
 
@@ -115,10 +114,10 @@ export async function POST({ request }) {
     const { data: profile, error: profileError } = await admin
         .from('profiles')
         .upsert(
-            { id, email, first_name, last_name, employee_no, nickname, phone, department, position, region }, 
+            { id, email, full_name, employee_no, nickname, phone, department, position, region }, 
             { onConflict: 'id' }
         )
-        .select('id, email, first_name, last_name, employee_no, nickname, phone, department, position, region, created_at')
+        .select('id, email, full_name, employee_no, nickname, phone, department, position, region, created_at')
         .single();
 
     if (profileError) {

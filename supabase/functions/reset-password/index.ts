@@ -1,4 +1,4 @@
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient } from '@supabase/supabase-js';
 import { corsHeaders, json } from '../_shared/cors.ts';
 import { sendEmail } from '../_shared/email.ts';
 import { APP_NAME, buildButtonEmail, expiryText, logoUrl, siteUrl } from '../_shared/email-template.ts';
@@ -6,11 +6,11 @@ import { APP_NAME, buildButtonEmail, expiryText, logoUrl, siteUrl } from '../_sh
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SUBJECT = `Reset your ${APP_NAME} password`;
 
-function buildResetEmail(firstName: string, actionLink: string, base: string): string {
+function buildResetEmail(name: string, actionLink: string, base: string): string {
 	const expiry = expiryText();
 	return buildButtonEmail({
 		title: 'Reset your password',
-		greeting: firstName ? `Hi ${firstName},` : undefined,
+		greeting: name ? `Hi ${name},` : undefined,
 		paragraphs: [
 			'We received a request to reset your password. Click the button below to create a new password.'
 		],
@@ -64,8 +64,9 @@ Deno.serve(async (req) => {
 			return json(502, { error: 'link_failed', message: error?.message ?? 'Could not create the reset link.' });
 		}
 
-		const firstName = String(data?.user?.user_metadata?.first_name ?? '').trim();
-		await sendEmail(email, SUBJECT, buildResetEmail(firstName, actionLink, base));
+		const meta = data?.user?.user_metadata;
+		const name = String(meta?.full_name ?? meta?.first_name ?? '').trim();
+		await sendEmail(email, SUBJECT, buildResetEmail(name, actionLink, base));
 
 		return json(200, { ok: true });
 	} catch (e) {

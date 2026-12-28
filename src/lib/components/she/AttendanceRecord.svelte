@@ -25,7 +25,7 @@
 	let supervisorCache = null;
 
 	function displayName(profile) {
-		return `${profile.first_name ?? ''} ${profile.last_name ?? ''}`.trim() || profile.email || '—';
+		return profile.full_name?.trim() || profile.email || '—';
 	}
 
 	function formatDate(key) {
@@ -91,9 +91,9 @@
 
 		const { data, error } = await supabase
 			.from('profiles')
-			.select('id, nickname, first_name, last_name, email, position, created_at')
+			.select('id, nickname, full_name, email, position, created_at')
 			.eq('position', 'Site Safety Supervisor')
-			.order('first_name', { ascending: true });
+			.order('full_name', { ascending: true });
 
 		if (error) throw error;
 

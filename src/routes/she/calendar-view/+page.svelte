@@ -219,7 +219,7 @@
 	}
 
 	function getUserName(user) {
-		return `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() || user.email || '-';
+		return user.full_name?.trim() || user.email || '-';
 	}
 
 	const openSubmissionsModal = (day) => {
@@ -371,8 +371,8 @@
 		try {
 			const { data, error } = await supabase
 				.from('profiles')
-				.select('id, first_name, last_name, email')
-				.order('first_name');
+				.select('id, full_name, email')
+				.order('full_name');
 
 			if (error) {
 				usersError = error.message;

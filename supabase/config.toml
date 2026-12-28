@@ -1,5 +1,5 @@
 [functions.confirm-account]
-verify-jwt = false
+verify_jwt = false
 
 [functions.reset-password]
-verify-jwt = false
+verify_jwt = false

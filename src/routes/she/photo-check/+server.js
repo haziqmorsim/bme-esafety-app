@@ -26,7 +26,7 @@ function checkerUrl(path) {
 }
 
 function displayName(p, fallback) {
-	const full = [p?.first_name, p?.last_name].filter(Boolean).join(' ').trim();
+	const full = String(p?.full_name ?? '').trim();
 	return full || p?.nickname || p?.email || fallback;
 }
 
@@ -82,7 +82,7 @@ export async function PATCH({ request }) {
 	const [{ data: profile }, { data: check, error: checkError }] = await Promise.all([
 		admin
 			.from('profiles')
-			.select('first_name, last_name, nickname, email, department, hse_role, hse_sites')
+			.select('full_name, nickname, email, department, hse_role, hse_sites')
 			.eq('id', user.id)
 			.maybeSingle(),
 		admin.from('hse_photo_checks').select('id, site').eq('id', id).maybeSingle()

@@ -29,9 +29,8 @@
 	const initials = $derived.by(() => {
 		const p = $sheProfile;
 		if (!p) return '';
-		const a = (p.firstName || '').trim();
-		const b = (p.lastName || '').trim();
-		if (a && b) return (a[0] + b[0]).toUpperCase();
+		const words = (p.fullName || '').trim().split(/\s+/).filter(Boolean);
+		if (words.length > 1) return (words[0][0] + words[words.length - 1][0]).toUpperCase();
 		return (p.name || 'U').trim()[0]?.toUpperCase() ?? 'U';
 	});
 

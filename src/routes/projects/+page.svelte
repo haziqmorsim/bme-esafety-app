@@ -37,7 +37,7 @@
 		loading = false;
 		loadDeployments();
 		const supabase = getSupabase();
-		const { data } = (await supabase?.from('profiles').select('id, first_name, last_name, nickname, email').order('first_name')) ?? {};
+		const { data } = (await supabase?.from('profiles').select('id, full_name, nickname, email').order('full_name')) ?? {};
 		people = (data ?? []).map((p) => ({ id: p.id, name: displayName(p, p.email) }));
 	});
 

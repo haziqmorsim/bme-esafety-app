@@ -7,7 +7,7 @@ import { postToMake } from "./dispatch";
 const pad = (n) => String(n).padStart(2, '0');
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-export const fullName = (p) => `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim();
+export const fullName = (p) => String(p.full_name ?? '').trim();
 export const departmentText = (p) => Array.isArray(p?.department) ? p.department.join(', ') : text(p?.department);
 export const staffId = (p) => text(p?.employee_no ?? p?.staff_no ?? p?.employee_id ?? p?.staff_id ?? '');
 

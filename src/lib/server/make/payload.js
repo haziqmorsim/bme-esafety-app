@@ -21,7 +21,7 @@ const label = (map, v) => map[v] ?? text(v);
 
 function conductor(ctx) {
 	const { row, profile } = ctx;
-	const profileName = `${profile?.first_name ?? ''} ${profile?.last_name ?? ''}`.trim();
+	const profileName = String(profile?.full_name ?? '').trim();
 	return {
 		name: text(row.conducted_by || row.created_by_name || profileName),
 		position: text(row.conducted_position || profile?.position)
@@ -258,7 +258,7 @@ async function zca(ctx) {
 
 async function scf(ctx) {
 	const { row, profile } = ctx;
-	const profileName = `${profile?.first_name ?? ''} ${profile?.last_name ?? ''}`.trim();
+	const profileName = String(profile?.full_name ?? '').trim();
 	const [file] = await ctx.sign(asList(row.maps_screenshot_path));
 
 	return {

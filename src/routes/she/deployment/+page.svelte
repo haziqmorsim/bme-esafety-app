@@ -42,7 +42,7 @@
 		if (!(await requireUser())) return;
 		await loadDeployments();
 		if ($sheProfile?.isManager) {
-			const { data } = (await getSupabase()?.from('profiles').select('id, first_name, last_name, nickname, email')) ?? {};
+			const { data } = (await getSupabase()?.from('profiles').select('id, full_name, nickname, email')) ?? {};
 			people = data ?? [];
 		}
 	});

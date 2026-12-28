@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { corsHeaders, json } from '../_shared/cors.ts';
 import { sendEmail } from '../_shared/email.ts';
 import { APP_NAME, buildButtonEmail, expiryText, logoUrl, siteUrl } from '../_shared/email-template.ts';
@@ -10,11 +10,11 @@ const SUBJECT = `Confirm your ${APP_NAME} account`;
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
-function buildConfirmEmail(firstName: string, actionLink: string, base: string): string {
+function buildConfirmEmail(name: string, actionLink: string, base: string): string {
 	const expiry = expiryText();
 	return buildButtonEmail({
 		title: 'Confirm your account',
-		greeting: firstName ? `Hi ${firstName},` : undefined,
+		greeting: name ? `Hi ${name},` : undefined,
 		paragraphs: [
 			`Thank you for signing up for the ${APP_NAME}. Click the button below to confirm your e-mail address and activate your account.`
 		],
@@ -82,8 +82,8 @@ Deno.serve(async (req) => {
 				});
 			}
 
-			const firstName = text(user.user_metadata?.first_name);
-			await sendEmail(email, SUBJECT, buildConfirmEmail(firstName, link, base));
+			const name = text(user.user_metadata?.full_name) || text(user.user_metadata?.first_name);
+			await sendEmail(email, SUBJECT, buildConfirmEmail(name, link, base));
 			return json(200, { ok: true });
 		}
 
@@ -96,9 +96,7 @@ Deno.serve(async (req) => {
 		}
 
 		const metadata = {
-			first_name: text(body?.first_name) || null,
-			last_name: text(body?.last_name) || null,
-			nickname: text(body?.nickname) || null,
+			full_name: text(body?.full_name) || null,
 			employee_no: text(body?.employee_no) || null,
 			phone: text(body?.phone) || null,
 			department: [],
@@ -131,7 +129,7 @@ Deno.serve(async (req) => {
 			const { link, error } = await confirmationLink(admin, email, redirectTo);
 			if (error || !link) throw new Error(error?.message ?? 'Could not create the confirmation link.');
 
-			await sendEmail(email, SUBJECT, buildConfirmEmail(metadata.first_name ?? '', link, base));
+			await sendEmail(email, SUBJECT, buildConfirmEmail(metadata.full_name ?? '', link, base));
 		} catch (e) {
 			await admin.auth.admin.deleteUser(userId).catch(() => {});
 			console.error('[confirm-account] sending the confirmation e-mail failed:', e);

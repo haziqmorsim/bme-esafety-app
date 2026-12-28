@@ -92,11 +92,11 @@ export function reconcileSelection() {
 }
 
 export function displayName(profile, fallback = '') {
-	const full = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ').trim();
+	const full = String(profile?.full_name ?? '').trim();
 	return full || profile?.nickname || profile?.email || fallback;
 }
 
-const BASIC_COLUMNS = 'id, email, first_name, last_name, nickname, department, position';
+const BASIC_COLUMNS = 'id, email, full_name, nickname, department, position';
 const FULL_COLUMNS = `${BASIC_COLUMNS}, hse_role, hse_sites, hse_areas`;
 const COLUMN_SETS = [`${FULL_COLUMNS}, is_developer`, FULL_COLUMNS, BASIC_COLUMNS];
 
@@ -170,8 +170,7 @@ export async function loadSheProfile(user) {
 	const profile = {
 		id: user.id,
 		email: row.email ?? user.email ?? '',
-		firstName: row.first_name ?? '',
-		lastName: row.last_name ?? '',
+		fullName: row.full_name ?? '',
 		name: displayName(row, user.email ?? 'User'),
 		department: row.department ?? [],
 		position: row.position ?? '',

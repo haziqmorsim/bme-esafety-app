@@ -151,7 +151,7 @@
 	);
 
 	const userNames = $derived(
-		[...new Set(users.map((u) => `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim()).filter(Boolean))].sort(
+		[...new Set(users.map((u) => u.full_name?.trim()).filter(Boolean))].sort(
 			(a, b) => a.localeCompare(b)
 		)
 	);
@@ -173,16 +173,14 @@
 
 		const { data: profileData, error: profileError } = await supabase
 			.from('profiles')
-			.select('first_name, last_name')
+			.select('full_name')
 			.eq('id', user.id)
 			.single();
 
 		if (profileError) {
 			errorMsg = profileError.message;
 		} else {
-			const firstName = profileData?.first_name ?? '';
-			const lastName = profileData?.last_name ?? '';
-			currentUserName = `${firstName} ${lastName}`.trim();
+			currentUserName = profileData?.full_name?.trim() ?? '';
 		}
 
 		const { data, error } = await supabase
@@ -204,8 +202,8 @@
 
 		const { data: profileRows } = await supabase
 			.from('profiles')
-			.select('first_name, last_name')
-			.order('first_name');
+			.select('full_name')
+			.order('full_name');
 		users = profileRows ?? [];
 	});
 

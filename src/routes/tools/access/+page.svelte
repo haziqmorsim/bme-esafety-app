@@ -79,12 +79,12 @@
 	let open = $state(null);
 	let saving = $state(null);
 
-	const USER_COLUMNS = 'id, email, first_name, last_name, nickname, department, position, hse_role, hse_sites, hse_areas';
+	const USER_COLUMNS = 'id, email, full_name, nickname, department, position, hse_role, hse_sites, hse_areas';
 	let developerReady = true;
 
 	async function loadUsers() {
 		loadingUsers = true;
-		const fetchUsers = (columns) => supabase.from('profiles').select(columns).order('first_name', { ascending: true });
+		const fetchUsers = (columns) => supabase.from('profiles').select(columns).order('full_name', { ascending: true });
 		let { data, error } = await fetchUsers(`${USER_COLUMNS}, is_developer`);
 		if (error && /is_developer/.test(error.message ?? '')) {
 			developerReady = false;
