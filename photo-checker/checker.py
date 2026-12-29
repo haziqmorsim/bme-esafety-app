@@ -5,6 +5,7 @@ from collections import OrderedDict
 from datetime import date, datetime, timedelta, timezone
 
 import config
+from quality import assess, image_size
 from similarity import Prepared, compare_prepared, prepare
 from supabase_io import Supabase, normalise
 
@@ -28,13 +29,16 @@ class PhotoCache:
 
     def __init__(self, db: Supabase, bucket: str, size: int = 60):
         self.db, self.bucket, self.size, self.items = db, bucket, size, OrderedDict()
+        self.sizes: dict[str, tuple[int, int]] = {}
 
     def get(self, path: str) -> Prepared | None:
         if path in self.items:
             self.items.move_to_end(path)
             return self.items[path]
         try:
-            item = prepare(self.db.download(self.bucket, path))
+            data = self.db.download(self.bucket, path)
+            item = prepare(data)
+            self.sizes[path] = image_size(data)
         except Exception as exc:
             log.warning("Skipping photo %s: %s", path, exc)
             item = None
@@ -42,6 +46,15 @@ class PhotoCache:
         if len(self.items) > self.size:
             self.items.popitem(last=False)
         return item
+
+def check_quality(cache: PhotoCache, module: str, photos: list[str]) -> dict:
+    results = []
+    for path in photos:
+        item = cache.get(path)
+        if item is not None:
+            results.append({"path": path, **assess(item, module, cache.sizes.get(path))})
+    issues = [i for i in ("blurry", "dark", "bright", "small") if any(i in r["issues"] for r in results)]
+    return {"quality_flagged": bool(issues), "quality_issues": issues, "quality": results}
 
 def check_record(db: Supabase, module: str, record_id: str, cache: PhotoCache | None = None) -> dict:
     cfg = config.MODULES[module]
@@ -73,6 +86,7 @@ def check_record(db: Supabase, module: str, record_id: str, cache: PhotoCache | 
     candidates.sort(key=lambda p: not _same_place(rec, p))
 
     cache = cache or PhotoCache(db, cfg["bucket"])
+    base.update(check_quality(cache, module, rec["photos"]))
     best, compared = None, 0
     for other in candidates:
         for path_a in rec["photos"]:
@@ -138,18 +152,18 @@ def check_record(db: Supabase, module: str, record_id: str, cache: PhotoCache | 
     return {**saved, "outcome": "checked"}
 
 def scan(db: Supabase, modules: list[str], day: date) -> dict:
-    """Check every record dated `day` (used by the nightly job and for backfills)."""
     summary = {}
     for module in modules:
         cache = PhotoCache(db, config.MODULES[module]["bucket"])
         rows = db.records_between(module, day, day)
-        flagged = errors = 0
+        flagged = poor = errors = 0
         for raw in rows:
             try:
                 res = check_record(db, module, str(raw["id"]), cache)
                 flagged += bool(res.get("flagged"))
+                poor += bool(res.get("quality_flagged"))
             except Exception as exc:
                 errors += 1
                 log.exception("Check failed for %s %s: %s", module, raw.get("id"), exc)
-        summary[module] = {"records": len(rows), "flagged": flagged, "errors": errors}
+        summary[module] = {"records": len(rows), "flagged": flagged, "poor_quality": poor, "errors": errors}
     return {"date": day.isoformat(), "modules": summary}

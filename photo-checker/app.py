@@ -1,22 +1,27 @@
 from __future__ import annotations
 
 import hmac
+import json
 import logging
 from datetime import date, datetime
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 import config
 from checker import check_record, scan
+from ptw_checker import check_permit, scan_permits
+from quality import assess_bytes
 from similarity import compare_bytes
 from supabase_io import MYT, Supabase
+from uauc_assist import MAX_PHOTOS, BadInput, suggest
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("photo-checker")
 
-app = FastAPI(title="BME Photo Similarity Checker", version="1.0.0")
+app = FastAPI(title="BME Photo and Document Checker", version="2.1.0")
 _db: Supabase | None = None
+MAX_PHOTO_BYTES = 12 * 1024 * 1024
 
 def db() -> Supabase:
     global _db
@@ -45,6 +50,14 @@ class ScanBody(BaseModel):
     date: str | None = None
     wait: bool = False
 
+class PtwBody(BaseModel):
+    permit_id: str
+    force: bool = False
+    wait: bool = False
+
+class PtwScanBody(BaseModel):
+    wait: bool = False
+
 def _run_check(module: str, record_id: str):
     try:
         return check_record(db(), module, record_id)
@@ -61,9 +74,25 @@ def _run_scan(modules: list[str], day: date):
         log.exception("Scan failed")
         return {"outcome": "error", "error": str(exc)}
 
+def _run_ptw(permit_id: str, force: bool):
+    try:
+        return check_permit(db(), permit_id, force=force)
+    except Exception as exc:
+        log.exception("PTW check failed for %s", permit_id)
+        return {"outcome": "error", "error": str(exc)}
+
+def _run_ptw_scan():
+    try:
+        result = scan_permits(db())
+        log.info("PTW scan finished: %s", result)
+        return result
+    except Exception as exc:
+        log.exception("PTW scan failed")
+        return {"outcome": "error", "error": str(exc)}
+
 @app.get("/health")
 def health():
-    return {"ok": True, "modules": list(config.MODULES), "lookback_days": config.LOOKBACK_DAYS}
+    return {"ok": True, "ai_ready": bool(config.ANTHROPIC_API_KEY), "modules": list(config.MODULES), "lookback_days": config.LOOKBACK_DAYS}
 
 @app.post("/check", dependencies=[Depends(require_secret)])
 def check(body: CheckBody, background: BackgroundTasks):
@@ -95,3 +124,58 @@ async def compare(today: UploadFile = File(...), previous: UploadFile = File(...
         return compare_bytes(a, b, config.THRESHOLDS)
     except Exception as exc:
         raise HTTPException(400, f"Could not compare these files: {exc}")
+
+@app.post("/quality", dependencies=[Depends(require_secret)])
+def quality(module: str = Form(...), photo: UploadFile = File(...)):
+    _module(module)
+    data = photo.file.read(MAX_PHOTO_BYTES + 1)
+    if len(data) > MAX_PHOTO_BYTES:
+        raise HTTPException(413, "The photo is too large.")
+    try:
+        return assess_bytes(data, module)
+    except Exception:
+        raise HTTPException(400, "This file is not a photo that can be opened.")
+
+@app.post("/ptw/check", dependencies=[Depends(require_secret)])
+def ptw_check(body: PtwBody, background: BackgroundTasks):
+    if not config.ANTHROPIC_API_KEY:
+        raise HTTPException(503, "ANTHROPIC_API_KEY is not set on the checker service.")
+    if body.wait:
+        result = _run_ptw(body.permit_id, body.force)
+        if result.get("outcome") == "error":
+            raise HTTPException(500, result["error"])
+        return result
+    background.add_task(_run_ptw, body.permit_id, body.force)
+    return {"outcome": "queued", "permit_id": body.permit_id}
+
+@app.post("/ptw/scan", dependencies=[Depends(require_secret)])
+def ptw_scan(body: PtwScanBody, background: BackgroundTasks):
+    if not config.ANTHROPIC_API_KEY:
+        raise HTTPException(503, "ANTHROPIC_API_KEY is not set on the checker service.")
+    if body.wait:
+        return _run_ptw_scan()
+    background.add_task(_run_ptw_scan)
+    return {"outcome": "queued"}
+
+@app.post("/uauc/suggest", dependencies=[Depends(require_secret)])
+def uauc_suggest(
+    options: str = Form(...),
+    notes: str = Form(""),
+    language: str = Form("en"),
+    photos: list[UploadFile] = File(default=[]),
+):
+    if not config.ANTHROPIC_API_KEY:
+        raise HTTPException(503, "ANTHROPIC_API_KEY is not set on the checker service.")
+    data = []
+    for photo in photos[: MAX_PHOTOS + 1]:
+        content = photo.file.read(MAX_PHOTO_BYTES + 1)
+        if len(content) > MAX_PHOTO_BYTES:
+            raise HTTPException(413, "The photo is too large.")
+        data.append(content)
+    try:
+        return suggest(data, notes, language, json.loads(options))
+    except (BadInput, json.JSONDecodeError) as exc:
+        raise HTTPException(400, str(exc) if isinstance(exc, BadInput) else "The list of UAUC options is not valid.")
+    except Exception:
+        log.exception("UAUC suggestion failed")
+        raise HTTPException(502, "The AI service did not answer.")

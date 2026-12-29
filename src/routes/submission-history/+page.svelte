@@ -241,6 +241,9 @@
 				['Classification', (r) => r.classification],
 				['Category', (r) => r.category],
 				['Description', (r) => r.description, true],
+				['Severity', (r) => r.severity],
+				['Observation Details', (r) => r.details, true],
+				['Recommended Corrective Action', (r) => r.recommendedAction, true],
 				['Rectification', (r) => r.rectification, true],
 				['Closed On', (r) => formatDateTime(r.closedAt), true],
 				['Submission Date', submitted]

@@ -24,13 +24,45 @@ THRESHOLDS = {
     "clothing": _env_float("PHOTO_CHECK_CLOTHING_THRESHOLD", 0.78),
 }
 
+QUALITY = {
+    "blur": _env_float("PHOTO_QUALITY_BLUR", 0.45),  # 0 = sharp, 1 = blurred
+    "blur_document": _env_float("PHOTO_QUALITY_BLUR_DOCUMENT", 0.32),  # checklists must stay readable
+    "dark_median": _env_float("PHOTO_QUALITY_DARK_MEDIAN", 40),
+    "dark_p90": _env_float("PHOTO_QUALITY_DARK_P90", 105),
+    "white_share": _env_float("PHOTO_QUALITY_WHITE_SHARE", 0.45),
+    "min_side": int(_env_float("PHOTO_QUALITY_MIN_SIDE", 480)),
+}
+
+PTW_TABLE = "hse_permits"
+PTW_BUCKET = "hse_uploads"
+PTW_RESULTS_TABLE = "hse_ptw_doc_checks"
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+PTW_MODEL = os.environ.get("PTW_CHECK_MODEL") or "claude-sonnet-5-6"
+PTW_MAX_PAGES = max(2, int(_env_float("PTW_CHECK_MAX_PAGES", 20)))  # pages read per PDF
+PTW_MAX_FILE_MB = 12
+
+UAUC_MODEL = os.environ.get("UAUC_ASSIST_MODEL") or "claude-sonnet-5-6"
+
+PTW_RULES = {
+    "maintenance_max_days": int(_env_float("PTW_MAINTENANCE_MAX_DAYS", 90)),
+    "logbook_max_days": int(_env_float("PTW_LOGBOOK_MAX_DAYS", 30)),
+    "lift_margin_percent": _env_float("PTW_LIFT_MARGIN_PERCENT", 25),
+    "min_air_changes": _env_float("PTW_MIN_AIR_CHANGES", 10),
+    "o2_min": 19.5,
+    "o2_max": 23.5,
+    "lel_entry": 10.0,
+    "lel_hot_work": 1.0,
+    "co_ppm": 25.0,
+    "h2s_ppm": 10.0,
+}
+
 MODULES = {
     "tbm": {
         "label": "Toolbox Meeting",
         "table": "tbm_submissions",
         "bucket": "tbm_uploads",
         "date_col": "meeting_date",
-        "photo_cols": ["tbm_photo_path"],
+        "photo_cols": ["tbm_photo_path", "attachment_paths"],
         "area_cols": ["area"],
         "flag_on": ["duplicate", "reused"],
     },
@@ -39,7 +71,7 @@ MODULES = {
         "table": "ppe_submissions",
         "bucket": "ppe_uploads",
         "date_col": "activity_date",
-        "photo_cols": ["ppe_photo_path"],
+        "photo_cols": ["ppe_photo_path", "attachment_paths"],
         "area_cols": ["area"],
         "flag_on": ["duplicate", "reused"],
     },

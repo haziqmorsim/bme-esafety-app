@@ -99,6 +99,12 @@ export const UAUC_SHE = {
 	Environment: ['Housekeeping', 'Chemical Management', 'Unsafe Work Environment', 'Site Control']
 };
 export const UAUC_CLASSIFICATIONS = Object.keys(UAUC_SHE);
+export const UAUC_SEVERITIES = ['Low', 'Medium', 'High'];
+export const UAUC_SEVERITY_HINTS = {
+	Low: 'Could cause a first aid injury.',
+	Medium: 'Could cause an injury that needs medical treatment or days off work.',
+	High: 'Could cause death or permanent disability.'
+};
 
 export const HAZARD_CATEGORIES = [
 	'Machinery / Tools',

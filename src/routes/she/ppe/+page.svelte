@@ -169,7 +169,7 @@
 					<DateInput id="ppe-date" bind:value={date} required max={today} min={exempt ? undefined : week} />
 				</label>
 			</div>
-			<PhotoPicker bind:value={files} required requiredMessage="Upload the completed Weekly PPE Checklist (photo or PDF)." />
+			<PhotoPicker bind:value={files} required quality="ppe" requiredMessage="Upload the completed Weekly PPE Checklist (photo or PDF)." />
 			<button class="hse-btn navy lg block" disabled={saving}>
 				<Send size={17} /> {saving ? 'Submitting…' : 'Submit PPE Checklist'}
 			</button>

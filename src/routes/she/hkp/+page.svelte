@@ -129,7 +129,7 @@
 			{/if}
 		</fieldset>
 
-		<PhotoPicker bind:value={photos} />
+		<PhotoPicker bind:value={photos} quality="hk" />
 		<button class="hse-btn navy lg block" disabled={saving || !canSubmit}>
 			<Send size={17} /> {saving ? 'Submitting…' : 'Submit Housekeeping Inspection'}
 		</button>

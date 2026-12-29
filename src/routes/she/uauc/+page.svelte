@@ -5,14 +5,16 @@
 	import Eye from '@lucide/svelte/icons/eye';
 	import Wrench from '@lucide/svelte/icons/wrench';
 	import X from '@lucide/svelte/icons/x';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import { requireUser } from '$lib/auth-guard';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
+	import UaucAssist from '$lib/components/she/UaucAssist.svelte';
 	import PhotoThumb from '$lib/components/she/PhotoThumb.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import { countUp } from '$lib/actions/countUp';
 	import { visibleRecords, loadModule, loadState, loadErrors, filterBySite, createRecord, updateRecord, deleteRecord, uploadImages } from '$lib/she/data';
 	import { selectedSite, selectedArea, areaOptions, sheProfile, canManage, ALL_SITES, ALL_AREAS } from '$lib/she/context';
-	import { UAUC_CATEGORIES, UAUC_SHE, UAUC_CLASSIFICATIONS, UAUC_OTHER } from '$lib/she/constants';
+	import { UAUC_CATEGORIES, UAUC_SHE, UAUC_CLASSIFICATIONS, UAUC_OTHER, UAUC_SEVERITIES, UAUC_SEVERITY_HINTS } from '$lib/she/constants';
 	import { mytToday } from '$lib/she/deadlines';
 	import { formatDMY } from '$lib/she/dates';
 	import DateInput from '$lib/components/she/DateInput.svelte';
@@ -35,6 +37,7 @@
 	let showForm = $state(false);
 	let editing = $state(null);
 	let saving = $state(false);
+	let formKey = $state(0);
 	let form = $state(blank());
 	$effect(() => {
 		const name = $sheProfile?.name;
@@ -56,6 +59,8 @@
 			category: '',
 			description: '',
 			details: '',
+			severity: '',
+			recommendedAction: '',
 			observedBy: $sheProfile?.name ?? '',
 			rectification: ''
 		};
@@ -65,9 +70,43 @@
 	const descriptions = $derived([...(UAUC_CATEGORIES[form.category] ?? []), UAUC_OTHER]);
 	const willClose = $derived(keptRectification.length + newRectification.length > 0);
 
+	let suggested = $state({});
+	let severityReason = $state('');
+	const isSuggested = (key) => Boolean(suggested[key]) && form[key] === suggested[key];
+
+	function applySuggestion(s) {
+		const groups = [
+			{ classification: s.classification, category: s.category, description: s.description },
+			{ severity: s.severity },
+			{ details: s.details },
+			{ recommendedAction: s.recommended_action }
+		];
+		const next = { ...form };
+		const marks = { ...suggested };
+		let kept = false;
+		for (const group of groups) {
+			const keys = Object.keys(group);
+			if (keys.some((k) => String(form[k] ?? '').trim() && !isSuggested(k))) {
+				kept = true;
+				continue;
+			}
+			for (const k of keys) {
+				next[k] = group[k] ?? '';
+				marks[k] = next[k];
+			}
+			if ('severity' in group) severityReason = s.severity_reason ?? '';
+		}
+		form = next;
+		suggested = marks;
+		return kept;
+	}
+
 	async function startNew() {
 		editing = null;
 		form = blank();
+		suggested = {};
+		severityReason = '';
+		formKey += 1;
 		keptObservation = [];
 		keptRectification = [];
 		newObservation = [];
@@ -79,6 +118,8 @@
 
 	async function edit(row) {
 		editing = row;
+		suggested = {};
+		severityReason = '';
 		form = {
 			site: row.site,
 			area: row.area,
@@ -87,6 +128,8 @@
 			category: row.category,
 			description: row.description,
 			details: row.details,
+			severity: row.severity,
+			recommendedAction: row.recommendedAction,
 			observedBy: row.observedBy,
 			rectification: row.rectification
 		};
@@ -137,6 +180,8 @@
 						category: form.category,
 						description: form.description,
 						details: form.details || null,
+						...(form.severity || editing.severity ? { severity: form.severity || null } : {}),
+						...(form.recommendedAction || editing.recommendedAction ? { recommended_action: form.recommendedAction || null } : {}),
 						observed_by: form.observedBy || null,
 						observation_photos: observationPaths,
 						rectification: form.rectification || null,
@@ -228,7 +273,7 @@
 			(r) =>
 				(statusFilter === 'All' || r.status === statusFilter) &&
 				inDateRange(r.date, from, to) &&
-				matchesSearch([r.no, r.date, r.classification, r.category, r.description, r.details, r.rectification, r.site, r.area, r.status], search) &&
+				matchesSearch([r.no, r.date, r.classification, r.category, r.description, r.details, r.severity, r.recommendedAction, r.rectification, r.site, r.area, r.status], search) &&
 				Object.entries(colFilters).every(([k, v]) => !v || colValue(r, k) === v)
 		)
 	);
@@ -247,6 +292,8 @@
 		if ((register?.getBoundingClientRect().top ?? 0) < 0) register.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 
+	const SEVERITY_TONE = { High: 'bad', Medium: 'warn', Low: 'info' };
+
 	const COLS = [
 		['date', 'Date / ID'],
 		['siteArea', 'Site / Area'],
@@ -257,6 +304,10 @@
 		['status', 'Status']
 	];
 </script>
+
+{#snippet mark(key)}
+	{#if isSuggested(key)}<small class="mark"><Sparkles size={12} /> <span>Suggested</span></small>{/if}
+{/snippet}
 
 <div class="hse-page">
 	<div class="hse-head">
@@ -272,6 +323,9 @@
 	{#if showForm}
 		<form id="uauc-form" class="hse-card accent hse-form" onsubmit={save} use:validation transition:slide={{ duration: 260 }}>
 			<h2 class="hse-card-title"><Eye size={18} /> {editing ? `Edit UAUC / Submit Rectification · ${editing.no}` : 'New UAUC Observation'}</h2>
+			{#if !editing}
+				{#key formKey}<UaucAssist bind:photos={newObservation} onsuggest={applySuggestion} />{/key}
+			{/if}
 			<div class="hse-fields">
 				<label class="hse-field"><span class="req">Project</span>
 					<input
@@ -288,27 +342,30 @@
 						{#each $areaOptions as a (a)}<option value={a}>{a}</option>{/each}
 					</select>
 				</label>
-				<label class="hse-field"><span class="req">SHE Classification</span>
+				<label class="hse-field" class:suggested={isSuggested('classification')}><span class="req">SHE Classification</span>
 					<select value={form.classification} onchange={(e) => setClassification(e.currentTarget.value)} required>
 						<option value="">-- Select --</option>
 						{#each UAUC_CLASSIFICATIONS as c (c)}<option value={c}>{c}</option>{/each}
 					</select>
+					{@render mark('classification')}
 				</label>
-				<label class="hse-field"><span class="req">UAUC Category</span>
+				<label class="hse-field" class:suggested={isSuggested('category')}><span class="req">UAUC Category</span>
 					<select value={form.category} onchange={(e) => setCategory(e.currentTarget.value)} required disabled={!form.classification}>
 						<option value="">-- Select --</option>
 						{#each categories as c (c)}<option value={c}>{c}</option>{/each}
 					</select>
+					{@render mark('category')}
 				</label>
-				<label class="hse-field wide"><span class="req">Observation Description</span>
+				<label class="hse-field wide" class:suggested={isSuggested('description')}><span class="req">Observation Description</span>
 					<select bind:value={form.description} required disabled={!form.category}>
 						<option value="">-- Select --</option>
 						{#each descriptions as d (d)}<option value={d}>{d}</option>{/each}
 					</select>
+					{@render mark('description')}
 				</label>
 				<label class="hse-field"><span class="req">Date</span><DateInput bind:value={form.date} required /></label>
 				<label class="hse-field"><span>Observed By</span><input bind:value={form.observedBy} /></label>
-				<label class="hse-field wide"><span class:req={form.description === UAUC_OTHER}>Observation Details / Hazard</span>
+				<label class="hse-field wide" class:suggested={isSuggested('details')}><span class:req={form.description === UAUC_OTHER}>Observation Details / Hazard</span>
 					<textarea
 						rows="3"
 						bind:value={form.details}
@@ -316,6 +373,20 @@
 						data-message="Describe the observation in the details when you choose &quot;Other&quot;."
 						placeholder="Describe what was observed, where and any immediate action"
 					></textarea>
+					{@render mark('details')}
+				</label>
+				<label class="hse-field wide" class:suggested={isSuggested('severity')}><span>Severity</span>
+					<select bind:value={form.severity}>
+						<option value="">-- Select --</option>
+						{#each UAUC_SEVERITIES as s (s)}<option value={s}>{s}</option>{/each}
+					</select>
+					{#if form.severity}<small class="hse-hint">{UAUC_SEVERITY_HINTS[form.severity]}</small>{/if}
+					{#if severityReason && isSuggested('severity')}<small class="hse-hint" data-no-translate>{severityReason}</small>{/if}
+					{@render mark('severity')}
+				</label>
+				<label class="hse-field wide" class:suggested={isSuggested('recommendedAction')}><span>Recommended Corrective Action</span>
+					<textarea rows="3" bind:value={form.recommendedAction} placeholder="What should be done to make it safe"></textarea>
+					{@render mark('recommendedAction')}
 				</label>
 			</div>
 
@@ -326,7 +397,9 @@
 					{/each}
 				</div>
 			{/if}
-			<PhotoPicker bind:value={newObservation} title="Observation Attachment(s) (Optional)" existingCount={keptObservation.length} />
+			{#if editing}
+				<PhotoPicker bind:value={newObservation} title="Observation Attachment(s) (Optional)" existingCount={keptObservation.length} />
+			{/if}
 
 			<div class="hse-form-section rect">
 				<p class="hse-form-label"><Wrench size={14} /> Rectification / Corrective Action</p>
@@ -401,9 +474,14 @@
 								<td>{r.site}<div class="muted">{r.area}</div></td>
 								<td>{r.classification}</td>
 								<td>{r.category}</td>
-								<td>{r.description}{#if r.details}<div class="muted">{r.details}</div>{/if}</td>
+								<td>
+									{r.description}
+									{#if r.severity}<span class="hse-tag {SEVERITY_TONE[r.severity] ?? ''}">{r.severity}</span>{/if}
+									{#if r.details}<div class="muted">{r.details}</div>{/if}
+								</td>
 								<td>
 									{r.rectification || 'Awaiting rectification'}
+									{#if r.recommendedAction && r.status !== 'Closed'}<div class="muted lines"><b>Recommended Action</b><br />{r.recommendedAction}</div>{/if}
 									<div class="muted">{r.observationPhotos.length} observation attachment(s) / {r.rectificationPhotos.length} rectification attachment(s)</div>
 									{#if r.rectificationPhotos.length}<div class="mini">{#each r.rectificationPhotos.slice(0, 2) as p (p.path)}<PhotoThumb item={p} size={30} />{/each}</div>{/if}
 								</td>
@@ -458,6 +536,24 @@
 		gap: 12px;
 	}
 
+	.suggested select,
+	.suggested textarea {
+		border-color: var(--bm-cyan);
+	}
+
+	.mark {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		color: var(--link);
+		font-size: 11.5px;
+		font-weight: 700;
+	}
+
+	.lines {
+		white-space: pre-line;
+	}
+
 	.auto {
 		margin: 0;
 		color: var(--ink);
@@ -483,23 +579,23 @@
 		margin: 0;
 	}
 
-	.wide {
+	.hse-table.wide {
 		min-width: 1040px;
 	}
 
-	.wide td:nth-child(2) {
+	.hse-table.wide td:nth-child(2) {
 		min-width: 150px;
 	}
 
-	.wide td:nth-child(4) {
+	.hse-table.wide td:nth-child(4) {
 		min-width: 130px;
 	}
 
-	.wide td:nth-child(5) {
+	.hse-table.wide td:nth-child(5) {
 		min-width: 240px;
 	}
 
-	.wide td:nth-child(6) {
+	.hse-table.wide td:nth-child(6) {
 		min-width: 220px;
 	}
 

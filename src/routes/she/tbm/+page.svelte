@@ -210,7 +210,7 @@
 		<form class="hse-card accent hse-form" onsubmit={submitTbm} use:validation>
 			<SubmitTarget bind:area={tbmArea} />
 			<FieldGrid fields={TBM_FIELDS} bind:values={tbm} idPrefix="tbm" />
-			<PhotoPicker bind:value={files} required />
+			<PhotoPicker bind:value={files} required quality="tbm" />
 			<button class="hse-btn navy lg block" disabled={savingTbm || !canSubmit}>
 				<Send size={17} /> {savingTbm ? 'Submitting…' : 'Submit Toolbox Meeting'}
 			</button>

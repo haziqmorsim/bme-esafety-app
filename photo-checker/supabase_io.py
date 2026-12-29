@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime, time, timedelta, timezone
 from urllib.parse import quote
 
 import httpx
 
 import config
+
+log = logging.getLogger("photo-checker")
+
+PERMIT_COLUMNS = "id,permit_no,site,workflow,category,status,issue_date,valid_from,valid_to,lifting_tonnes,calibration_validity,documents,aesp_workers"
 
 MYT = timezone(timedelta(hours=config.MYT_OFFSET_HOURS))
 
@@ -71,15 +76,49 @@ class Supabase:
                 return rows
             offset += 1000
 
-    def save_check(self, row: dict) -> dict:
-        res = self.http.post(
-            f"/rest/v1/{config.RESULTS_TABLE}",
-            params={"on_conflict": "module,record_id"},
+    def _upsert(self, table: str, key: str, row: dict) -> httpx.Response:
+        return self.http.post(
+            f"/rest/v1/{table}",
+            params={"on_conflict": key},
             json=row,
             headers={"Prefer": "resolution=merge-duplicates,return=representation"},
         )
+
+    def save_check(self, row: dict) -> dict:
+        res = self._upsert(config.RESULTS_TABLE, "module,record_id", row)
+        if res.status_code >= 400 and "quality" in res.text:
+            log.warning("Photo quality was not saved. Run she_ai_checks.sql in the Supabase SQL Editor.")
+            row = {k: v for k, v in row.items() if not k.startswith("quality")}
+            res = self._upsert(config.RESULTS_TABLE, "module,record_id", row)
         if res.status_code >= 400:
             raise RuntimeError(f"Saving the check failed ({res.status_code}): {res.text[:300]}")
+        data = res.json()
+        return data[0] if isinstance(data, list) and data else row
+
+    def get_permit(self, permit_id: str) -> dict | None:
+        rows = self._select(config.PTW_TABLE, {"select": PERMIT_COLUMNS, "id": f"eq.{permit_id}", "limit": 1})
+        return rows[0] if rows else None
+
+    def permits_waiting(self, limit: int = 200) -> list[dict]:
+        return self._select(
+            config.PTW_TABLE,
+            {
+                "select": PERMIT_COLUMNS,
+                "status": 'in.("Pending Project Engineer","Pending SSS Verification")',
+                "deleted_at": "is.null",
+                "order": "created_at.desc",
+                "limit": limit,
+            },
+        )
+
+    def get_ptw_check(self, permit_id: str) -> dict | None:
+        rows = self._select(config.PTW_RESULTS_TABLE, {"select": "*", "permit_id": f"eq.{permit_id}", "limit": 1})
+        return rows[0] if rows else None
+
+    def save_ptw_check(self, row: dict) -> dict:
+        res = self._upsert(config.PTW_RESULTS_TABLE, "permit_id", row)
+        if res.status_code >= 400:
+            raise RuntimeError(f"Saving the PTW check failed ({res.status_code}): {res.text[:300]}")
         data = res.json()
         return data[0] if isinstance(data, list) and data else row
 
@@ -102,7 +141,7 @@ def normalise(module: str, row: dict) -> dict:
         value = row.get(col)
         values = value if isinstance(value, list) else [value]
         for v in values:
-            if v and v not in photos:
+            if v and v not in photos and not str(v).lower().endswith(".pdf"):
                 photos.append(str(v))
     area = next((row.get(c) for c in cfg["area_cols"] if row.get(c)), "") or ""
     return {

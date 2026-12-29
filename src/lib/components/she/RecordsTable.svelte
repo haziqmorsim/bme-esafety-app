@@ -1,6 +1,7 @@
 <script>
 	import History from '@lucide/svelte/icons/history';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import ImageOff from '@lucide/svelte/icons/image-off';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import PhotoThumb from '$lib/components/she/PhotoThumb.svelte';
 	import PhotoCompareModal from '$lib/components/she/PhotoCompareModal.svelte';
@@ -8,7 +9,7 @@
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { formatDMY, formatDMYTime, isIsoDate } from '$lib/she/dates';
 	import { sheProfile } from '$lib/she/context';
-	import { photoChecks, loadPhotoChecks, canReviewPhotos } from '$lib/she/photo-check';
+	import { photoChecks, loadPhotoChecks, canReviewPhotos, QUALITY_LABELS } from '$lib/she/photo-check';
 	import Download from '@lucide/svelte/icons/download';
 	import { exportExcel } from '$lib/she/export';
 	import { mytToday } from '$lib/she/deadlines';
@@ -66,7 +67,8 @@
 
 	const canReview = $derived(Boolean(photoCheck) && canReviewPhotos($sheProfile));
 	const checks = $derived(canReview ? ($photoChecks[photoCheck] ?? {}) : {});
-	const pendingCount = $derived(rows.filter((r) => checks[String(r.id)]?.status === 'pending').length);
+	const pendingCount = $derived(rows.filter((r) => checks[String(r.id)]?.flagged && checks[String(r.id)].status === 'pending').length);
+	const poorCount = $derived(rows.filter((r) => checks[String(r.id)]?.quality_flagged).length);
 	let openId = $state(null);
 	const openCheck = $derived(openId == null ? null : (checks[openId] ?? null));
 
@@ -110,6 +112,9 @@
 			<History size={18} /> {title}{#if showTotal && !loading}<span class="total">({rows.length} total)</span>{/if}
 			{#if pendingCount}
 				<span class="flag-count"><TriangleAlert size={13} /> {pendingCount} Similar Photo{pendingCount === 1 ? '' : 's'} to Review</span>
+			{/if}
+			{#if poorCount}
+				<span class="flag-count poor"><ImageOff size={13} /> {poorCount} Unclear Photo{poorCount === 1 ? '' : 's'}</span>
 			{/if}
 		</h3>
 		<TableFilter bind:query bind:from bind:to />
@@ -157,7 +162,12 @@
 										{:else}
 											-
 										{/if}
-										{#if check}
+										{#if check?.quality_flagged}
+											{#each check.quality_issues ?? [] as issue (issue)}
+												<span class="poor-photo"><ImageOff size={13} /> <span>{QUALITY_LABELS[issue] ?? issue}</span></span>
+											{/each}
+										{/if}
+										{#if check?.flagged}
 											<button
 												type="button"
 												class="sim-alert {check.status}"
@@ -251,6 +261,26 @@
 		cursor: pointer;
 		vertical-align: middle;
 		transition: transform 0.15s var(--ease);
+	}
+
+	.flag-count.poor {
+		background: var(--warn-bg);
+		color: var(--warn);
+	}
+
+	.poor-photo {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		margin: 4px 0 0 6px;
+		padding: 3px 9px;
+		border-radius: 999px;
+		background: var(--warn-bg);
+		color: var(--warn);
+		font-size: 11.5px;
+		font-weight: 800;
+		white-space: nowrap;
+		vertical-align: middle;
 	}
 
 	.sim-alert:hover {
@@ -356,7 +386,8 @@
 			white-space: normal;
 		}
 
-		.sim-alert {
+		.sim-alert,
+		.poor-photo {
 			margin: 6px 0 0;
 		}
 	}

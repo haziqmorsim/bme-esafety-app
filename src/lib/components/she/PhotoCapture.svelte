@@ -4,8 +4,10 @@
 	import Aperture from '@lucide/svelte/icons/aperture';
 	import FileUp from '@lucide/svelte/icons/file-up';
 	import FileText from '@lucide/svelte/icons/file-text';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import X from '@lucide/svelte/icons/x';
 	import { processFile, renderPhoto } from '$lib/she/photo';
+	import { checkPhotoQuality, QUALITY_HINTS } from '$lib/she/photo-check';
 	import Need from '$lib/components/she/Need.svelte';
 	import { selectedSite } from '$lib/she/context';
 	import { toast } from '$lib/stores/toast';
@@ -13,7 +15,7 @@
 	/**
 	 * @type {{
 	 *   value: any, required?: boolean, title?: string, multiple?: boolean, max?: number,
-	 *   existingCount?: number, watermarkUploads?: boolean, requiredMessage?: string
+	 *   existingCount?: number, watermarkUploads?: boolean, requiredMessage?: string, quality?: string
 	 * }}
 	 */
 	let {
@@ -24,7 +26,8 @@
 		max = 12,
 		existingCount = 0,
 		watermarkUploads = undefined,
-		requiredMessage = 'Add at least one attachment (photo or PDF).'
+		requiredMessage = 'Add at least one attachment (photo or PDF).',
+		quality = ''
 	} = $props();
 
 	const id = `pc-${Math.random().toString(36).slice(2, 8)}`;
@@ -94,8 +97,26 @@
 		busy = false;
 	}
 
+	let issues = $state({});
+	let checking = $state(0);
+	const hints = $derived([...new Set(list.flatMap((photo) => issues[photo.url] ?? []))]);
+
+	async function inspect(items) {
+		if (!quality) return;
+		const photos = items.filter((item) => item.kind !== 'pdf' && item.blob);
+		checking += photos.length;
+		await Promise.all(
+			photos.map(async (item) => {
+				const found = await checkPhotoQuality(quality, item.blob);
+				checking -= 1;
+				if (found.length) issues = { ...issues, [item.url]: found };
+			})
+		);
+	}
+
 	function add(items) {
 		if (!items.length) return;
+		inspect(items);
 		if (multiple) {
 			value = [...list, ...items].slice(0, max);
 		} else {
@@ -151,7 +172,7 @@
 	{#if list.length}
 		<div class="previews" class:single={!multiple}>
 			{#each list as photo, i (photo.url)}
-				<div class="preview" class:pdf={photo.kind === 'pdf'}>
+				<div class="preview" class:pdf={photo.kind === 'pdf'} class:poor={issues[photo.url]}>
 					{#if photo.kind === 'pdf'}
 						<a href={photo.url} target="_blank" rel="noopener noreferrer" class="pdf-tile" title={photo.name}>
 							<FileText size={26} />
@@ -159,12 +180,25 @@
 						</a>
 					{:else}
 						<img src={photo.url} alt="{title} {i + 1}" />
+						{#if issues[photo.url]}<span class="poor-mark"><TriangleAlert size={13} /></span>{/if}
 					{/if}
 					<button type="button" onclick={() => remove(i)} aria-label="Remove file {i + 1}"><X size={14} /></button>
 				</div>
 			{/each}
 		</div>
 	{/if}
+
+	<div class="hints" aria-live="polite">
+		{#if checking && list.length}
+			<p class="hse-hint">Checking photo quality…</p>
+		{/if}
+		{#each hints as issue (issue)}
+			<p class="hse-notice warn"><TriangleAlert size={15} /> <span>{QUALITY_HINTS[issue]}</span></p>
+		{/each}
+		{#if hints.length}
+			<p class="hse-hint">You can still submit if a better photo is not possible.</p>
+		{/if}
+	</div>
 </div>
 
 <style>
@@ -281,6 +315,38 @@
 		border-radius: 10px;
 		background: var(--mist-2);
 		animation: hse-pop 0.3s var(--ease);
+	}
+
+	.preview.poor {
+		border: 2px solid var(--warn);
+	}
+
+	.poor-mark {
+		position: absolute;
+		bottom: 4px;
+		left: 4px;
+		display: grid;
+		place-items: center;
+		width: 22px;
+		height: 22px;
+		border-radius: 50%;
+		background: var(--warn-bg);
+		color: var(--warn);
+	}
+
+	.hints {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+
+	.hints:empty,
+	.hints:not(:has(p)) {
+		display: none;
+	}
+
+	.hints p {
+		margin: 0;
 	}
 
 	.preview img {

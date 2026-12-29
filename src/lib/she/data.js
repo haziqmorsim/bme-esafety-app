@@ -4,6 +4,7 @@ import { sheProfile, ALL_SITES, ALL_AREAS } from '$lib/she/context';
 import { fromStored } from '$lib/she/stored-values';
 import { classifyIncident } from '$lib/she/constants';
 import { PHOTO_CHECK_MODULES, requestPhotoCheck } from '$lib/she/photo-check';
+import { hasDocuments, requestPtwCheck } from '$lib/she/ptw-check';
 import { scopeRecords } from '$lib/she/access';
 import { recheckSubmissions } from '$lib/she/overdue';
 import { formatWorkingTime, shortTime } from '$lib/she/working-time';
@@ -419,6 +420,8 @@ export const MODULES = {
 			category: r.category,
 			description: r.description,
 			details: r.details ?? '',
+			severity: r.severity ?? '',
+			recommendedAction: r.recommended_action ?? '',
 			observedBy: r.observed_by ?? '',
 			observationPhotos: photos('hse_uploads', r.observation_photos),
 			rectification: r.rectification ?? '',
@@ -436,6 +439,8 @@ export const MODULES = {
 			category: v.category,
 			description: v.description,
 			details: v.details || null,
+			...(v.severity ? { severity: v.severity } : {}),
+			...(v.recommendedAction ? { recommended_action: v.recommendedAction } : {}),
 			observed_by: v.observedBy || null,
 			observation_photos: v.observationPaths ?? [],
 			rectification: v.rectification || null,
@@ -703,6 +708,9 @@ export function filterBySite(list, site, area) {
 
 export function friendlyError(error) {
 	const msg = error?.message ?? String(error ?? 'Unknown error');
+	if (/'(severity|recommended_action)' column|column hse_uauc\.(severity|recommended_action) does not exist/i.test(msg)) {
+		return 'Severity and Recommended Corrective Action are not set up yet. Run she_uauc_assistant.sql in the Supabase SQL Editor, or clear both fields.';
+	}
 	if (/does not exist|schema cache|Could not find the table|column .* does not exist/i.test(msg)) {
 		return 'The SHE tables are not set up yet. Run she_migration.sql in the Supabase SQL Editor.';
 	}
@@ -812,9 +820,10 @@ export async function createRecord(key, values) {
 	records.update((r) => ({ ...r, [key]: [record, ...(r[key] ?? [])] }));
 	recheckSubmissions();
 	logAudit('Created record', `${key}:${record.id}`, mod.label);
-	if (PHOTO_CHECK_MODULES.includes(key) && values.photoPaths?.length && !isPdfPath(values.photoPaths[0])) {
+	if (PHOTO_CHECK_MODULES.includes(key) && values.photoPaths?.some((path) => !isPdfPath(path))) {
 		requestPhotoCheck(key, record.id);
 	}
+	if (key === 'ptw' && hasDocuments(record)) requestPtwCheck(record.id);
 	return record;
 }
 

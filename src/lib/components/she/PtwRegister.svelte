@@ -14,7 +14,9 @@
 	import SignaturePad from '$lib/components/she/SignaturePad.svelte';
 	import DocUpload from '$lib/components/she/DocUpload.svelte';
 	import PhotoThumb from '$lib/components/she/PhotoThumb.svelte';
+	import PtwDocCheck from '$lib/components/she/PtwDocCheck.svelte';
 	import { updateRecord, uploadFiles, photoUrl, ptwAction, ptwReview } from '$lib/she/data';
+	import { hasDocuments, requestPtwCheck } from '$lib/she/ptw-check';
 	import { originalTemplateKey, exportOriginalPtw } from '$lib/she/ptw-original';
 	import { sheProfile } from '$lib/she/context';
 	import { clock } from '$lib/she/deadlines';
@@ -77,6 +79,12 @@
 	let reason = $state('');
 	let busy = $state(false);
 
+	let docCheck = $state(null);
+	const confirmProblems = (action) =>
+		docCheck?.status !== 'done' ||
+		!docCheck.problems ||
+		confirm(`The document check found ${docCheck.problems} problem(s). ${action} this permit anyway?`);
+
 	let correcting = $state(false);
 	let closeName = $state('');
 	let closeSig = $state('');
@@ -89,6 +97,7 @@
 
 	function open(x) {
 		selectedId = x.id;
+		docCheck = null;
 		scope = x.scope || '';
 		load = x.liftingTonnes == null ? '' : String(x.liftingTonnes);
 		docs = Object.fromEntries(Object.keys(PTW_DOC_LABELS).map((k) => [k, x.documents?.[k] ?? null]));
@@ -125,12 +134,15 @@
 		} else if (!reason.trim()) {
 			return flagInvalid('#ptw-reason', 'Enter the decline reason.');
 		}
+		if (approve && !confirmProblems('Approve')) return;
 		busy = true;
 		try {
 			const documents = { ...(r.documents ?? {}) };
 			let original = r.originalLifting ?? null;
+			let recheck = false;
 			if (approve && isLifting) {
 				const changed = Number(load) !== Number(r.liftingTonnes) || LIFT_KEYS.some((k) => docs[k]?.file || (!docs[k] && r.documents?.[k]));
+				recheck = changed;
 				if (changed && !original) {
 					original = { liftingTonnes: r.liftingTonnes ?? null, ...Object.fromEntries(LIFT_KEYS.map((k) => [k, r.documents?.[k] ?? null])) };
 				}
@@ -146,7 +158,8 @@
 					}
 				}
 			}
-			await ptwReview(r.id, approve, {
+			const id = r.id;
+			await ptwReview(id, approve, {
 				name: name.trim(),
 				signature: approve ? signature : '',
 				reason: reason.trim(),
@@ -155,6 +168,7 @@
 				liftingTonnes: isLifting && approve ? Number(load) : null,
 				originalLifting: approve ? original : null
 			});
+			if (recheck) requestPtwCheck(id);
 			toast.success(approve ? 'Permit approved. It now waits for SSS verification before work starts.' : 'Permit declined.');
 			selectedId = null;
 		} catch (error) {
@@ -171,6 +185,7 @@
 		if (ok && !signature) return flagInvalid('#ptw-vsign', 'SSS signature is required. Sign inside the box.');
 		if (!ok && !reason.trim()) return flagInvalid('#ptw-vreason', 'Enter the reason this permit is incomplete.');
 		if (ok && !(Date.parse(r.vto) > Date.now())) return flagInvalid('#ptw-vsign', 'Permit validity has expired or is missing.');
+		if (ok && !confirmProblems('Verify')) return;
 		busy = true;
 		try {
 			await ptwAction(r.id, ok ? 'verify' : 'reject', { name: name.trim(), signature: ok ? signature : '', reason: reason.trim() });
@@ -381,6 +396,10 @@
 				</section>
 			{/if}
 
+			{#if role !== 'subcontractor' && hasDocuments(r)}
+				<PtwDocCheck permit={r} bind:check={docCheck} onopen={openDoc} />
+			{/if}
+
 			{#if r.aespWorkers?.length}
 				<section class="hse-panel">
 					<h4>AESP Workers</h4>
@@ -461,6 +480,7 @@
 									{/if}
 								{/each}
 							</div>
+							{#if correcting}<p class="hse-hint">New files are checked after you approve. The SSS sees the new result.</p>{/if}
 						{/if}
 
 						<label class="hse-field"><span class="req">Project Engineer Name</span><input id="ptw-name" bind:value={name} /></label>

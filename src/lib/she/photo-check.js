@@ -10,6 +10,21 @@ export const VERDICT_LABELS = {
 	similar_clothing: 'Similar clothing'
 };
 
+export const QUALITY_LABELS = {
+	blurry: 'Blurry Photo',
+	dark: 'Too Dark',
+	bright: 'Too Bright',
+	small: 'Low Resolution'
+};
+
+export const QUALITY_HINTS = {
+	blurry: 'This photo looks blurry. Hold the phone still and take it again.',
+	dark: 'This photo is too dark. Turn on the flash or move to a brighter spot.',
+	bright: 'This photo is too bright. Take it with the light behind you.',
+	small: 'This photo is too small to show details. Upload the original photo.',
+	no_people: 'No people were found in this photo. Make sure the team is in the picture.'
+};
+
 export const photoChecks = writable({});
 
 const loadedAt = new Map();
@@ -33,13 +48,12 @@ export async function loadPhotoChecks(module, { force = false } = {}) {
 	if (!supabase) return;
 	loadedAt.set(module, Date.now());
 
-	const { data, error } = await supabase
-		.from('hse_photo_checks')
-		.select('*')
-		.eq('module', module)
-		.eq('flagged', true)
-		.order('checked_at', { ascending: false })
-		.limit(2000);
+	const query = () => supabase.from('hse_photo_checks').select('*').eq('module', module);
+	const latest = (q) => q.order('checked_at', { ascending: false }).limit(2000);
+	let { data, error } = await latest(query().or('flagged.eq.true,quality_flagged.eq.true'));
+	if (error && /quality_flagged/.test(error.message ?? '')) {
+		({ data, error } = await latest(query().eq('flagged', true)));
+	}
 
 	if (error) {
 		console.warn('[photo-check] could not load results:', error.message);
@@ -56,16 +70,39 @@ export function requestPhotoCheck(module, recordId) {
 	if (!PHOTO_CHECK_MODULES.includes(module) || recordId == null || recordId === '') return;
 	(async () => {
 		try {
-			await fetch('/api/she/photo-check', {
+			const res = await fetch('/api/she/photo-check', {
 				method: 'POST',
 				keepalive: true,
 				headers: { 'content-type': 'application/json', ...(await authHeader()) },
 				body: JSON.stringify({ module, id: recordId })
 			});
+			if (!res.ok) console.warn('[photo-check] could not start the check:', res.status);
 		} catch (error) {
 			console.warn('[photo-check] could not start the check:', error?.message ?? error);
 		}
 	})();
+}
+
+/**
+ * @param {string} module
+ * @param {Blob} blob
+ * @returns {Promise<string[]>}
+ */
+export async function checkPhotoQuality(module, blob) {
+	if (!PHOTO_CHECK_MODULES.includes(module) || !blob) return [];
+	try {
+		const res = await fetch(`/api/she/photo-quality?module=${module}`, {
+			method: 'POST',
+			headers: { 'content-type': 'image/jpeg', ...(await authHeader()) },
+			body: blob,
+			signal: AbortSignal.timeout(15_000)
+		});
+		if (!res.ok) return [];
+		const { issues } = await res.json();
+		return (issues ?? []).filter((issue) => QUALITY_HINTS[issue]);
+	} catch {
+		return [];
+	}
 }
 
 export async function reviewPhotoCheck(check, status, note = '') {

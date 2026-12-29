@@ -416,7 +416,7 @@
 		let metric = '';
 		if (isSummary && idx != null) {
 			metric = 'Workers by project type';
-			bars = SUMMARY_TYPES.map((l, i) => ({ l, v: localWorkers(idx, i) + n(idx, 2 + i * 2) }));
+			bars = SUMMARY_TYPES.map((l, i) => ({ l, v: localWorkers(idx, i) + n(idx, 2 + i * 2) })).sort((a, b) => a.l.localeCompare(b.l));
 		} else if (isStats && idx != null) {
 			metric = 'Reported workers by category';
 			bars = [4, 26, 48].map((g) => ({ l: String(sr(g, 1)), v: n(g + 1, idx) }));
@@ -632,7 +632,8 @@
 				{@const sum = (value) => [0, 1, 2].reduce((s, i) => s + value(idx, i), 0)}
 				<div class="summary">
 					<div class="sum-head" aria-hidden="true"><span>Project Type</span><span>Local Workers</span><span>International Workers</span><span>Total</span></div>
-					{#each SUMMARY_TYPES as x, i (x)}
+					{#each WORKER_TYPES as x (x)}
+						{@const i = SUMMARY_TYPES.indexOf(x)}
 						<div class="sum-row">
 							<b>{x}</b>
 							<span><small>Local</small><span class="formula">{localWorkers(idx, i)}</span></span>
@@ -697,7 +698,7 @@
 				<span class="icon-input"><Search size={15} /><input class="hse-input" placeholder={isAvg ? 'Search project' : 'Search project or contractor'} bind:value={search} oninput={() => (recPage = 1)} /></span>
 				<select class="hse-input" bind:value={typeFilter} onchange={() => (recPage = 1)}>
 					<option value="">All project types</option>
-					{#each [...new Set(all.map(typeOf))].filter(Boolean) as v (v)}<option value={v}>{v}</option>{/each}
+					{#each [...new Set(all.map(typeOf))].filter(Boolean).sort() as v (v)}<option value={v}>{v}</option>{/each}
 				</select>
 			</div>
 			<div class="recs">

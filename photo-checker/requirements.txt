@@ -5,3 +5,5 @@ python-multipart>=0.0.9
 pillow>=10.3
 numpy>=1.26,<2.3
 opencv-python-headless==4.12.0.88
+pypdf>=5.1
+openpyxl>=3.1

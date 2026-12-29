@@ -12,6 +12,7 @@
 	import { CHARTS } from '$lib/she/metrics';
 	import { clock } from '$lib/she/deadlines';
 	import { formatDMY } from '$lib/she/dates';
+	import { requestPtwCheck } from '$lib/she/ptw-check';
 	import { shouldExpire, permitStatus, isSubmitted } from '$lib/she/ptw';
 	import { toast } from '$lib/stores/toast';
 
@@ -79,6 +80,7 @@
 				},
 				'Added AESP worker'
 			);
+			requestPtwCheck(permit.id);
 			toast.success('AESP worker added.');
 			workerName = '';
 			workerCert = null;

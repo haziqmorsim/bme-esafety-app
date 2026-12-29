@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import json
 import sys
+import threading
 from dataclasses import dataclass, field
 
 import cv2
@@ -61,6 +62,7 @@ _FACE: cv2.CascadeClassifier | None = None
 _FACE_ALT: cv2.CascadeClassifier | None = None
 _HOG: cv2.HOGDescriptor | None = None
 _ORB = None
+_DETECT_LOCK = threading.Lock()
 
 def _detectors():
     global _FACE, _FACE_ALT, _HOG, _ORB
@@ -146,9 +148,10 @@ def prepare(data: bytes) -> Prepared:
     h, w = color.shape[:2]
     gray = cv2.equalizeHist(cv2.cvtColor(color, cv2.COLOR_BGR2GRAY))
     content_h = h - watermark_rows(h, w)
-    torsos, persons = detect_people(color, gray, content_h)
-    _, _, _, orb = _detectors()
-    kps, desc = orb.detectAndCompute(gray[:content_h], None)
+    with _DETECT_LOCK:
+        torsos, persons = detect_people(color, gray, content_h)
+        _, _, _, orb = _detectors()
+        kps, desc = orb.detectAndCompute(gray[:content_h], None)
     return Prepared(color, gray, h, w, content_h, torsos, persons, list(kps or []), desc)
 
 def _clamp(v: float, lo: float = 0.0, hi: float = 1.0) -> float:
