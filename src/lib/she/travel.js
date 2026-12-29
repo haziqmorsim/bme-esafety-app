@@ -327,7 +327,7 @@ export async function exportTravel(which, records) {
 	if (['Claims', 'TRF and Claims'].includes(which)) {
 		add(
 			'Claims',
-			['Claim #', 'Name', 'Claim Date', 'Project', 'Travel Location (From-To)', 'Related TRF', 'Site Allowance Category', ...CLAIM_AMOUNTS, 'Site Purchase Description', 'Total (RM)', 'Remark', 'Status', 'Approved By', 'Approval Date', 'Site'],
+			['Claim #', 'Name', 'Claim Date', 'Project', 'Travel Location (From-To)', 'Related TRF', 'Site Allowance Category', ...CLAIM_AMOUNTS, 'Site Purchase Description', 'Total (RM)', 'Remarks', 'Status', 'Approved By', 'Approval Date', 'Site'],
 			claims.map((r) => {
 				const d = r.draft ?? {};
 				const ap = approvedEntry(r);

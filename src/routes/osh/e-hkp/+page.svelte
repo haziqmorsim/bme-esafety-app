@@ -545,12 +545,12 @@
 			<div class="detail-box" bind:this={injurySection}>
 				<h3 class="detail-title">Injuries or Non-Injuries Details</h3>
 				<div class="detail-field">
-					<label for="injury_remarks" class="forms-label">Remark:</label>
+					<label for="injury_remarks" class="forms-label">Remarks:</label>
 					<textarea
 						id="injury_remarks"
 						rows="4"
 						class="remarks"
-						placeholder="Remark"
+						placeholder="Remarks"
 						bind:value={injury_remarks}
 						required
 					></textarea>

@@ -162,10 +162,7 @@
 			<FieldGrid fields={FIELDS} bind:values={form} {filled} idPrefix="inc" />
 			<p class="cls">Classification: <span class="hse-tag {clsTone(cls)}">{cls}</span></p>
 		</div>
-		<div class="hse-form-section">
-			<p class="hse-form-label"><Camera size={14} /> Attachment(s)</p>
-			<PhotoPicker bind:value={photos} />
-		</div>
+		<PhotoPicker bind:value={photos} />
 		<button class="hse-btn red lg block" disabled={saving || !canSubmit}>
 			<Send size={17} /> {saving ? 'Submitting…' : 'Submit Investigation Report'}
 		</button>

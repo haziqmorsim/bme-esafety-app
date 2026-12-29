@@ -2,7 +2,6 @@
 	import { onMount, tick } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
 	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
-	import { logAudit } from '$lib/she/data';
 
 	const KEY = 'boilermech-sss-policy-ack-v1';
 
@@ -32,7 +31,6 @@
 		}
 		open = false;
 		document.body.style.overflow = '';
-		logAudit('Acknowledged SSS rules & requirements', '-', '');
 	}
 
 	function keep(event) {

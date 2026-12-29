@@ -50,6 +50,7 @@
 		const { data, error } = await getSupabase()
 			.from('hse_audit_log')
 			.select('id, at, user_name, action, target, detail')
+			.neq('action', 'Acknowledged SSS rules & requirements')
 			.order('at', { ascending: false })
 			.limit(100);
 		trailError = error ? friendlyError(error) : '';
@@ -244,11 +245,24 @@
 	</section>
 
 	<section class="hse-card">
-		<h2 class="hse-card-title"><Server size={18} /> Deployment: What Runs Where</h2>
-		<p><b>Database &amp; files:</b> Supabase. SHE tables are created by <code>she_migration.sql</code>; photos go to the private <code>hse_uploads</code> bucket (Toolbox, PPE and Housekeeping photos stay in their existing buckets). Row-level security enforces roles on every write: Viewer = read-only, Submitter = add own records, Site Admin = manage records of assigned sites, SHE Admin = everything incl. hazard approvals and restores.</p>
-		<p><b>Sign-in:</b> Supabase Auth (the existing sign in / sign up pages). SHE roles and site access are set in Additional Tools &gt; Admin — Access Control.</p>
-		<p><b>AI:</b> the <code>/api/she/assistant</code> server route holds the Anthropic API key in <code>ANTHROPIC_API_KEY</code> (optional <code>SHE_ASSISTANT_MODEL</code>), checks the user's session and limits requests per user.</p>
-		<p><b>Backups:</b> download a JSON backup here regularly, and keep Supabase's scheduled database backups switched on.</p>
+		<h4><b>Database &amp; files</b></h4>
+		<ol>
+			<li>Supabase. SHE tables are created by <code>she_migration.sql</code>.</li>
+			<li>Photos go to the private <code>hse_uploads</code> bucket (Toolbox, PPE and Housekeeping photos stay in their existing buckets).</li>
+			<li>Row-level security enforces roles on every write: Viewer = read-only, Submitter = add own records, Site Admin = manage records of assigned sites, SHE Admin = everything incl. hazard approvals and restores.</li>
+		</ol>
+		<h4><b>Sign-in</b></h4>
+		<ol>
+			<li>Supabase Auth (the existing sign in / sign up pages). SHE roles and site access are set in Additional Tools &gt; Admin — Access Control.</li>
+		</ol>
+		<h4><b>AI</b></h4>
+		<ol>
+			<li>The <code>/api/she/assistant</code> server route holds the Anthropic API key in <code>ANTHROPIC_API_KEY</code> (optional <code>SHE_ASSISTANT_MODEL</code>), checks the user's session and limits requests per user.</li>
+		</ol>
+		<h4><b>Backups</b></h4>
+		<ol>
+			<li>Download a JSON backup here regularly, and keep Supabase's scheduled database backups switched on.</li>
+		</ol>
 	</section>
 </div>
 

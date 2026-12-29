@@ -90,6 +90,10 @@
 		min-width: 0;
 	}
 
+	.hse-btn {
+		cursor: pointer;
+	}
+
 	.name {
 		min-width: 0;
 		overflow: hidden;

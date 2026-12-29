@@ -184,13 +184,13 @@
 			{@render field('Mode of Travel', 'mode', 'text', true, ['Road', 'Air', 'Others'])}
 			{@render field('Vehicle Type', 'vehicle', 'text', false, ['Company Vehicle', 'Personal Vehicle', 'Others'])}
 			{@render field('Car Registration / Other Details', 'registration', 'text', false)}
-			{@render field('Fare to Be Borne by', 'payer', 'text', true, PAYERS)}
 			{@render field('Hotel', 'hotel', 'text', false)}
 			{@render field('Check-In Date', 'hotelCheckIn', 'date', false)}
 			<label class="hse-field">
 				<span>Check-Out Date</span>
 				<DateInput id="trf-checkout" bind:value={() => draft.hotelCheckOut ?? '', (v) => (draft = { ...draft, hotelCheckOut: v })} min={draft.hotelCheckIn || undefined} />
 			</label>
+			{@render field('Fare to Be Borne by', 'payer', 'text', true, PAYERS)}
 		</div></section>
 		<section class="hse-panel"><h4>Business Trip Details</h4><div class="panel-body lines">
 			<Need ok={legs.length > 0} label="Business trip" message="Add at least one trip." />
@@ -267,7 +267,7 @@
 					<textarea id="claim-purchase-desc" rows="3" required value={draft['Site Purchase Description'] ?? ''} oninput={(e) => (draft = { ...draft, 'Site Purchase Description': e.currentTarget.value })}></textarea>
 				</label>
 			{/if}
-			{@render field('Remark', 'remark', 'text', false)}
+			{@render field('Remarks', 'remark', 'text', false)}
 		</div></section>
 		<div class="hse-total">Total claim: RM {total.toFixed(2)}</div>
 	{:else}
@@ -279,21 +279,21 @@
 			{@render field('Project Name', 'Project name')}
 		</div></section>
 		<section class="hse-panel"><h4>Flight</h4><div class="panel-body hse-grid2">
-			{@render field('Flight from', 'Flight from', 'text', false)}
+			{@render field('Flight From', 'Flight from', 'text', false)}
+			{@render field('Flight To', 'Flight to', 'text', false)}
 			{@render field('Outbound Date', 'Outbound date', 'date', false)}
-			{@render field('Flight to', 'Flight to', 'text', false)}
 			{@render field('Return Date', 'Return date', 'date', false)}
 			{@render field('Return Flights', 'Return flights', 'text', false, ['Yes', 'No'])}
 			{@render field('Flight Amount (RM)', 'Flight amount', 'number', false)}
 		</div></section>
 		<section class="hse-panel"><h4>Petrol Mileage — Daily Commute</h4><div class="panel-body hse-grid2">
-			{@render field('Leave', 'Daily commute from', 'text', false)}
+			{@render field('From', 'Daily commute from', 'text', false)}
 			{@render field('To', 'Daily commute to', 'text', false)}
 			{@render field('KM', 'Daily commute km', 'number', false)}
 			{@render field('Amount (RM)', 'Daily commute amount', 'number', false)}
 		</div></section>
 		<section class="hse-panel"><h4>Petrol Mileage — Home Leave</h4><div class="panel-body hse-grid2">
-			{@render field('Leave', 'Home leave from', 'text', false)}
+			{@render field('From', 'Home leave from', 'text', false)}
 			{@render field('To', 'Home leave to', 'text', false)}
 			{@render field('KM', 'Home leave km', 'number', false)}
 			{@render field('Amount (RM)', 'Home leave amount', 'number', false)}
@@ -301,8 +301,8 @@
 		<section class="hse-panel"><h4>Accommodation</h4><div class="panel-body hse-grid2">
 			{@render field('Room Rental Rate', 'Room rental rate', 'number', false)}
 			{@render field('Rental Rate Basis', 'Rental rate basis', 'text', false, ['Per day', 'Per month'])}
-			{@render field('Tenure from', 'Tenure from', 'date', false)}
-			{@render field('Tenure to', 'Tenure to', 'date', false)}
+			{@render field('Tenure From', 'Tenure from', 'date', false)}
+			{@render field('Tenure To', 'Tenure to', 'date', false)}
 			{@render field('Room Rental Amount (RM)', 'Room rental amount', 'number', false)}
 		</div></section>
 		<section class="hse-panel"><h4>Site Expenses</h4><div class="panel-body hse-grid2">

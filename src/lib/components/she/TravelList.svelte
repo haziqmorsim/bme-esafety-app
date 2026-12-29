@@ -147,7 +147,7 @@
 		registration: 'Vehicle registration',
 		payer: 'Fare borne by',
 		hotel: 'Hotel',
-		remark: 'Remark',
+		remark: 'Remarks',
 		date: 'Claim date',
 		project: 'Project'
 	};

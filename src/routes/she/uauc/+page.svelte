@@ -6,6 +6,7 @@
 	import Wrench from '@lucide/svelte/icons/wrench';
 	import X from '@lucide/svelte/icons/x';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
+	import Send from '@lucide/svelte/icons/send';
 	import { requireUser } from '$lib/auth-guard';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
 	import UaucAssist from '$lib/components/she/UaucAssist.svelte';
@@ -402,7 +403,7 @@
 			{/if}
 
 			<div class="hse-form-section rect">
-				<p class="hse-form-label"><Wrench size={14} /> Rectification / Corrective Action</p>
+				<p class="hse-form-label ai-label"><Wrench size={14} /> Rectification / Corrective Action</p>
 				<div class="hse-fields one">
 					<label class="hse-field"><span>Rectification Details</span>
 						<textarea rows="3" bind:value={form.rectification} placeholder="Describe the action completed"></textarea>
@@ -423,10 +424,13 @@
 				</p>
 			</div>
 
-			<div class="row">
+			<!-- <div class="row">
 				<button type="submit" class="hse-btn navy lg" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save Updated Case' : 'Submit Observation'}</button>
 				<button type="button" class="hse-btn ghost lg" onclick={() => (showForm = false)} disabled={saving}>Cancel</button>
-			</div>
+			</div> -->
+			<button type="submit" class="hse-btn red lg block" disabled={saving}>
+				<Send size={17} /> {saving ? 'Saving…' : editing ? 'Save Updated Case' : 'Submit Observation'}
+			</button>
 		</form>
 	{/if}
 
@@ -534,6 +538,12 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+	}
+
+	.ai-label {
+		display: flex;
+		gap: 10px;
+		align-items: center;
 	}
 
 	.suggested select,

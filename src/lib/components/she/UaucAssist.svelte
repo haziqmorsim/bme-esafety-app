@@ -66,7 +66,7 @@
 
 <section class="assist hse-form-section">
 	{#if available}
-		<p class="hse-form-label"><Sparkles size={14} /> Report Assistant</p>
+		<p class="hse-form-label ai-label"><Sparkles size={14} /> Report Assistant</p>
 		<p class="hse-hint lead">Add a photo, a few words, or both. The assistant fills in the form for you to check.</p>
 	{/if}
 
@@ -127,6 +127,12 @@
 	.lead,
 	.result p {
 		margin: 0;
+	}
+
+	.ai-label {
+		display: flex;
+		gap: 10px;
+		align-items: center;
 	}
 
 	.bar {

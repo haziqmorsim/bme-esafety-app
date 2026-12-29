@@ -6,7 +6,7 @@
 	import ChartBox from '$lib/components/she/ChartBox.svelte';
 	import { countUp } from '$lib/actions/countUp';
 	import { visibleRecords, loadModules, filterBySite, MODULE_KEYS } from '$lib/she/data';
-	import { selectedSite, selectedArea, ALL_SITES } from '$lib/she/context';
+	import { selectedSite, selectedArea, sheProfile, ALL_SITES } from '$lib/she/context';
 	import { CHARTS, inMonth, sum, manhourStats } from '$lib/she/metrics';
 	import { mytToday } from '$lib/she/deadlines';
 	import { appSettings } from '$lib/settings';
@@ -125,15 +125,17 @@
 		</div>
 	</section>
 
-	{#key month}
-		<div class="hse-grid-2 charts">
-			{#each CHART_LIST as [key, index], i (key + index)}
-				<section class="hse-card" style="--i:{i}">
-					<ChartBox build={(P) => CHARTS[key](X, P, $appSettings.hse_safe_manhours_baseline)[index]} label="{key} chart" />
-				</section>
-			{/each}
-		</div>
-	{/key}
+	{#if $sheProfile?.isAdmin}
+		{#key month}
+			<div class="hse-grid-2 charts">
+				{#each CHART_LIST as [key, index], i (key + index)}
+					<section class="hse-card" style="--i:{i}">
+						<ChartBox build={(P) => CHARTS[key](X, P, $appSettings.hse_safe_manhours_baseline)[index]} label="{key} chart" />
+					</section>
+				{/each}
+			</div>
+		{/key}
+	{/if}
 
 	<div class="printonly signoff">
 		{#each ['Prepared by (SHE Officer)', 'Reviewed by (SHE Manager)', 'Approved by (Director)'] as s (s)}
