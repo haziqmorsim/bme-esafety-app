@@ -187,7 +187,7 @@
 			</div>
 			<p class="hse-hint roles">
 				<b>Viewer</b> read-only · <b>Submitter</b> submits records · <b>Site Admin</b> changes and deletes records of their sites ·
-				<b>SHE Admin</b> everything · <b>Developer</b> same access as SHE Admin, plus View As to see the app as another role. Users in the Admin department are always SHE Admins. No sites selected = all sites.
+				<b>SHE Admin</b> everything, plus View As to see the app as another role · <b>Developer</b> same access as SHE Admin. Users in the Admin department are always SHE Admins. No sites selected = all sites.
 			</p>
 			{#if usersError}<p class="hse-notice danger">{usersError}</p>{/if}
 

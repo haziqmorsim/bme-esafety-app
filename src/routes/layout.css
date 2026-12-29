@@ -90,7 +90,7 @@
 	--font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
 
 	--control-h: 40px;
-	--header-h: 80px;
+	--header-h: 108px;
 	--sidebar-w: 264px;
 
 	--stripes: linear-gradient(90deg, var(--bm-navy), var(--bm-cyan));

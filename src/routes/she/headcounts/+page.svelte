@@ -8,7 +8,8 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Search from '@lucide/svelte/icons/search';
 	import { requireUser } from '$lib/auth-guard';
-	import DateInput from '$lib/components/she/DateInput.svelte';
+	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
+	import MonthPicker from '$lib/components/she/MonthPicker.svelte';
 	import { sheProfile } from '$lib/she/context';
 	import {
 		BOOKS,
@@ -17,7 +18,6 @@
 		decodeRange,
 		serialToParts,
 		serialToIso,
-		isoToSerial,
 		monthSerial,
 		loadBook,
 		aoaToSheet,
@@ -26,22 +26,35 @@
 		exportBook,
 		exportVirtual
 	} from '$lib/she/headcounts';
+	import {
+		WORKER_TYPES,
+		normaliseType,
+		dailyColumns,
+		dailyRows,
+		serialMonth,
+		sheetMonth,
+		projectAverages,
+		monthlyWorkers,
+		periodSheets
+	} from '$lib/she/headcount-workers';
 	import { toast } from '$lib/stores/toast';
 
 	const manager = $derived(Boolean($sheProfile?.isManager));
-	const PAGE = 25;
-	const TYPES = ['Project', 'After Sales', 'Special Project'];
+	const PAGE_SIZE = 10;
+	const SUMMARY_TYPES = ['Special Project', 'After Sales', 'Normal'];
 
-	let workbooks = $state({});
-	let saved = $state({});
-	let changes = $state({});
+	let workbooks = $state.raw({});
+	let saved = $state.raw({});
+	let changes = $state.raw({});
 	let loadError = $state('');
 	let ready = $state(false);
 
 	let book = $state(0);
 	let sheet = $state('');
 	let page = $state(0);
-	let year = $state(String(new Date().getFullYear() + 1));
+	let recPage = $state(1);
+	let picked = $state('');
+	let view = $state('');
 	let message = $state('');
 	let busy = $state(false);
 
@@ -53,14 +66,15 @@
 		} catch (error) {
 			loadError = error?.message ?? String(error);
 		}
-		await ensureBook(0);
+		await Promise.all([ensureBook(0), ensureBook(2)]);
 		ready = true;
 	});
 
 	async function ensureBook(i) {
 		if (workbooks[i]) return;
 		try {
-			workbooks = { ...workbooks, [i]: await loadBook(i) };
+			const loaded = await loadBook(i);
+			workbooks = { ...workbooks, [i]: loaded };
 		} catch (error) {
 			loadError = error?.message ?? String(error);
 		}
@@ -71,23 +85,118 @@
 		book = i;
 		sheet = '';
 		page = 0;
+		recPage = 1;
+		view = '';
 		entry = null;
 		message = '';
 		ensureBook(i);
 	}
 
+	function pickMonth(next) {
+		picked = next;
+		view = '';
+		recPage = 1;
+		entry = null;
+		message = '';
+	}
+
 	const wb = $derived(workbooks[book]);
-	const virtual = $derived(
+	const savedVirtual = $derived(
 		Object.fromEntries(
 			Object.entries(saved)
 				.filter(([k, v]) => k.startsWith(`${book}|`) && v.virtual)
 				.map(([k, v]) => [k.slice(String(book).length + 1), v.virtual])
 		)
 	);
+
+	const recordSheets = $derived.by(() => {
+		const source = workbooks[2];
+		if (!source) return [];
+		const added = Object.keys(saved)
+			.filter((k) => k.startsWith('2|') && saved[k].virtual)
+			.map((k) => k.slice(2));
+		return [...new Set([...source.SheetNames, ...added])].map((name) => ({
+			name,
+			ws: saved[`2|${name}`]?.virtual ?? source.Sheets[name],
+			cells: changes[`2|${name}`] ?? {}
+		}));
+	});
+	const workers = $derived(monthlyWorkers(recordSheets));
+	const periods = $derived(periodSheets(recordSheets));
+
+	const now = new Date();
+	const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+	const month = $derived(picked || Object.keys(workers).filter((m) => m <= today).sort().at(-1) || today);
+
+	const summaryMonths = $derived.by(() => {
+		const out = {};
+		if (book !== 1 || !wb) return out;
+		for (const name of [...wb.SheetNames, ...Object.keys(savedVirtual)]) {
+			const sheetData = savedVirtual[name] ?? wb.Sheets[name];
+			const cells = changes[`1|${name}`] ?? {};
+			const value = (r, c) => {
+				const a = encodeCell({ r, c });
+				return Object.prototype.hasOwnProperty.call(cells, a) ? cells[a] : (sheetData[a]?.v ?? '');
+			};
+			for (let r = 8; r < (savedVirtual[name] ? 20 : 25); r++) {
+				const key = serialMonth(value(r, 0));
+				if (key) out[key] ??= { name, filled: [1, 2, 3, 4, 5, 6].some((c) => Number(value(r, c))) };
+			}
+		}
+		return out;
+	});
+
+	const views = $derived.by(() => {
+		if (book !== 2 || !wb) return [];
+		const found = periods[month] ?? { records: [], summary: [] };
+		const records = found.records.length ? found.records : [`eTBM_${month.slice(2, 4)}${month.slice(5)}`];
+		return [
+			...records.map((name) => ({ name, label: records.length > 1 ? name : 'Records' })),
+			...found.summary.map((name) => ({ name, label: 'Workbook Summary' }))
+		];
+	});
+
+	function draftSheet(name) {
+		if (book === 2) {
+			return aoaToSheet([['Project ID', 'Project Name', 'Project Type', "Contractor's Name", 'Total Manpower']]);
+		}
+		const [y, m] = month.split('-').map(Number);
+		const end = m >= 4 ? y + 1 : y;
+		const copy = JSON.parse(JSON.stringify(wb.Sheets[wb.SheetNames[0]]));
+		const title = `BSB - Manpower Summary FY ${end}`;
+		copy.A1 = { t: 's', v: title, w: title };
+		for (let r = 8; r < 25; r++) {
+			for (let c = 0; c < 7; c++) {
+				const a = encodeCell({ r, c });
+				if (r < 20 && c === 0) {
+					const v = monthSerial(end - 1 + Math.floor((3 + r - 8) / 12), ((3 + r - 8) % 12) + 1);
+					copy[a] = { ...(copy[a] ?? {}), t: 'n', v, w: String(v), z: 'mmm-yy' };
+				} else if (copy[a] && !copy[a].f) {
+					delete copy[a];
+				}
+			}
+		}
+		return copy;
+	}
+
+	const target = $derived.by(() => {
+		if (book === 0 || !wb) return { name: '', draft: null };
+		let name;
+		if (book === 1) {
+			const [y, m] = month.split('-').map(Number);
+			name = summaryMonths[month]?.name ?? `FY${String(m >= 4 ? y + 1 : y).slice(-2)}`;
+		} else {
+			name = views.find((v) => v.name === view)?.name ?? views[0]?.name ?? '';
+		}
+		const exists = wb.SheetNames.includes(name) || Boolean(savedVirtual[name]);
+		return { name, draft: exists || !name ? null : draftSheet(name) };
+	});
+
+	const virtual = $derived(target.draft ? { ...savedVirtual, [target.name]: target.draft } : savedVirtual);
 	const names = $derived(
 		wb ? [...wb.SheetNames, ...Object.keys(virtual).filter((n) => !wb.SheetNames.includes(n))].filter((n) => book !== 0 || n.toLowerCase() !== 'guidelines') : []
 	);
-	const sn = $derived(names.includes(sheet) ? sheet : (names[0] ?? ''));
+	const sn = $derived(book === 0 ? (names.includes(sheet) ? sheet : (names[0] ?? '')) : target.name);
 	const ws = $derived(virtual[sn] ?? wb?.Sheets?.[sn] ?? { '!ref': 'A1:A1' });
 	const key = $derived(`${book}|${sn}`);
 	const edits = $derived(changes[key] ?? {});
@@ -142,24 +251,29 @@
 		}
 		return out;
 	});
-	const thisMonth = monthSerial(new Date().getFullYear(), new Date().getMonth() + 1);
-	const idx = $derived.by(() => {
-		if (dates.includes(page)) return page;
-		const past = dates.filter((x) => {
-			const v = Number(isStats ? read(3, x) : read(x, 0));
-			return Number.isFinite(v) && v <= thisMonth;
-		});
-		return past.length ? past[past.length - 1] : dates[dates.length - 1];
-	});
-	function monthLabel(x) {
-		const v = isStats ? read(3, x) : read(x, 0);
-		if (typeof v === 'number' || /^\d{5}(\.\d+)?$/.test(String(v))) {
-			const p = serialToParts(v);
-			if (p) return new Date(Date.UTC(p.y, p.m - 1, 1)).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-		}
-		return String(isStats ? display(3, x) : display(x, 0));
-	}
-
+	const monthOf = (x) => serialMonth(isStats ? read(3, x) : read(x, 0));
+	const idx = $derived(dates.find((x) => monthOf(x) === month));
+	const monthText = $derived(
+		new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' })
+	);
+	const monthData = $derived(isStats ? workers[month] : null);
+	const bounds = $derived(
+		isStats && dates.length
+			? { min: monthOf(dates[0]), max: monthOf(dates[dates.length - 1]) }
+			: { min: '2017-01', max: '2099-12' }
+	);
+	const marked = $derived(
+		isSummary
+			? [...new Set([...Object.keys(workers), ...Object.keys(summaryMonths).filter((m) => summaryMonths[m].filled)])]
+			: isStats
+				? Object.keys(workers)
+				: Object.keys(periods).filter((m) => workers[m] || periods[m].filled)
+	);
+	const localWorkers = (r, i) => {
+		const data = workers[serialMonth(read(r, 0))];
+		return data ? data[SUMMARY_TYPES[i]].total : Number(read(r, 1 + i * 2)) || 0;
+	};
+	const intlWorkers = (r, i) => Number(read(r, 2 + i * 2)) || 0;
 	function diff() {
 		const cells = saved[key]?.cells ?? {};
 		return Object.fromEntries(Object.entries(changes[key] ?? {}).filter(([a, v]) => !has(cells, a) || cells[a] !== v));
@@ -172,8 +286,11 @@
 		}
 		busy = true;
 		try {
+			const draft = target.draft;
+			if (draft) await saveCells(book, sn, {}, draft);
 			const res = await saveCells(book, sn, patch);
-			saved = { ...saved, [key]: { cells: res.cells, virtual: saved[key]?.virtual ?? null } };
+			saved = { ...saved, [key]: { cells: res.cells, virtual: saved[key]?.virtual ?? draft } };
+			if (book !== 0) picked = month;
 			changes = { ...changes, [key]: { ...(changes[key] ?? {}), ...patch } };
 			message = text;
 			toast.success(text);
@@ -206,117 +323,85 @@
 		}
 	}
 
-	async function addPeriod() {
-		if (!manager) return;
-		const y = Number(year);
-		if (!Number.isInteger(y) || y < 2017 || y > 2099) return (message = 'Enter a valid year.');
-		if (isStats) {
-			const c = dates.find((col) => {
-				const p = serialToParts(ws[addr(3, col)].v);
-				return p.y === y - 1 && p.m === 4;
-			});
-			if (c === undefined) return (message = 'Year outside the original OSH template.');
-			page = c;
-			return;
-		}
-		if (book === 0) return;
-		let name;
-		let copy;
-		if (book === 1) {
-			name = `FY${String(y).slice(-2)}`;
-			copy = JSON.parse(JSON.stringify(wb.Sheets[wb.SheetNames[0]]));
-			copy.A1 = { t: 's', v: `BSB - Manpower Summary FY ${y}`, w: `BSB - Manpower Summary FY ${y}` };
-			for (let r = 8; r < 25; r++) {
-				for (let c = 0; c < 7; c++) {
-					const a = addr(r, c);
-					if (r < 20 && c === 0) {
-						const v = monthSerial(y - 1 + Math.floor((3 + r - 8) / 12), ((3 + r - 8) % 12) + 1);
-						copy[a] = { ...(copy[a] ?? {}), t: 'n', v, w: String(v), z: 'mmm-yy' };
-					} else if (copy[a] && !copy[a].f) {
-						delete copy[a];
-					}
-				}
-			}
-		} else {
-			const m = prompt('Reporting month (1–12)', '1');
-			if (!m || !/^([1-9]|1[0-2])$/.test(m)) return;
-			name = `${isAvg ? 'Headcount - ' : 'eTBM_'}${String(y).slice(-2)}${m.padStart(2, '0')}`;
-			copy = aoaToSheet(
-				isAvg
-					? [[], ['Project ID', 'Project Name', 'Project Type', 'Average workers']]
-					: [['Project ID', 'Project Name', 'Project Type', 'Meeting Date', 'No. Contractor Supervisor (OSH-C)', 'No. Contractor Worker (OSH-C)', 'No. Contractor Supervisor (non OSH-C)', 'No. Contractor Worker (non OSH-C)', 'Total']]
-			);
-		}
-		if (names.includes(name)) {
-			sheet = name;
-			page = 0;
-			return (message = 'Existing reporting period opened.');
-		}
-		busy = true;
-		try {
-			const res = await saveCells(book, name, {}, copy);
-			saved = { ...saved, [`${book}|${name}`]: { cells: res.cells, virtual: res.virtual ?? copy } };
-			sheet = name;
-			page = 0;
-			message = 'New reporting period created.';
-		} catch (error) {
-			message = error?.message ?? String(error);
-		} finally {
-			busy = false;
-		}
-	}
-
 	let entry = $state(null);
 	let search = $state('');
 	let typeFilter = $state('');
+	const reader = $derived({ read, lastRow: range.e.r, lastCol: range.e.c });
+	const columns = $derived(isDaily ? dailyColumns(reader) : null);
+	const daily = $derived(isDaily ? new Map(dailyRows(reader).map((x) => [x.row, x])) : new Map());
 	const all = $derived(
 		isAvg || isDaily
 			? Array.from({ length: range.e.r }, (_, i) => i + 1).filter((r) => read(r, 0) && read(r, 1) && String(read(r, 0)) !== 'Project ID')
 			: []
 	);
-	const listRows = $derived(
-		all.filter(
-			(r) =>
-				(!typeFilter || String(read(r, 2)) === typeFilter) &&
-				[0, 1, 2, 3].some((c) => String(c === 3 && !isAvg ? serialToIso(read(r, c)) : display(r, c)).toLowerCase().includes(search.trim().toLowerCase()))
-		)
-	);
-	const start = $derived(Math.min(page * PAGE, Math.max(0, Math.floor((listRows.length - 1) / PAGE) * PAGE)));
-	const entryTotal = $derived(entry ? (isAvg ? Number(entry.vals[3]) || 0 : [4, 5, 6, 7].reduce((s, c) => s + (Number(entry.vals[c]) || 0), 0)) : 0);
+	const typeOf = (r) => normaliseType(read(r, 2)) || String(read(r, 2)).trim();
+	const dateText = (r) => {
+		const serial = daily.get(r)?.serial;
+		return serial ? serialToIso(serial).split('-').reverse().join('-') : '';
+	};
+	const listRows = $derived.by(() => {
+		const query = search.trim().toLowerCase();
+		return all.filter((r) => {
+			if (typeFilter && typeOf(r) !== typeFilter) return false;
+			return [display(r, 0), display(r, 1), typeOf(r), isAvg ? display(r, 3) : (daily.get(r)?.contractor ?? ''), dateText(r)]
+				.some((v) => String(v).toLowerCase().includes(query));
+		});
+	});
 
 	function openEntry(r, copy = false) {
 		if (!manager) return;
-		const vals = Array.from({ length: isAvg ? 4 : 8 }, (_, c) => (r == null ? '' : String(!isAvg && c === 3 ? serialToIso(read(r, c)) : read(r, c))));
-		if (r == null) vals[2] = 'Project';
-		if (copy && !isAvg) vals[3] = '';
+		let vals = ['', '', 'After Sales', ''];
+		if (!isAvg) vals.push('');
+		if (r != null) {
+			const rec = daily.get(r);
+			vals = [String(read(r, 0)), String(read(r, 1)), typeOf(r)];
+			if (isAvg) vals.push(String(read(r, 3)));
+			else vals.push(rec?.contractor ?? '', String(rec?.total ?? ''));
+		}
 		entry = { key, row: copy ? null : r, vals };
 		message = '';
 	}
 	async function commitEntry(remove = false, row = null) {
 		if (!manager) return;
-		const target = remove ? { row, vals: Array.from({ length: isAvg ? 4 : 8 }, () => '') } : entry;
-		if (!target) return;
-		const v = target.vals;
-		const nums = isAvg ? [3] : [4, 5, 6, 7];
+		if (!remove && !entry) return;
+		const v = remove ? [] : entry.vals.map((x) => String(x ?? '').trim());
+		const figure = isAvg ? 3 : 4;
+		const dated = !remove && !isAvg && Boolean(daily.get(entry.row)?.serial);
 		if (
 			!remove &&
-			(!v[0].trim() ||
-				!v[1].trim() ||
-				!v[2] ||
-				(!isAvg && !v[3]) ||
-				nums.some((c) => v[c] === '' || !Number.isFinite(Number(v[c])) || Number(v[c]) < 0 || (!isAvg && !Number.isInteger(Number(v[c])))))
+			(v.some((x, i) => x === '' && !(dated && i === 3)) ||
+				!Number.isFinite(Number(v[figure])) ||
+				Number(v[figure]) < 0 ||
+				(!isAvg && !Number.isInteger(Number(v[figure]))))
 		) {
 			message = 'Complete all fields with valid non-negative figures.';
 			return toast.error(message);
 		}
-		const r = target.row ?? Math.max(isAvg ? 2 : 1, range.e.r + 1);
+		const target = remove ? row : entry.row;
+		const r = target ?? Math.max(isAvg ? 2 : 1, range.e.r + 1);
 		const patch = {};
-		v.forEach((x, c) => {
+		const set = (c, value) => {
 			const a = addr(r, c);
-			if (!ws[a]?.f) patch[a] = remove ? '' : !isAvg && c === 3 ? isoToSerial(x) : String(x).trim();
-		});
-		if (!isAvg && !ws[addr(r, 8)]?.f) patch[addr(r, 8)] = remove ? '' : String(nums.reduce((s, c) => s + Number(v[c]), 0));
-		if (await persist(remove ? 'Record removed.' : 'Record submitted successfully.', patch)) entry = null;
+			if (!ws[a]?.f) patch[a] = value;
+		};
+		if (isAvg) {
+			for (let c = 0; c < 4; c++) set(c, remove ? '' : v[c]);
+		} else {
+			const { contractor, total } = columns;
+			if (remove) {
+				for (let c = 0; c < Math.max(contractor, total) + 1; c++) set(c, '');
+			} else {
+				for (let c = 0; c < 3; c++) set(c, v[c]);
+				set(contractor, v[3]);
+				if (!read(0, contractor)) patch[addr(0, contractor)] = "Contractor's Name";
+			}
+			patch[addr(r, total)] = remove ? '' : String(Number(v[4]));
+		}
+		if (await persist(remove ? 'Record removed.' : 'Record submitted successfully.', patch)) {
+			entry = null;
+			const position = listRows.indexOf(r);
+			if (!remove && position >= 0) recPage = Math.floor(position / PAGE_SIZE) + 1;
+		}
 	}
 
 	const regCols = $derived(isRegister ? Array.from({ length: range.e.c }, (_, i) => i + 1).filter((c) => read(4, c)) : []);
@@ -331,20 +416,25 @@
 		let metric = '';
 		if (isSummary && idx != null) {
 			metric = 'Workers by project type';
-			bars = ['Special Project', 'After Sales', 'Project'].map((l, i) => ({ l, v: n(idx, 1 + i * 2) + n(idx, 2 + i * 2) }));
+			bars = SUMMARY_TYPES.map((l, i) => ({ l, v: localWorkers(idx, i) + n(idx, 2 + i * 2) }));
 		} else if (isStats && idx != null) {
 			metric = 'Reported workers by category';
 			bars = [4, 26, 48].map((g) => ({ l: String(sr(g, 1)), v: n(g + 1, idx) }));
-		} else if (isAvg || isDaily) {
-			metric = isAvg ? 'Average workers by project' : 'Average daily recorded workers by project';
+		} else if (isDaily) {
+			metric = 'Average workers by project';
+			bars = projectAverages(dailyRows(reader))
+				.filter((x) => x.workers > 0)
+				.map((x) => ({ l: x.name, v: x.workers }))
+				.sort((a, b) => b.v - a.v);
+		} else if (isAvg) {
+			metric = 'Average workers by project';
 			const m = {};
 			for (let r = 1; r <= range.e.r; r++) {
 				const id = sr(r, 0);
 				const name = sr(r, 1);
 				if (!id || !name || id === 'Project ID') continue;
-				const v = isAvg ? n(r, 3) : [4, 5, 6, 7].reduce((a, c) => a + n(r, c), 0);
 				m[id] ??= { l: String(name), sum: 0, count: 0 };
-				m[id].sum += v;
+				m[id].sum += n(r, 3);
 				m[id].count++;
 			}
 			bars = Object.values(m)
@@ -359,14 +449,33 @@
 		return { metric, bars, max: Math.max(1, ...bars.map((x) => x.v)) };
 	});
 
+	function withLocalWorkers(source) {
+		const out = { ...source };
+		for (const name of names) {
+			const target = virtual[name] ?? wb.Sheets[name];
+			const cells = { ...(source[`1|${name}`] ?? {}) };
+			const value = (r, c) => (has(cells, addr(r, c)) ? cells[addr(r, c)] : (target[addr(r, c)]?.v ?? ''));
+			for (let r = 8; r < (virtual[name] ? 20 : 25); r++) {
+				const data = workers[serialMonth(value(r, 0))];
+				if (!data) continue;
+				SUMMARY_TYPES.forEach((type, i) => (cells[addr(r, 1 + i * 2)] = String(data[type].total)));
+				const sum = String(SUMMARY_TYPES.reduce((s, type) => s + data[type].total, 0));
+				if (target[addr(r, 9)] && !target[addr(r, 9)].f) cells[addr(r, 9)] = sum;
+			}
+			out[`1|${name}`] = cells;
+		}
+		return out;
+	}
+
 	async function runExport() {
 		busy = true;
 		try {
-			if (virtual[sn]) await exportVirtual(sn, ws, changes[key]);
+			const all = isSummary ? withLocalWorkers(changes) : changes;
+			if (virtual[sn]) await exportVirtual(sn, ws, all[key]);
 			else
 				await exportBook(
 					book,
-					Object.fromEntries(Object.entries(changes).map(([k, cells]) => [k, { cells }]))
+					Object.fromEntries(Object.entries(all).map(([k, cells]) => [k, { cells }]))
 				);
 		} catch (error) {
 			toast.error(`Export failed: ${error?.message ?? error}`);
@@ -394,15 +503,13 @@
 	{/if}
 {/snippet}
 
-{#snippet entryControl(label, c, type = 'text')}
+{#snippet entryControl(label, c, type = 'text', required = true)}
 	<label class="hse-field">
-		<span class="req">{label}</span>
+		<span class:req={required}>{label}</span>
 		{#if type === 'select'}
 			<select value={entry.vals[c]} onchange={(e) => (entry.vals[c] = e.currentTarget.value)}>
-				{#each [...new Set([...TYPES, entry.vals[c]])].filter(Boolean) as x (x)}<option value={x}>{x}</option>{/each}
+				{#each [...new Set([...WORKER_TYPES, entry.vals[c]])].filter(Boolean) as x (x)}<option value={x}>{x}</option>{/each}
 			</select>
-		{:else if type === 'date'}
-			<DateInput bind:value={entry.vals[c]} required />
 		{:else}
 			<input
 				{type}
@@ -416,13 +523,13 @@
 {/snippet}
 
 <div class="hse-page hc">
-	<section class="hse-card">
+	<section class="hse-card head-card">
 		<div class="title-row">
 			<div>
 				<h2 class="hse-card-title"><UsersRound size={18} /> Headcounts</h2>
 				<p class="hse-hint">Workforce reporting & OSH statistics</p>
 			</div>
-			<button type="button" class="hse-btn green" onclick={runExport} disabled={busy || groupOpen || !wb}><Download size={16} /> Excel</button>
+			<button type="button" class="hse-btn green" onclick={runExport} disabled={busy || groupOpen || !wb || Boolean(target.draft)}><Download size={16} /> Excel</button>
 		</div>
 
 		{#if loadError}<p class="hse-notice danger">{loadError}</p>{/if}
@@ -439,19 +546,31 @@
 					{#each book === 0 ? [[0, 'OSH Stat & Accident']] : [[1, 'Contractor Headcount Summary'], [2, 'Average Workers by Project']] as [v, l] (v)}<option value={v}>{l}</option>{/each}
 				</select>
 			</label>
-			<label class="hse-field"><span>Worksheet / Reporting Period</span>
-				<select value={sn} disabled={groupOpen} onchange={(e) => { sheet = e.currentTarget.value; page = 0; entry = null; }}>
-					{#each names as name (name)}<option value={name}>{name}</option>{/each}
-				</select>
-			</label>
+			{#if book === 0}
+				<label class="hse-field"><span>Worksheet</span>
+					<select value={sn} disabled={groupOpen} onchange={(e) => { sheet = e.currentTarget.value; page = 0; entry = null; }}>
+						{#each names as name (name)}<option value={name}>{name}</option>{/each}
+					</select>
+				</label>
+			{/if}
 		</div>
 
-		{#if manager && (isStats || book !== 0)}
-			<div class="tools">
-				<input class="hse-input year" type="number" min="2017" max="2099" bind:value={year} aria-label="Reporting year" />
-				<button type="button" class="hse-btn ghost sm" onclick={addPeriod} disabled={groupOpen || busy}>
-					<Plus size={14} /> {isStats ? 'Open financial year' : book === 1 ? 'Add financial year' : 'Add reporting month'}
-				</button>
+		{#if ready && wb && (isStats || book !== 0)}
+			<div class="period">
+				<div class="hse-field picker">
+					<span>Reporting Month</span>
+					<MonthPicker value={month} {marked} min={bounds.min} max={bounds.max} disabled={groupOpen || busy} onchange={pickMonth} />
+				</div>
+				{#if isStats && manager && !groupOpen && idx != null}
+					<button type="button" class="hse-btn navy add" onclick={beginGroup}><Plus size={14} /> Add / Edit Monthly Data</button>
+				{/if}
+				{#if views.length > 1}
+					<div class="views" role="group" aria-label="Worksheet">
+						{#each views as option (option.name)}
+							<button type="button" class:active={option.name === sn} aria-pressed={option.name === sn} onclick={() => { view = option.name; recPage = 1; entry = null; }}>{option.label}</button>
+						{/each}
+					</div>
+				{/if}
 			</div>
 		{/if}
 		{#if message}<p class="hse-notice" role="status">{message}</p>{/if}
@@ -460,17 +579,6 @@
 	{#if !ready || !wb}
 		<p class="hse-hint">Loading workbook…</p>
 	{:else if isStats}
-		<section class="hse-card">
-			<h3 class="hse-card-title">Reporting Details</h3>
-			<label class="hse-field month"><span>Reporting Month</span>
-				<select value={idx} disabled={groupOpen} onchange={(e) => (page = Number(e.currentTarget.value))}>
-					{#each dates as c (c)}<option value={c}>{monthLabel(c)}</option>{/each}
-				</select>
-			</label>
-			{#if manager && !groupOpen}
-				<button type="button" class="hse-btn navy add" onclick={beginGroup}><Plus size={14} /> Add / Edit Monthly Data</button>
-			{/if}
-		</section>
 		{#if groupOpen && manager}
 			<form class="hse-card accent" onsubmit={(e) => { e.preventDefault(); submitGroup(); }}>
 				{#each [4, 26, 48] as g (g)}
@@ -488,44 +596,59 @@
 					<button class="hse-btn navy" disabled={busy}>{busy ? 'Submitting…' : 'Submit Data'}</button>
 				</div>
 			</form>
-		{:else}
-			<section class="hse-card">
-				<h3 class="hse-card-title">Monthly Report — {monthLabel(idx)}</h3>
-				<div class="hse-table-wrap">
-					<table class="hse-table stats">
-						<thead><tr><th>Description</th>{#each [4, 26, 48] as g (g)}<th>{String(display(g, 1))}</th>{/each}</tr></thead>
-						<tbody>
-							{#each Array.from({ length: 20 }, (_, i) => 4 + i + 1).filter((r) => read(r, 1)) as r (r)}
-								<tr><td>{String(read(r, 1))}</td>{#each [4, 26, 48] as g (g)}<td class="num">{String(display(g + r - 4, idx))}</td>{/each}</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
-			</section>
 		{/if}
+		<section class="hse-card">
+			<h3 class="hse-card-title">Monthly Average Workers — {monthText}</h3>
+			<div class="type-cards">
+				{#each WORKER_TYPES as type (type)}
+					{@const group = monthData?.[type]}
+					<article class="type-card">
+						<h4>{type}</h4>
+						<b class="type-average">{group?.average ?? 0}</b>
+						<span class="type-caption">Average Workers per Project</span>
+						<div class="type-totals">
+							<span><small>Total Workers</small><b>{group?.total ?? 0}</b></span>
+							<span><small>Projects</small><b>{group?.projects.length ?? 0}</b></span>
+						</div>
+						{#if group?.projects.length}
+							<ul class="type-list">
+								{#each group.projects as project (project.id)}
+									<li>
+										<span><b data-no-translate>{project.id}</b><small data-no-translate>{project.name}</small></span>
+										<b>{project.workers}</b>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="hse-empty">No records.</p>
+						{/if}
+					</article>
+				{/each}
+			</div>
+		</section>
 	{:else if isSummary}
 		<section class="hse-card">
-			<label class="hse-field month"><span>Reporting Month</span>
-				<select value={idx} onchange={(e) => (page = Number(e.currentTarget.value))}>
-					{#each dates as r (r)}<option value={r}>{monthLabel(r)}</option>{/each}
-				</select>
-			</label>
 			{#if idx != null}
-				{@const total = (c) => [0, 1, 2].reduce((s, i) => s + (Number(read(idx, c + i * 2)) || 0), 0)}
+				{@const sum = (value) => [0, 1, 2].reduce((s, i) => s + value(idx, i), 0)}
 				<div class="summary">
 					<div class="sum-head" aria-hidden="true"><span>Project Type</span><span>Local Workers</span><span>International Workers</span><span>Total</span></div>
-					{#each ['Special Project', 'After Sales', 'Project'] as x, i (x)}
+					{#each SUMMARY_TYPES as x, i (x)}
 						<div class="sum-row">
 							<b>{x}</b>
-							<label><small>Local</small>{@render cellInput(idx, 1 + i * 2, true, `${x} local workers`)}</label>
+							<span><small>Local</small><span class="formula">{localWorkers(idx, i)}</span></span>
 							<label><small>International</small>{@render cellInput(idx, 2 + i * 2, true, `${x} international workers`)}</label>
-							<span class="tot"><small>Total</small>{(Number(read(idx, 1 + i * 2)) || 0) + (Number(read(idx, 2 + i * 2)) || 0)}</span>
+							<span class="tot"><small>Total</small>{localWorkers(idx, i) + intlWorkers(idx, i)}</span>
 						</div>
 					{/each}
 					<div class="sum-row total">
-						<b>Total</b><span><small>Local</small>{total(1)}</span><span><small>International</small>{total(2)}</span><span class="tot"><small>Total</small>{total(1) + total(2)}</span>
+						<b>Total</b><span><small>Local</small>{sum(localWorkers)}</span><span><small>International</small>{sum(intlWorkers)}</span><span class="tot"><small>Total</small>{sum(localWorkers) + sum(intlWorkers)}</span>
 					</div>
 				</div>
+				<p class="hse-hint">
+					{workers[serialMonth(read(idx, 0))]
+						? 'Local workers are taken from the Group Headcount total workers for this month.'
+						: 'No Group Headcount records for this month. Local workers show the workbook figure.'}
+				</p>
 				{#if manager}
 					<div class="footer">
 						<span class="hse-hint">Review your entries before submitting.</span>
@@ -549,7 +672,6 @@
 						{@render entryControl('Project ID', 0)}
 						{@render entryControl('Project Name', 1)}
 						{@render entryControl('Project Type', 2, 'select')}
-						{#if !isAvg}{@render entryControl('Meeting Date', 3, 'date')}{/if}
 					</div>
 				</section>
 				<section class="group">
@@ -558,10 +680,10 @@
 						{#if isAvg}
 							{@render entryControl('Average Workers', 3, 'number')}
 						{:else}
-							{#each ['Supervisor (OSH-C)', 'Worker (OSH-C)', 'Supervisor (Non OSH-C)', 'Worker (Non OSH-C)'] as l, i (l)}{@render entryControl(l, i + 4, 'number')}{/each}
+							{@render entryControl("Contractor's Name", 3, 'text', !daily.get(entry.row)?.serial)}
+							{@render entryControl('Total Manpower', 4, 'number')}
 						{/if}
 					</div>
-					<p class="entry-total">{isAvg ? 'Average Workers' : 'Total Manpower'} <b>{entryTotal}</b></p>
 				</section>
 				<div class="footer">
 					<button type="button" class="hse-btn ghost" onclick={() => (entry = null)} disabled={busy}>Cancel</button>
@@ -572,24 +694,23 @@
 		<section class="hse-card">
 			<h3 class="hse-card-title">Submitted Records</h3>
 			<div class="filters two">
-				<span class="icon-input"><Search size={15} /><input class="hse-input" placeholder="Search project or date" bind:value={search} oninput={() => (page = 0)} /></span>
-				<select class="hse-input" bind:value={typeFilter} onchange={() => (page = 0)}>
+				<span class="icon-input"><Search size={15} /><input class="hse-input" placeholder={isAvg ? 'Search project' : 'Search project or contractor'} bind:value={search} oninput={() => (recPage = 1)} /></span>
+				<select class="hse-input" bind:value={typeFilter} onchange={() => (recPage = 1)}>
 					<option value="">All project types</option>
-					{#each [...new Set(all.map((r) => String(read(r, 2))))].filter(Boolean) as v (v)}<option value={v}>{v}</option>{/each}
+					{#each [...new Set(all.map(typeOf))].filter(Boolean) as v (v)}<option value={v}>{v}</option>{/each}
 				</select>
 			</div>
 			<div class="recs">
-				{#each listRows.slice(start, start + PAGE) as r (r)}
+				{#each pageSlice(listRows, recPage, PAGE_SIZE) as r (r)}
 					<article class="rec">
 						<div class="rec-head">
-							<div><strong data-no-translate>{String(read(r, 1))}</strong><small data-no-translate>{String(read(r, 0))} · {String(read(r, 2))}{isAvg ? '' : ` · ${serialToIso(read(r, 3)) ? serialToIso(read(r, 3)).split('-').reverse().join('-') : String(display(r, 3))}`}</small></div>
-							<b class="big">{isAvg ? String(read(r, 3)) : [4, 5, 6, 7].reduce((s, c) => s + (Number(read(r, c)) || 0), 0)}</b>
-						</div>
-						{#if !isAvg}
-							<div class="rec-grid">
-								{#each ['Supervisor (OSH-C)', 'Worker (OSH-C)', 'Supervisor (Non OSH-C)', 'Worker (Non OSH-C)'] as l, i (l)}<span><small>{l}</small>{String(read(r, i + 4))}</span>{/each}
+							<div>
+								<strong data-no-translate>{String(read(r, 1))}</strong>
+								<small data-no-translate>{String(read(r, 0))} · {typeOf(r)}{!isAvg && dateText(r) ? ` · ${dateText(r)}` : ''}</small>
+								{#if daily.get(r)?.contractor}<small data-no-translate>{daily.get(r).contractor}</small>{/if}
 							</div>
-						{/if}
+							<b class="big">{isAvg ? String(read(r, 3)) : (daily.get(r)?.total ?? 0)}</b>
+						</div>
 						{#if manager}
 							<div class="rec-actions">
 								<button type="button" class="hse-btn ghost sm" onclick={() => openEntry(r)}><Pencil size={14} /> Edit</button>
@@ -601,11 +722,7 @@
 					<p class="hse-empty">No records.</p>
 				{/each}
 			</div>
-			<div class="pager">
-				<button type="button" class="hse-btn ghost sm" onclick={() => (page = Math.max(0, page - 1))} disabled={start === 0}>Previous records</button>
-				<span>{listRows.length} records</span>
-				<button type="button" class="hse-btn ghost sm" onclick={() => (page = page + 1)} disabled={start + PAGE >= listRows.length}>Next records</button>
-			</div>
+			<Pagination bind:page={recPage} totalItems={listRows.length} pageSize={PAGE_SIZE} />
 		</section>
 	{:else}
 		<section class="hse-card">
@@ -644,7 +761,7 @@
 		</section>
 	{/if}
 
-	{#if statsBars && wb}
+	{#if statsBars && wb && ready}
 		<section class="hse-card stats-card">
 			<h3 class="hse-card-title">Headcount Statistics</h3>
 			<p class="hse-hint">Saved / submitted records · {statsBars.metric}</p>
@@ -669,6 +786,11 @@
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
+	}
+
+	.head-card {
+		position: relative;
+		z-index: 20;
 	}
 
 	.title-row {
@@ -703,16 +825,50 @@
 		margin-top: 10px;
 	}
 
-	.year {
-		width: 110px;
+	.period {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 10px 12px;
+		margin-top: 12px;
 	}
 
-	.month {
+	.picker {
+		width: 100%;
 		max-width: 320px;
+		margin: 0;
 	}
 
 	.add {
-		margin-top: 10px;
+		min-height: 40px;
+	}
+
+	.views {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		margin-left: auto;
+		padding: 4px;
+		border: 1px solid var(--line);
+		border-radius: var(--r-md);
+		background: var(--surface-alt);
+	}
+
+	.views button {
+		min-height: 30px;
+		padding: 0 12px;
+		border: 0;
+		border-radius: 8px;
+		background: transparent;
+		color: var(--ink);
+		font-size: 13px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.views button.active {
+		background: var(--fill);
+		color: #ffffff;
 	}
 
 	.group {
@@ -754,22 +910,82 @@
 		margin-right: auto;
 	}
 
-	.stats {
-		min-width: 560px;
+	.type-cards {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		align-items: start;
+		gap: 12px;
 	}
 
-	.stats td:first-child {
-		min-width: 170px;
+	.type-card {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		padding: 14px;
+		border: 1px solid var(--line-soft);
+		border-top: 4px solid var(--table-head);
+		border-radius: 12px;
 	}
 
-	.stats td {
-		padding: 8px 10px;
-		border-bottom: 1px solid var(--line-soft);
+	.type-card h4 {
+		margin: 0 0 8px;
+		color: var(--heading);
 	}
 
-	.stats .num {
-		text-align: right;
+	.type-average {
+		color: var(--heading);
+		font-size: 34px;
+		line-height: 1.1;
 		font-variant-numeric: tabular-nums;
+	}
+
+	.type-caption,
+	.type-totals small,
+	.type-list small {
+		color: var(--muted);
+		font-size: 12px;
+	}
+
+	.type-totals {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+		margin-top: 10px;
+		padding: 10px;
+		border-radius: 10px;
+		background: var(--surface-alt);
+	}
+
+	.type-totals span {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.type-list {
+		margin: 8px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.type-list li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding: 8px 2px;
+		border-bottom: 1px solid var(--line-soft);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.type-list li:last-child {
+		border-bottom: 0;
+	}
+
+	.type-list li > span {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.summary {
@@ -817,21 +1033,6 @@
 		color: var(--heading);
 		font-weight: 800;
 		font-variant-numeric: tabular-nums;
-	}
-
-	.entry-total {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		margin: 12px 0 0;
-		padding: 12px;
-		border-radius: 10px;
-		background: var(--surface-alt);
-		color: var(--heading);
-	}
-
-	.entry-total b {
-		font-size: 22px;
 	}
 
 	.icon-input {
@@ -922,16 +1123,6 @@
 		gap: 8px;
 	}
 
-	.pager {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		margin-top: 10px;
-		color: var(--muted);
-		font-size: 13px;
-	}
-
 	.form {
 		margin: 12px 0 18px;
 	}
@@ -969,14 +1160,35 @@
 		background: #34836d;
 	}
 
+	@media (max-width: 900px) {
+		.type-cards {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+
 	@media (max-width: 640px) {
 		.filters,
 		.filters.two {
 			grid-template-columns: minmax(0, 1fr);
 		}
 
-		.month {
+		.picker {
 			max-width: none;
+		}
+
+		.picker :global(.month-picker) {
+			max-width: none;
+		}
+
+		.add,
+		.views {
+			width: 100%;
+			justify-content: center;
+			margin-left: 0;
+		}
+
+		.views button {
+			flex: 1;
 		}
 
 		.sum-head {

@@ -1,6 +1,23 @@
 // English → Bahasa Melayu dictionary.
 // Keys are matched case-insensitively against whole text nodes, placeholders, titles and aria-labels.
 export default {
+	"Workbook Summary": "Ringkasan Buku Kerja",
+	"This Month": "Bulan Ini",
+	"Has records": "Ada rekod",
+	"Worksheet": "Lembaran Kerja",
+	"Choose month": "Pilih bulan",
+	"Previous month": "Bulan sebelumnya",
+	"Next month": "Bulan seterusnya",
+	"Previous year": "Tahun sebelumnya",
+	"Next year": "Tahun seterusnya",
+	"Monthly Average Workers": "Purata Pekerja Bulanan",
+	"Average Workers per Project": "Purata Pekerja Setiap Projek",
+	"Total Workers": "Jumlah Pekerja",
+	"Contractor's Name": "Nama Kontraktor",
+	"Total Manpower": "Jumlah Tenaga Kerja",
+	"Search project or contractor": "Cari projek atau kontraktor",
+	"Local workers are taken from the Group Headcount total workers for this month.": "Pekerja tempatan diambil daripada jumlah pekerja Bilangan Pekerja Kumpulan bagi bulan ini.",
+	"No Group Headcount records for this month. Local workers show the workbook figure.": "Tiada rekod Bilangan Pekerja Kumpulan bagi bulan ini. Pekerja tempatan memaparkan angka daripada buku kerja.",
 	"Role": "Peranan",
 	"Meeting Date": "Tarikh Taklimat",
 	"Meeting Time": "Masa Taklimat",

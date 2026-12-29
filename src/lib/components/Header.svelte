@@ -5,7 +5,7 @@
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import { getSupabase } from '$lib/supabase';
-	import { sheProfile, clearSheProfile, setViewAs, DEVELOPER, VIEW_AS_ROLES } from '$lib/she/context';
+	import { sheProfile, clearSheProfile, setViewAs, VIEW_AS_ROLES } from '$lib/she/context';
 	import { clearRecords } from '$lib/she/data';
 	import { toast } from '$lib/stores/toast';
 	import { language } from '$lib/i18n';
@@ -75,12 +75,12 @@
 	</a>
 
 	<div class="right">
-		{#if $sheProfile?.isDeveloper}
+		{#if $sheProfile?.canViewAs}
 			<label class="view-as" class:active={$sheProfile.viewAs}>
 				<span>View As</span>
 				<select value={$sheProfile.viewAs} onchange={(e) => setViewAs(e.currentTarget.value)} aria-label="View As">
-					<option value="">{DEVELOPER}</option>
-					{#each VIEW_AS_ROLES as role (role)}<option value={role}>{role}</option>{/each}
+					<option value="">{$sheProfile.ownRole}</option>
+					{#each VIEW_AS_ROLES.filter((r) => r !== $sheProfile.ownRole) as role (role)}<option value={role}>{role}</option>{/each}
 				</select>
 			</label>
 		{/if}
@@ -266,7 +266,7 @@
 		place-items: center;
 		flex-shrink: 0;
 		width: 94px;
-		height: 66px;
+		height: 94px;
 		overflow: hidden;
 		border-radius: 12px;
 		background: #ffffff;
@@ -410,8 +410,13 @@
 	}
 
 	@media (max-width: 1023px) {
-		.view-as span {
+		.view-as span,
+		.signout span {
 			display: none;
+		}
+
+		.signout {
+			padding: 0 11px;
 		}
 
 		.menu-btn {
@@ -440,13 +445,13 @@
 		}
 
 		.logo-tile {
-			width: 72px;
-			height: 56px;
+			width: 58px;
+			height: 58px;
 			border-radius: 10px;
 		}
 
 		.logo-tile img {
-			width: 66px;
+			width: 54px;
 		}
 
 		.brand-text {
@@ -515,23 +520,23 @@
 
 	@media (max-width: 380px) {
 		.logo-tile {
-			width: 62px;
+			width: 50px;
 			height: 50px;
 		}
 
 		.logo-tile img {
-			width: 58px;
+			width: 46px;
 		}
 	}
 
 	@media (max-width: 340px) {
 		.logo-tile {
-			width: 50px;
-			height: 42px;
+			width: 44px;
+			height: 44px;
 		}
 
 		.logo-tile img {
-			width: 48px;
+			width: 40px;
 		}
 	}
 

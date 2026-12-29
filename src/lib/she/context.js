@@ -163,10 +163,12 @@ export async function loadSheProfile(user) {
 
 	const row = data ?? {};
 	const isDeveloper = roleOf(row) === DEVELOPER;
-	const viewAs = isDeveloper ? savedViewAs() : '';
-	const flags = viewAs
-		? roleFlags(viewAs, false)
-		: roleFlags(isDeveloper ? 'SHE Admin' : roleOf(row), hasAdminDepartment(row.department));
+	const own = roleFlags(isDeveloper ? 'SHE Admin' : roleOf(row), hasAdminDepartment(row.department));
+	const canViewAs = isDeveloper || own.isAdmin;
+	const ownRole = isDeveloper ? DEVELOPER : own.isAdministration ? 'Administration' : 'SHE Admin';
+	const saved = canViewAs ? savedViewAs() : '';
+	const viewAs = saved === ownRole ? '' : saved;
+	const flags = viewAs ? roleFlags(viewAs, false) : own;
 	const profile = {
 		id: user.id,
 		email: row.email ?? user.email ?? '',
@@ -176,6 +178,8 @@ export async function loadSheProfile(user) {
 		position: row.position ?? '',
 		...flags,
 		isDeveloper,
+		canViewAs,
+		ownRole,
 		viewAs,
 		sites: Array.isArray(row.hse_sites) ? row.hse_sites : [],
 		areas: Array.isArray(row.hse_areas) ? row.hse_areas : []

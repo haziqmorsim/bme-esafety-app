@@ -236,6 +236,7 @@ export async function exportBook(book, saved) {
     const w = parseXml(await zip.file(wbPath).async('string'));
     const ns = w.documentElement.namespaceURI;
     const serialize = (x) => new XMLSerializer().serializeToString(x);
+    let replacedFormula = false;
     for (const { name, node, path } of await sheetPaths(zip)) {
         if (book === 0 && name.toLowerCase() === 'guidelines') {
             node.remove();
@@ -260,7 +261,17 @@ export async function exportBook(book, saved) {
                 cell.setAttribute('r', addr);
                 row.insertBefore(cell, Array.from(row.children).find((c) => c.getAttribute('r') && decodeCell(c.getAttribute('r')).c > pos.c) || null);
             }
-            if (tags(cell, 'f').length) continue;
+            const formula = tags(cell, 'f')[0];
+            if (formula) {
+                if (book !== 2) continue;
+                if (formula.getAttribute('t') === 'shared' && formula.hasAttribute('ref')) {
+                    const si = formula.getAttribute('si');
+                    for (const other of tags(doc, 'f')) {
+                        if (other !== formula && other.getAttribute('t') === 'shared' && other.getAttribute('si') === si) other.remove();
+                    }
+                }
+                replacedFormula = true;
+            }
             while (cell.firstChild) cell.removeChild(cell.firstChild);
             cell.removeAttribute('t');
             const text = String(val ?? '');
@@ -290,6 +301,13 @@ export async function exportBook(book, saved) {
             dim.setAttribute('ref', encodeRange(rr));
         }
         zip.file(path, serialize(doc));
+    }
+    if (replacedFormula && zip.file('xl/calcChain.xml')) {
+        zip.remove('xl/calcChain.xml');
+        for (const file of ['[Content_Types].xml', 'xl/_rels/workbook.xml.rels']) {
+            const xml = await zip.file(file).async('string');
+            zip.file(file, xml.replace(/<(Override|Relationship)\b[^>]*calcChain[^>]*\/>/g, ''));
+        }
     }
     let calc = tags(w, 'calcPr')[0];
     if (!calc) {
