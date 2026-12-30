@@ -450,10 +450,10 @@
 				onclick={addRoute}
 				disabled={draft.site_allowance_routes.length >= MAX_ROUTES}
 			>
-				<Plus size={16} /><span>Add route</span>
+				<Plus size={16} /><span>Add Route</span>
 			</button>
 			<button type="button" class="button-inverted" onclick={restoreDefaultRoutes}>
-				<RotateCcw size={16} /><span>Restore default rates</span>
+				<RotateCcw size={16} /><span>Restore Default Rates</span>
 			</button>
 		</div>
 	</section>
@@ -508,8 +508,8 @@
 		margin: 0;
 		padding-bottom: 12px;
 		border-bottom: 1px solid var(--line-soft);
-		font-size: 18px;
-		font-weight: 600;
+		font-size: 16px;
+		font-weight: 700;
 		letter-spacing: -0.01em;
 	}
 
@@ -594,6 +594,12 @@
 
 	.mini input {
 		width: 130px;
+	}
+
+	@media (max-width: 767px) {
+		.mini input[type='time'] {
+			width: 150px;
+		}
 	}
 
 	.check {
@@ -760,6 +766,30 @@
 		margin: 0;
 	}
 
+	@media (max-width: 767px) {
+		.card-title {
+			font-size: 15px;
+		}
+
+		.save-bar {
+			bottom: calc(var(--mnav-h, 0px) + env(safe-area-inset-bottom, 0px));
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 8px;
+			padding: 10px 0;
+		}
+
+		.save-bar .save-status {
+			grid-column: 1 / -1;
+		}
+
+		.save-bar button {
+			width: 100%;
+			margin: 0;
+			padding: 0 8px;
+		}
+	}
+
 	@media (max-width: 720px) {
 		.route-row {
 			grid-template-columns: minmax(0, 1fr) auto;
@@ -785,10 +815,6 @@
 
 		.route-preview {
 			grid-column: 1 / -1;
-		}
-
-		.save-status {
-			flex-basis: 100%;
 		}
 	}
 </style>

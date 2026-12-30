@@ -405,7 +405,7 @@
 					<h4>AESP Workers</h4>
 					<div class="docs">
 						{#each r.aespWorkers as w (w.id)}
-							<span>{w.name}{#if w.certificate?.path} · <button type="button" class="hse-link-btn" onclick={() => openDoc(w.certificate)}>certificate</button>{/if}</span>
+							<span>{w.name}{#if w.certificate?.path} · <button type="button" class="hse-link-btn" onclick={() => openDoc(w.certificate)}>Certificate</button>{/if}</span>
 						{/each}
 					</div>
 				</section>
@@ -455,7 +455,7 @@
 							<div class="lift-head">
 								<b>Lifting Documents — Review</b>
 								<button type="button" class="hse-btn ghost sm" onclick={() => { correcting = !correcting; signature = ''; }}>
-									{#if correcting}<Lock size={14} /> Finish corrections{:else}<Pencil size={14} /> Edit lifting details{/if}
+									{#if correcting}<Lock size={14} /> Finish Corrections{:else}<Pencil size={14} /> Edit Lifting Details{/if}
 								</button>
 							</div>
 							<label class="hse-field">

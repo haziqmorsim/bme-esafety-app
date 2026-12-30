@@ -154,13 +154,13 @@
 
 	input {
 		width: 100%;
-		min-height: 42px;
-		padding: 10px 34px 10px 34px;
+		min-height: 40px;
+		padding: 8px 34px 8px 34px;
 		border: 1px solid #cbdbe5;
 		border-radius: 9px;
 		background: #ffffff;
 		color: #143b5a;
-		font-size: 13.5px;
+		font-size: 14px;
 		font-weight: 600;
 		text-overflow: ellipsis;
 		box-sizing: border-box;
@@ -221,6 +221,11 @@
 	@media (max-width: 767px) {
 		.picker {
 			width: 100%;
+		}
+
+		input {
+			min-height: 44px;
+			font-size: 16px;
 		}
 	}
 </style>

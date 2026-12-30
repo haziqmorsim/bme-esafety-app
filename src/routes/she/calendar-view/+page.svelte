@@ -673,7 +673,7 @@
 </script>
 
 <div class="hse-page">
-<div class="project-box">
+<div class="hse-card calendar-card">
 	<p>
 		Note: A Working Day needs a Tool Box Meeting and a Housekeeping Inspection submission. The Weekly PPE
 		Checklist (submitted on Friday or Saturday) is shown and counted on the Monday of its week.
@@ -684,7 +684,7 @@
 			<div>
 				<p class="filter-label">User</p>
 				<div class="user-select-row">
-					<select bind:value={selectedUserId} class="user-select">
+					<select bind:value={selectedUserId} class="hse-input user-select">
 						{#if users.length === 0}
 							<option value={selectedUserId}>{usersLoading ? '' : 'No users found'}</option>
 						{/if}
@@ -787,68 +787,74 @@
 	{#if isAdmin}
 		<div class="action-buttons">
 			<button
-				class="action-button bg-teal"
-				aria-label="Mails"
+				type="button"
+				class="hse-btn"
 				title="Send OT Claim Report to All Users' E-mails"
 				disabled={!!reportBusy}
 				onclick={() => runReportAction('staff', 'all')}
 			>
-				{#if reportBusy === 'staff-all'}<span class="busy-dot"></span>{:else}<Mails />{/if}
+				{#if reportBusy === 'staff-all'}<span class="busy-dot"></span>{:else}<Mails size={16} />{/if}
+				<span>E-mail All Users</span>
 			</button>
 			<button
-				class="action-button bg-navy"
-				aria-label="Files"
+				type="button"
+				class="hse-btn navy"
 				title="Send All OT Claim Reports to My E-mail"
 				disabled={!!reportBusy}
 				onclick={() => runReportAction('me', 'all')}
 			>
-				{#if reportBusy === 'me-all'}<span class="busy-dot"></span>{:else}<Files />{/if}
+				{#if reportBusy === 'me-all'}<span class="busy-dot"></span>{:else}<Files size={16} />{/if}
+				<span>E-mail All to Me</span>
 			</button>
 			<button
-				class="action-button bg-green"
-				aria-label="Download"
+				type="button"
+				class="hse-btn green"
 				title="Download All Users' Working Day Records in Excel"
 				disabled={!!reportBusy}
 				onclick={() => runReportAction('download', 'all')}
 			>
-				{#if reportBusy === 'download-all'}<span class="busy-dot"></span>{:else}<Download />{/if}
+				{#if reportBusy === 'download-all'}<span class="busy-dot"></span>{:else}<Download size={16} />{/if}
+				<span>Excel (All Users)</span>
 			</button>
 			<button
-				class="action-button bg-teal"
-				aria-label="Mail"
+				type="button"
+				class="hse-btn"
 				title="Send OT Claim Report to This User's E-mail"
 				disabled={!!reportBusy}
 				onclick={() => runReportAction('staff', 'one')}
 			>
-				{#if reportBusy === 'staff-one'}<span class="busy-dot"></span>{:else}<Mail />{/if}
+				{#if reportBusy === 'staff-one'}<span class="busy-dot"></span>{:else}<Mail size={16} />{/if}
+				<span>E-mail This User</span>
 			</button>
 			<button
-				class="action-button bg-navy"
-				aria-label="File"
+				type="button"
+				class="hse-btn navy"
 				title="Send This User's OT Claim Report to My E-mail"
 				disabled={!!reportBusy}
 				onclick={() => runReportAction('me', 'one')}
 			>
-				{#if reportBusy === 'me-one'}<span class="busy-dot"></span>{:else}<FileIcon />{/if}
+				{#if reportBusy === 'me-one'}<span class="busy-dot"></span>{:else}<FileIcon size={16} />{/if}
+				<span>E-mail to Me</span>
 			</button>
 			<button
-				class="action-button bg-green"
-				aria-label="Arrow down to line"
+				type="button"
+				class="hse-btn green"
 				title="Download This User's Working Day Record in Excel"
 				disabled={!!reportBusy}
 				onclick={() => runReportAction('download', 'one')}
 			>
-				{#if reportBusy === 'download-one'}<span class="busy-dot"></span>{:else}<ArrowDownToLine />{/if}
+				{#if reportBusy === 'download-one'}<span class="busy-dot"></span>{:else}<ArrowDownToLine size={16} />{/if}
+				<span>Excel (This User)</span>
 			</button>
 		</div>
 	{/if}
 
 	<section class="holidays">
 		<div class="holidays-header">
-			<h2>Holidays ({viewYear})</h2>
+			<h2 class="hse-card-title">Holidays ({viewYear})</h2>
 			{#if isAdmin}
-				<button class="button-create" onclick={openCreateHoliday}>
-					<Plus size={20} /><span>Add Holiday</span>
+				<button type="button" class="hse-btn sm" onclick={openCreateHoliday}>
+					<Plus size={15} /><span>Add Holiday</span>
 				</button>
 			{/if}
 		</div>
@@ -1315,13 +1321,8 @@
 	}
 
 	.user-select {
-		height: 40px;
 		width: 350px;
-		padding: 0 10px;
-		font-size: 14px;
 		cursor: pointer;
-		background-color: var(--surface);
-		color: var(--ink);
 	}
 
 	.user-select option {
@@ -1330,31 +1331,14 @@
 	}
 
 	.action-buttons {
-		display: flex;
-		justify-content: flex-end;
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 8px;
 		margin-top: 12px;
 	}
 
-	.action-button {
-		width: 60px;
-		height: 44px;
-		padding: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		color: #ffffff;
-	}
-
-	.action-button:hover,
-	.icon-button:hover,
-	.button-create:hover {
+	.icon-button:hover {
 		opacity: 0.8;
-	}
-
-	.action-button:disabled {
-		opacity: 0.45;
-		cursor: not-allowed;
 	}
 
 	.busy-dot {
@@ -1372,16 +1356,8 @@
 		}
 	}
 
-	.bg-teal {
-		background-color: var(--brand);
-	}
-
 	.bg-navy {
 		background-color: var(--fill);
-	}
-
-	.bg-green {
-		background-color: #31b647;
 	}
 
 	.bg-danger {
@@ -1402,22 +1378,6 @@
 
 	.holidays-header h2 {
 		margin: 0;
-		font-size: 20px;
-		font-weight: 600;
-	}
-
-	.button-create {
-		display: inline-flex;
-		align-items: center;
-		gap: 8px;
-		background-color: var(--brand);
-		font-weight: 600;
-		padding: 8px 16px;
-		color: #ffffff;
-	}
-
-	.button-create span {
-		color: #ffffff;
 	}
 
 	.holiday-list {
@@ -1567,13 +1527,22 @@
 		height: 30px;
 	}
 
+	@media (max-width: 767px) {
+		.field input[type='date'],
+		.field input[type='text'],
+		.field select {
+			height: 44px;
+			font-size: 16px;
+		}
+	}
+
 	.delete-summary p {
 		margin: 2px 0;
 		word-break: break-word;
 	}
 
 	@media (max-width: 1024px) {
-		.project-box p {
+		.calendar-card p {
 			word-break: break-word;
 			overflow-wrap: anywhere;
 		}
@@ -1706,16 +1675,7 @@
 		}
 
 		.action-buttons {
-			justify-content: space-between;
-		}
-
-		.action-button {
-			flex: 1;
-			width: auto;
-		}
-
-		.holidays-header h2 {
-			font-size: 17px;
+			grid-template-columns: 1fr;
 		}
 
 		.holiday-row {

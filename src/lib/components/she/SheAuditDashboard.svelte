@@ -5,7 +5,7 @@
 	import { visibleRecords, loadState, loadErrors } from '$lib/she/data';
 	import { projectList } from '$lib/she/context';
 	import { mytToday } from '$lib/she/deadlines';
-	import { auditRows, summarise, levelOf, LEVELS, MONTHS, TARGET } from '$lib/she/she-dashboard';
+	import { auditRows, summarise, levelOf, LEVELS, MONTHS, SECTION_LABELS, TARGET } from '$lib/she/she-dashboard';
 
 	let open = $state(true);
 	let year = $state(0);
@@ -39,18 +39,19 @@
 		)
 	);
 	const data = $derived(summarise(filtered));
+	const topItems = $derived(data.top.length ? data.top : Object.values(SECTION_LABELS).slice(0, 8).map((label) => ({ label, count: 0 })));
 	const maxFinding = $derived(Math.max(1, ...data.top.map((t) => t.count)));
 	const maxLevel = $derived(Math.max(1, ...data.levels));
 
-	const floor = $derived(Math.min(60, ...data.months.filter((v) => v != null).map((v) => Math.floor(v / 20) * 20)));
+	const floor = $derived(data.months.includes(null) ? 0 : Math.min(60, ...data.months.map((v) => Math.floor(v / 20) * 20)));
 	const x = (m) => 34 + m * 33.5;
 	const y = (v) => 186 - ((v - floor) / (100 - floor)) * 164;
 	const points = $derived(data.months.map((v, m) => (v == null ? null : { m, v })).filter(Boolean));
 	const gridLines = $derived(Array.from({ length: 5 }, (_, i) => Math.round(floor + ((100 - floor) / 4) * i)));
 
-	const pct = (v, digits = 0) => (v == null ? '–' : `${v.toFixed(digits)}%`);
+	const pct = (v, digits = 0) => `${(v ?? 0).toFixed(digits)}%`;
 	const change = (v) => {
-		if (v == null) return '–';
+		if (v == null) return '0.0 pp';
 		if (Math.abs(v) < 0.05) return '0.0 pp';
 		return `${v > 0 ? '▲ +' : '▼ '}${v.toFixed(1)} pp`;
 	};
@@ -151,87 +152,94 @@
 				<div class="hse-card kpi"><span>Total Findings</span><b data-kpi="findings">{data.totalFindings}</b><small>Partial/No</small></div>
 			</div>
 
-			{#if !data.audits}
-				<div class="hse-card empty">No SHE audits match these filters.</div>
-			{:else}
-				<div class="panels two">
-					<div class="hse-card">
-						<h3>Monthly Trend (vs {TARGET}% Target)</h3>
-						<svg viewBox="0 0 420 214" role="img" aria-label="Average audit score by month">
-							{#each gridLines as v (v)}
-								<text x="0" y={y(v) + 4}>{v}</text>
-								<line x1="24" x2="416" y1={y(v)} y2={y(v)} />
-							{/each}
-							<line class="target" x1="24" x2="416" y1={y(TARGET)} y2={y(TARGET)} />
-							<polyline points={points.map((p) => `${x(p.m)},${y(p.v)}`).join(' ')} />
-							{#each points as p (p.m)}
-								<circle cx={x(p.m)} cy={y(p.v)} r="3.5" />
-								<text class="value" x={x(p.m)} y={y(p.v) - 8}>{p.v.toFixed(0)}</text>
-							{/each}
-							{#each MONTHS as name, m (name)}<text class="month" x={x(m)} y="208">{name}</text>{/each}
-						</svg>
-					</div>
-					<div class="hse-card">
-						<h3>Top Items Needing Focus (Total Findings)</h3>
-						{#each data.top as t (t.label)}
-							{@render bar(t.label, t.count, maxFinding, 'focus', t.count)}
-						{:else}
-							<p class="hse-hint">No Partial or No findings.</p>
-						{/each}
-					</div>
-				</div>
-
-				<div class="panels">
-					<div class="hse-card">
-						<h3>Performance Level Distribution (By Site)</h3>
-						{#each data.levels as n, i (i)}
-							{@render bar(`L${i + 1} ${LEVELS[i]}`, n, maxLevel, `l${i + 1}`, n)}
-						{/each}
-					</div>
-					<div class="hse-card">
-						<h3>Department Comparison</h3>
-						{#each data.departments as d (d.label)}
-							{@render bar(d.label, d.score, 100, `l${levelOf(d.score)}`, pct(d.score))}
-						{/each}
-					</div>
-					<div class="hse-card">
-						<h3>Quarterly Performance</h3>
-						{#each data.quarters as q (q.label)}
-							{@render bar(`${q.label} · L${levelOf(q.score)}`, q.score, 100, `l${levelOf(q.score)}`, pct(q.score))}
-						{/each}
-					</div>
-				</div>
-
+			<div class="panels two">
 				<div class="hse-card">
-					<h3>Project Tracker</h3>
-					<p class="hse-hint">Select a project to drill down. Select it again to show all.</p>
-					<div class="scroller">
-						<table>
-							<thead>
-								<tr>
-									<th>Project ID</th><th>Dept</th><th>Location</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Avg</th><th>Level</th><th>Trend</th>
-								</tr>
-							</thead>
-							<tbody>
-								{#each data.sites as s (s.id)}
-									<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-									<tr class:selected={project === s.id} onclick={() => drill(s.id)}>
-										<td data-label="Project ID" class="id">
-											<button type="button" title={s.name} onclick={(e) => (e.stopPropagation(), drill(s.id))} aria-pressed={project === s.id} data-no-translate>{s.id}</button>
-										</td>
-										<td data-label="Dept">{s.dept}</td>
-										<td data-label="Location">{s.location}</td>
-										{#each s.quarters as q, i (i)}<td data-label="Q{i + 1}" class="q">{pct(q)}</td>{/each}
-										<td data-label="Avg"><b>{pct(s.score, 1)}</b></td>
-										<td data-label="Level">{#if s.score != null}{@render tag(s.score)}{:else}–{/if}</td>
-										<td data-label="Trend" data-no-translate>{change(s.change)}</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
+					<h3>Monthly Trend (Vs {TARGET}% Target)</h3>
+					<svg viewBox="0 0 420 214" role="img" aria-label="Average audit score by month">
+						{#each gridLines as v (v)}
+							<text x="0" y={y(v) + 4}>{v}</text>
+							<line x1="24" x2="416" y1={y(v)} y2={y(v)} />
+						{/each}
+						<line class="target" x1="24" x2="416" y1={y(TARGET)} y2={y(TARGET)} />
+						<polyline points={points.map((p) => `${x(p.m)},${y(p.v)}`).join(' ')} />
+						{#each points as p (p.m)}
+							<circle cx={x(p.m)} cy={y(p.v)} r="3.5" />
+							<text class="value" x={x(p.m)} y={y(p.v) - 8}>{p.v.toFixed(0)}</text>
+						{/each}
+						{#each MONTHS as name, m (name)}<text class="month" x={x(m)} y="208">{name}</text>{/each}
+						{#each data.months as v, m (m)}
+							{#if v == null}<text class="value zero" x={x(m)} y={y(0) - 4}>0</text>{/if}
+						{/each}
+					</svg>
 				</div>
-			{/if}
+				<div class="hse-card">
+					<h3>Top Items Needing Focus (Total Findings)</h3>
+					{#each topItems as t (t.label)}
+						{@render bar(t.label, t.count, maxFinding, 'focus', t.count)}
+					{/each}
+				</div>
+			</div>
+
+			<div class="panels">
+				<div class="hse-card">
+					<h3>Performance Level Distribution (By Site)</h3>
+					{#each data.levels as n, i (i)}
+						{@render bar(`L${i + 1} ${LEVELS[i]}`, n, maxLevel, `l${i + 1}`, n)}
+					{/each}
+				</div>
+				<div class="hse-card">
+					<h3>Department Comparison</h3>
+					{#each data.departments as d (d.label)}
+						{@render bar(d.label, d.score ?? 0, 100, `l${levelOf(d.score ?? 0)}`, pct(d.score))}
+					{/each}
+				</div>
+				<div class="hse-card">
+					<h3>Quarterly Performance</h3>
+					{#each data.quarters as q (q.label)}
+						{@render bar(q.score == null ? q.label : `${q.label} · L${levelOf(q.score)}`, q.score ?? 0, 100, `l${levelOf(q.score ?? 0)}`, pct(q.score))}
+					{/each}
+				</div>
+			</div>
+
+			<div class="hse-card">
+				<h3>Project Tracker</h3>
+				<p class="hse-hint">Select a project to drill down. Select it again to show all.</p>
+				<div class="scroller">
+					<table>
+						<thead>
+							<tr>
+								<th>Project ID</th><th>Dept</th><th>Location</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Avg</th><th>Level</th><th>Trend</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each data.sites as s (s.id)}
+								<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+								<tr class:selected={project === s.id} onclick={() => drill(s.id)}>
+									<td data-label="Project ID" class="id">
+										<button type="button" title={s.name} onclick={(e) => (e.stopPropagation(), drill(s.id))} aria-pressed={project === s.id} data-no-translate>{s.id}</button>
+									</td>
+									<td data-label="Dept">{s.dept}</td>
+									<td data-label="Location">{s.location}</td>
+									{#each s.quarters as q, i (i)}<td data-label="Q{i + 1}" class="q">{pct(q)}</td>{/each}
+									<td data-label="Avg"><b>{pct(s.score, 1)}</b></td>
+									<td data-label="Level">{#if s.score != null}{@render tag(s.score)}{:else}–{/if}</td>
+									<td data-label="Trend" data-no-translate>{change(s.change)}</td>
+								</tr>
+							{:else}
+								<tr class="none">
+									<td data-label="Project ID" class="id">–</td>
+									<td data-label="Dept">–</td>
+									<td data-label="Location">–</td>
+									{#each [1, 2, 3, 4] as q (q)}<td data-label="Q{q}" class="q">0%</td>{/each}
+									<td data-label="Avg"><b>0.0%</b></td>
+									<td data-label="Level">–</td>
+									<td data-label="Trend" data-no-translate>0.0 pp</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</div>
 
 			<p class="note">
 				L1 Initial &lt;50% | L2 Reactive 50–64% | L3 Defined 65–79% | L4 Managed 80–95% | L5 Optimised 96–100%.
@@ -434,6 +442,10 @@
 		font-weight: 700;
 	}
 
+	svg text.value.zero {
+		fill: var(--muted);
+	}
+
 	svg line {
 		stroke: var(--line-soft);
 	}
@@ -493,6 +505,12 @@
 	tbody tr:hover,
 	tbody tr.selected {
 		background: var(--line-soft);
+	}
+
+	tbody tr.none,
+	tbody tr.none:hover {
+		background: none;
+		cursor: default;
 	}
 
 	.id button {

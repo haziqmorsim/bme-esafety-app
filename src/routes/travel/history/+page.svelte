@@ -64,7 +64,7 @@
 							<td>{a.status}</td>
 						</tr>
 					{:else}
-						<tr><td colspan="8" class="hse-empty">{$travelState === 'loading' ? 'Loading…' : 'No history yet.'}</td></tr>
+						<tr><td colspan="8" class="hse-empty">{$travelState === 'loading' ? 'Loading…' : query || from || to || filter !== 'All actions' ? 'No records match the search or dates.' : 'No history yet.'}</td></tr>
 					{/each}
 				</tbody>
 			</table>

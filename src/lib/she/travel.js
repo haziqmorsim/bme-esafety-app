@@ -125,8 +125,8 @@ export function allowedTransitions(profile, r) {
 	const out = [];
 	if (profile.isAdministration && r.status === 'Pending Admin Review') out.push(['Forward to HOD', 'Pending HOD'], ['Return', 'Returned']);
 	if (profile.isHod && r.status === 'Pending HOD') out.push(['Approve', 'Approved'], ['Reject', 'Rejected'], ['Return', 'Returned']);
-	if (profile.isAdministration && r.status === 'Approved') out.push(['Start processing', 'Processing']);
-	if (profile.isAdministration && r.status === 'Processing') out.push(['Mark completed', 'Completed']);
+	if (profile.isAdministration && r.status === 'Approved') out.push(['Start Processing', 'Processing']);
+	if (profile.isAdministration && r.status === 'Processing') out.push(['Mark Completed', 'Completed']);
 	return out;
 }
 

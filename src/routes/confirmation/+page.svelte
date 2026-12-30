@@ -13,7 +13,7 @@
 		</span>
 		<h1 class="auth-title">Account Created</h1>
 		<p class="auth-sub">Check your e-mail and follow the link to confirm your account before signing in.</p>
-		<p class="back"><a href="/signin">Back to sign in</a></p>
+		<p class="back"><a href="/signin">Back to Sign In</a></p>
 	</div>
 </AuthShell>
 

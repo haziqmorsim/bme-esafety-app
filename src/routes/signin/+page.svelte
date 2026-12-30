@@ -169,7 +169,7 @@
 
 <AuthShell>
 	<form use:validation on:submit|preventDefault={signIn}>
-		<h1 class="auth-title">Sign in</h1>
+		<h1 class="auth-title">Sign In</h1>
 		<p class="auth-sub">Welcome back. Use the e-mail and password registered to your account.</p>
 		<p><label for="email">E-mail</label></p>
 		<p>
@@ -243,22 +243,22 @@
 				{/if}
 			</button>
 		</div>
-		<p class="forgotpw"><a href="/auth/forgotpw">Forgot password?</a></p>
+		<p class="forgotpw"><a href="/auth/forgotpw">Forgot Password?</a></p>
 		{#if error}
 			<p class="error">{error}</p>
 		{/if}
 		{#if needsConfirmation}
 			<p class="resend">
 				<button type="button" class="resend-button" on:click={resendConfirmation} disabled={resending}>
-					{resending ? 'Sending…' : 'Resend confirmation e-mail'}
+					{resending ? 'Sending…' : 'Resend Confirmation e-Mail'}
 				</button>
 			</p>
 		{/if}
 		<button type="submit" class="button-primary" disabled={signingIn}>
-			{signingIn ? 'Signing in…' : 'Sign in'}
+			{signingIn ? 'Signing In…' : 'Sign In'}
 		</button>
 		<p class="have-account">
-			Don't have an account? <a href="/signup">Sign up</a>
+			Don't have an account? <a href="/signup">Sign Up</a>
 		</p>
 	</form>
 </AuthShell>

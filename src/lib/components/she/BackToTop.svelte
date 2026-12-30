@@ -25,7 +25,7 @@
 	.to-top {
 		position: fixed;
 		right: 26px;
-		bottom: 92px;
+		bottom: calc(92px + var(--savebar-h, 0px));
 		z-index: 70;
 		width: 42px;
 		height: 42px;
@@ -57,7 +57,7 @@
 	@media (max-width: 767px) {
 		.to-top {
 			right: 76px;
-			bottom: calc(var(--mnav-h, 0px) + 19px + env(safe-area-inset-bottom, 0px));
+			bottom: calc(var(--mnav-h, 0px) + var(--savebar-h, 0px) + 19px + env(safe-area-inset-bottom, 0px));
 			width: 40px;
 			height: 40px;
 		}

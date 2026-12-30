@@ -252,7 +252,7 @@
 		<button type="button" class="hse-btn ghost sm" disabled={phase === 'pre' && index === 0} onclick={() => move(-1)}><ChevronLeft size={15} /> Previous</button>
 		<span>Section {index + 1} of {sections.length}</span>
 		<button type="button" class="hse-btn navy sm" disabled={phase === 'dep' && index === sections.length - 1} onclick={() => move(1)}>
-			{index === sections.length - 1 && phase === 'pre' ? 'Next: Deployment' : 'Next section'} <ChevronRight size={15} />
+			{index === sections.length - 1 && phase === 'pre' ? 'Next: Deployment' : 'Next Section'} <ChevronRight size={15} />
 		</button>
 	</div>
 	<div class="track" aria-hidden="true">
@@ -290,7 +290,7 @@
 			{#if phase === 'pre'}
 				<div class="checks">
 					{#each ['Issued', 'Available on site', 'Required to Purchase'] as k (k)}
-						<label><input type="checkbox" checked={Boolean(x[k])} onchange={(e) => change(t, { [k]: e.currentTarget.checked })} /> {k}</label>
+						<label><input type="checkbox" checked={Boolean(x[k])} onchange={(e) => change(t, { [k]: e.currentTarget.checked })} /> {k.replace('on site', 'on Site')}</label>
 					{/each}
 				</div>
 			{/if}
@@ -301,7 +301,7 @@
 					checked={Boolean(x.verified)}
 					onchange={(e) => change(t, { verified: e.currentTarget.checked, verifiedBy: $sheProfile?.name, verifiedAt: new Date().toISOString() })}
 				/>
-				HQ verified
+				HQ Verified
 			</label>
 		{/if}
 
@@ -324,14 +324,14 @@
 				{/each}
 			</div>
 			<label class="hse-btn ghost sm upload">
-				<Paperclip size={14} /> Attach PDF / photos
+				<Paperclip size={14} /> Attach PDF / Photos
 				<input type="file" multiple accept="application/pdf,image/*" onchange={(e) => attach(t, e)} disabled={busy === t.id} />
 			</label>
 		</div>
 		{#if manager && (x.files ?? []).length}
 			<div class="review">
-				<button type="button" class="hse-btn green sm" onclick={() => change(t, { review: 'Accepted', reviewReason: '' }, 'Evidence accepted.')}>Accept evidence</button>
-				<button type="button" class="hse-btn ghost sm" onclick={() => returnEvidence(t)}>Return evidence</button>
+				<button type="button" class="hse-btn green sm" onclick={() => change(t, { review: 'Accepted', reviewReason: '' }, 'Evidence accepted.')}>Accept Evidence</button>
+				<button type="button" class="hse-btn ghost sm" onclick={() => returnEvidence(t)}>Return Evidence</button>
 			</div>
 		{/if}
 	</article>
@@ -375,11 +375,11 @@
 				<label class="hse-field"><span>Progress</span>
 					<select bind:value={og} onchange={() => (ovPage = 1)}><option value="">Any progress</option><option value="zero">0%</option><option value="partial">1–99%</option><option value="full">100%</option></select>
 				</label>
-				<button type="button" class="hse-btn ghost sm clear" onclick={() => { oq = op = os = ot = og = ''; ovPage = 1; }}>Clear filters</button>
+				<button type="button" class="hse-btn ghost sm clear" onclick={() => { oq = op = os = ot = og = ''; ovPage = 1; }}>Clear Filters</button>
 			</div>
 
 			<div class="overview">
-				<div class="ov-head" aria-hidden="true"><span>Project</span><span>Deployment date</span><span>Pre-Deployment</span><span>Deployment</span><span>Owner / Status</span><span></span></div>
+				<div class="ov-head" aria-hidden="true"><span>Project</span><span>Deployment Date</span><span>Pre-Deployment</span><span>Deployment</span><span>Owner / Status</span><span></span></div>
 				{#each overview as r, n (r.id)}
 					{@const pre = stats(r, 'pre', today)}
 					{@const dep = stats(r, 'dep', today)}
@@ -419,7 +419,7 @@
 		<section class="hse-card checklist" bind:this={panel} id="deployment-checklist">
 			<div class="head-row">
 				<h3 class="hse-card-title">{manager ? 'Project Checklist' : 'My Deployment'}</h3>
-				{#if manager}<button type="button" class="hse-btn ghost sm" onclick={() => (opened = false)}><X size={14} /> Close checklist</button>{/if}
+				{#if manager}<button type="button" class="hse-btn ghost sm" onclick={() => (opened = false)}><X size={14} /> Close Checklist</button>{/if}
 			</div>
 
 			{#if visible.length > 1}
@@ -464,7 +464,7 @@
 						</select>
 					</label>
 					<label class="hse-field"><span>Find Requirement</span><input bind:value={query} placeholder="Type to filter" /></label>
-					<label class="hse-field"><span>{manager ? 'Status filter' : 'Show'}</span>
+					<label class="hse-field"><span>{manager ? 'Status Filter' : 'Show'}</span>
 						<select bind:value={statusFilter}>
 							{#if manager}
 								<option value="">All statuses</option>
@@ -480,8 +480,8 @@
 				</div>
 				{#if manager}
 					<div class="tools-row">
-						<label class="only"><input type="checkbox" bind:checked={only} /> Outstanding only</label>
-						<button type="button" class="hse-btn ghost sm" onclick={reset}><RotateCcw size={14} /> Reset checklist</button>
+						<label class="only"><input type="checkbox" bind:checked={only} /> Outstanding Only</label>
+						<button type="button" class="hse-btn ghost sm" onclick={reset}><RotateCcw size={14} /> Reset Checklist</button>
 					</div>
 				{/if}
 

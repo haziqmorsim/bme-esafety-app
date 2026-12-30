@@ -193,7 +193,7 @@
 	>
 		{#snippet actions(row)}
 			{#if row.corrective && row.actionStatus !== 'Closed' && canManage($sheProfile, row)}
-				<button type="button" class="hse-link-btn" onclick={() => closeAction(row)}>Close action</button>
+				<button type="button" class="hse-link-btn" onclick={() => closeAction(row)}>Close Action</button>
 			{:else}
 				<span class="hse-hint">-</span>
 			{/if}

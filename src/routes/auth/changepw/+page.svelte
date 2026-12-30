@@ -124,10 +124,10 @@
 				<p class="error" role="alert">{errorMsg}</p>
 			{/if}
 			<button type="submit" class="button-primary" disabled={saving}>
-				{saving ? 'Saving…' : 'Change password'}
+				{saving ? 'Saving…' : 'Change Password'}
 			</button>
 		</form>
-		<p class="back"><button type="button" class="link" onclick={signOut}>Sign out</button></p>
+		<p class="back"><button type="button" class="link" onclick={signOut}>Sign Out</button></p>
 	{/if}
 </AuthShell>
 

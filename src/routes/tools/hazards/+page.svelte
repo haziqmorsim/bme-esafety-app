@@ -262,7 +262,7 @@
 	</div>
 </div>
 
-<Modal open={Boolean(rejecting)} title="Reject hazard" size="sm" busy={busy} onclose={() => (rejecting = null)}>
+<Modal open={Boolean(rejecting)} title="Reject Hazard" size="sm" busy={busy} onclose={() => (rejecting = null)}>
 	<p class="reject-title">{rejecting?.title}</p>
 	<label class="hse-field"><span>Reason for Rejection (Optional)</span><textarea rows="3" bind:value={reason}></textarea></label>
 	{#snippet footer()}

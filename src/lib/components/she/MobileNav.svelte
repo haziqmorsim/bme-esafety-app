@@ -1,9 +1,11 @@
 <script>
     import { page } from "$app/stores";
     import LayoutDashboard from "@lucide/svelte/icons/layout-dashboard";
-    import Users from "@lucide/svelte/icons/users";
+    import Toolbox from '@lucide/svelte/icons/toolbox';
+	import HardHat from '@lucide/svelte/icons/hard-hat';
     import BrushCleaning from '@lucide/svelte/icons/brush-cleaning';
 	import FileBadge from '@lucide/svelte/icons/file-badge';
+	import Database from '@lucide/svelte/icons/database';
 	import FolderKanban from '@lucide/svelte/icons/folder-kanban';
 	import Rocket from '@lucide/svelte/icons/rocket';
 	import Menu from '@lucide/svelte/icons/menu';
@@ -15,15 +17,15 @@
 
     const SITE = [
 		{ href: '/', label: 'Home', icon: LayoutDashboard },
-		{ href: '/she/tbm', label: 'Toolbox', icon: Users },
-		{ href: '/she/hkp', label: 'Housekeeping', icon: BrushCleaning },
-		{ href: '/she/ptw', label: 'PTW', icon: FileBadge }
+		{ href: '/she/tbm', label: 'Toolbox', icon: Toolbox },
+		{ href: '/she/ppe', label: 'PPE', icon: HardHat },
+		{ href: '/she/hkp', label: 'Housekeeping', icon: BrushCleaning }
 	];
 	const MANAGER = [
 		{ href: '/', label: 'Home', icon: LayoutDashboard },
 		{ href: '/projects', label: 'Projects', icon: FolderKanban },
 		{ href: '/she/deployment', label: 'Deployment', icon: Rocket },
-		{ href: '/she/ptw', label: 'PTW', icon: FileBadge }
+		{ href: '/she/records', label: 'Records', icon: Database }
 	];
 
 	const profile = $derived($sheProfile);

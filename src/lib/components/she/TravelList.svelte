@@ -285,7 +285,7 @@
 	{#if privileged}
 		<div class="reg-foot">
 			<span class="hse-hint">{list.length} matching records</span>
-			<button type="button" class="hse-btn ghost sm" onclick={() => { query = ''; from = ''; to = ''; kindFilter = 'All'; statusFilter = 'All'; siteFilter = 'All'; page = 1; }}>Reset filters</button>
+			<button type="button" class="hse-btn ghost sm" onclick={() => { query = ''; from = ''; to = ''; kindFilter = 'All'; statusFilter = 'All'; siteFilter = 'All'; page = 1; }}>Reset Filters</button>
 		</div>
 	{/if}
 	{#if $travelError}<p class="hse-notice danger">{$travelError}</p>{/if}
@@ -297,10 +297,10 @@
 					<strong><span data-no-translate>{x.ref || x.kind}</span> · <span data-no-translate>{x.requestor}</span></strong>
 					<p><span class="hse-tag {tone(x.status)}">{x.status}</span> · {x.kind} · <span data-no-translate>{x.site || '—'}</span>{amount(x)} · {formatDMY(x.createdAt)}</p>
 				</div>
-				<button type="button" class="hse-btn navy sm" onclick={() => open(x)}><Eye size={14} /> View record</button>
+				<button type="button" class="hse-btn navy sm" onclick={() => open(x)}><Eye size={14} /> View Record</button>
 			</div>
 		{:else}
-			<p class="hse-empty">{$travelState === 'loading' ? 'Loading…' : 'No records in this queue.'}</p>
+			<p class="hse-empty">{$travelState === 'loading' ? 'Loading…' : query || from || to || kindFilter !== 'All' || statusFilter !== 'All' || siteFilter !== 'All' ? 'No records match the search or dates.' : 'No records in this queue.'}</p>
 		{/each}
 	</div>
 	<Pagination bind:page totalItems={list.length} pageSize={15} />
@@ -375,7 +375,7 @@
 								<small class="hse-hint">No hotel documents yet.</small>
 							{/each}
 							{#if privileged}
-								<label class="hse-btn ghost sm upload"><Paperclip size={14} /> Upload hotel documents<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" onchange={uploadHotel} disabled={busy} /></label>
+								<label class="hse-btn ghost sm upload"><Paperclip size={14} /> Upload Hotel Documents<input type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp" onchange={uploadHotel} disabled={busy} /></label>
 							{/if}
 						</div>
 					</section>
@@ -404,12 +404,12 @@
 	{/if}
 	{#snippet footer()}
 		{#if r && editing}
-			<button type="button" class="hse-btn ghost" onclick={() => (editing = null)} disabled={busy}>Cancel edit</button>
-			<button type="submit" form="travel-edit" class="hse-btn green" disabled={busy}>Save amendments</button>
+			<button type="button" class="hse-btn ghost" onclick={() => (editing = null)} disabled={busy}>Cancel Edit</button>
+			<button type="submit" form="travel-edit" class="hse-btn green" disabled={busy}>Save Amendments</button>
 		{:else if r}
 			{#if isAdm && mode !== 'my' && r.createdBy !== profile?.id && r.status !== 'Completed'}
-				<button type="button" class="hse-btn ghost" onclick={startEdit} disabled={busy}><Pencil size={14} /> Edit record</button>
-				<button type="button" class="hse-btn red" onclick={remove} disabled={busy}><Trash2 size={14} /> Delete record</button>
+				<button type="button" class="hse-btn ghost" onclick={startEdit} disabled={busy}><Pencil size={14} /> Edit Record</button>
+				<button type="button" class="hse-btn red" onclick={remove} disabled={busy}><Trash2 size={14} /> Delete Record</button>
 			{/if}
 			{#each allowedTransitions(profile, r) as [label, next] (next)}
 				<button type="button" class="hse-btn {next === 'Rejected' ? 'red' : next === 'Returned' ? 'ghost' : 'green'}" onclick={() => act(next)} disabled={busy}>{label}</button>
@@ -431,6 +431,7 @@
 
 	.btns {
 		display: flex;
+		justify-content: space-between;
 		flex-wrap: wrap;
 		gap: 8px;
 	}

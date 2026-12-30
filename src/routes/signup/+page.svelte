@@ -312,10 +312,10 @@
 					<p class="error">{error}</p>
 				{/if}
 				<button type="submit" class="button-primary" disabled={submitting}>
-					{submitting ? 'Creating account…' : 'Create account'}
+					{submitting ? 'Creating Account…' : 'Create Account'}
 				</button>
 				<p class="have-account">
-					Already have an account? <a href="/signin">Sign in</a>
+					Already have an account? <a href="/signin">Sign In</a>
 				</p>
 			</form>
 </AuthShell>

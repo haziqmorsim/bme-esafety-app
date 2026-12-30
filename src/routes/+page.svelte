@@ -206,14 +206,14 @@
 	}
 
 	.interval-pick select {
-		min-height: 36px;
+		min-height: 40px;
 		padding: 6px 30px 6px 11px;
 		border: 1px solid var(--line);
 		border-radius: 9px;
 		background-color: var(--surface);
 		color: var(--ink);
 		font-family: inherit;
-		font-size: 13px;
+		font-size: 14px;
 		font-weight: 600;
 		cursor: pointer;
 	}
@@ -222,6 +222,13 @@
 		outline: none;
 		border-color: var(--bm-blue);
 		box-shadow: var(--ring);
+	}
+
+	@media (max-width: 767px) {
+		.interval-pick select {
+			min-height: 44px;
+			font-size: 16px;
+		}
 	}
 
 	.welcome {

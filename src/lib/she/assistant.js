@@ -87,11 +87,11 @@ const TX = {
 		thinking: 'Thinking…',
 		saved: 'Saved as Pending SHE Review.',
 		send: 'Send',
-		noThanks: 'No thanks',
-		saveHazard: 'Save hazard',
-		saveSuggestion: 'Save as SHE suggestion',
-		fillIncident: 'Open & fill incident form',
-		fillSwo: 'Open & fill stop work order',
+		noThanks: 'No Thanks',
+		saveHazard: 'Save Hazard',
+		saveSuggestion: 'Save as SHE Suggestion',
+		fillIncident: 'Open & Fill Incident Form',
+		fillSwo: 'Open & Fill Stop Work Order',
 		open: 'Open',
 		notUnderstood:
 			'I can search and extract SHE records, open pages and draft hazard controls. Try: "how many open UAUC", "PPE deadline", "open toolbox meeting", or describe a hazard you saw.'
@@ -105,10 +105,10 @@ const TX = {
 		saved: 'Disimpan sebagai Menunggu Semakan SHE.',
 		send: 'Hantar',
 		noThanks: 'Tidak',
-		saveHazard: 'Simpan bahaya',
-		saveSuggestion: 'Simpan sebagai cadangan SHE',
-		fillIncident: 'Buka & isi borang insiden',
-		fillSwo: 'Buka & isi perintah henti kerja',
+		saveHazard: 'Simpan Bahaya',
+		saveSuggestion: 'Simpan sebagai Cadangan SHE',
+		fillIncident: 'Buka & Isi Borang Insiden',
+		fillSwo: 'Buka & Isi Perintah Henti Kerja',
 		open: 'Buka',
 		notUnderstood:
 			'Saya boleh mencari dan mengeksport rekod SHE, membuka halaman dan mencadangkan kawalan bahaya. Cuba: "berapa UAUC terbuka", "tarikh akhir PPE", "buka toolbox meeting", atau terangkan bahaya yang anda lihat.'
@@ -125,7 +125,7 @@ export const QUICK_TILES = [
 	['insp', 'Show inspection records', 'Inspections', 'Pemeriksaan'],
 	['trn', 'Show training records', 'Training', 'Latihan'],
 	['inc', 'Show incident records', 'Incidents', 'Insiden'],
-	['all', 'Show all SHE records', 'All records', 'Semua rekod']
+	['all', 'Show all SHE records', 'All Records', 'Semua Rekod']
 ];
 
 export const QUICK_PROMPTS = [
@@ -224,8 +224,8 @@ const FAQ = [
 	},
 	{
 		re: /who (can )?approve|approve .*hazard|reject .*hazard/i,
-		en: 'Hazards and SHE suggestions are approved or rejected by SHE Admins (the Admin department or users given the SHE Admin role) in Additional Tools > Hazard Database & Review.',
-		ms: 'Bahaya dan cadangan SHE diluluskan atau ditolak oleh SHE Admin di Additional Tools > Hazard Database & Review.',
+		en: 'Hazards and SHE suggestions are approved or rejected by SHE Admins (the Admin department or users given the SHE Admin role) in System Tools > Hazard Database & Review.',
+		ms: 'Bahaya dan cadangan SHE diluluskan atau ditolak oleh SHE Admin di System Tools > Hazard Database & Review.',
 		href: '/tools/hazards'
 	},
 	{

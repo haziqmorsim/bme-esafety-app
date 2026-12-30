@@ -60,8 +60,8 @@
 			<p class="error">{errorMsg}</p>
 		{/if}
 		<button type="submit" class="button-primary" disabled={saving}>
-			{saving ? 'Sending…' : 'Send reset link'}
+			{saving ? 'Sending…' : 'Send Reset Link'}
 		</button>
 	</form>
-	<p class="back"><a href="/signin">Back to sign in</a></p>
+	<p class="back"><a href="/signin">Back to Sign In</a></p>
 </AuthShell>

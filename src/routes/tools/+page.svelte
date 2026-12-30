@@ -1,7 +1,7 @@
 <script>
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Lock from '@lucide/svelte/icons/lock';
-	import { NAV } from '$lib/she/nav';
+	import { TOOLS } from '$lib/she/nav';
 	import { sheProfile } from '$lib/she/context';
 	import { can } from '$lib/she/access';
 
@@ -16,7 +16,6 @@
 	};
 	const TONES = { '/tools/hazards': 'amber', '/tools/access': 'red', '/tools/legacy-forms': 'green' };
 
-	const tools = NAV.find((n) => n.href === '/tools').children;
 	const LOCK = { manager: 'Managers only', administration: 'Administration only' };
 </script>
 
@@ -28,7 +27,7 @@
 	</div>
 
 	<div class="hse-tiles">
-		{#each tools.filter((t) => can($sheProfile, t.need)) as tool, i (tool.href)}
+		{#each TOOLS.filter((t) => can($sheProfile, t.need)) as tool, i (tool.href)}
 			{@const Icon = tool.icon}
 			<a class="hse-tile {TONES[tool.href] ?? ''}" href={tool.href} style="--i:{i}">
 				<span class="hse-tile-icon"><Icon size={22} /></span>

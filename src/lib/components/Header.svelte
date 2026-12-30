@@ -113,7 +113,7 @@
 						<div class="pop-actions">
 							<span class="pop-theme"><ThemeToggle /> <small>Theme</small></span>
 							<button type="button" class="pop-signout" onclick={signOut} disabled={signingOut}>
-								<LogOut size={16} /> {signingOut ? 'Signing out…' : 'Sign out'}
+								<LogOut size={16} /> {signingOut ? 'Signing Out…' : 'Sign Out'}
 							</button>
 						</div>
 					</div>
@@ -123,7 +123,7 @@
 
 		<button type="button" class="signout" onclick={signOut} disabled={signingOut} aria-label="Sign out">
 			<LogOut size={18} />
-			<span>{signingOut ? 'Signing out…' : 'Sign out'}</span>
+			<span>{signingOut ? 'Signing Out…' : 'Sign Out'}</span>
 		</button>
 	</div>
 </header>

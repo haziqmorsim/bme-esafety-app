@@ -304,9 +304,9 @@
 		</div>
 	{/if}
 	{#snippet footer()}
-		<button type="button" class="hse-btn ghost" onclick={() => (openId = null)}>Close record</button>
+		<button type="button" class="hse-btn ghost" onclick={() => (openId = null)}>Close Record</button>
 		{#if current && current.status !== 'Verified' && !manager && profile?.canSubmit}
-			<button type="button" class="hse-btn green" disabled={!verifySig} onclick={verify}>Verify questionnaire</button>
+			<button type="button" class="hse-btn green" disabled={!verifySig} onclick={verify}>Verify Questionnaire</button>
 		{/if}
 	{/snippet}
 </Modal>

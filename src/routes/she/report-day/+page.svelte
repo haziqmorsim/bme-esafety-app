@@ -48,7 +48,6 @@
 <div class="hse-page">
 	<div class="hse-head">
 		<div>
-			<h1>Report of the Day</h1>
 			<p class="hse-sub">Select a reporting form below.</p>
 		</div>
 	</div>

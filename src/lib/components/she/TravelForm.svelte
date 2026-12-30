@@ -190,7 +190,7 @@
 				<span>Check-Out Date</span>
 				<DateInput id="trf-checkout" bind:value={() => draft.hotelCheckOut ?? '', (v) => (draft = { ...draft, hotelCheckOut: v })} min={draft.hotelCheckIn || undefined} />
 			</label>
-			{@render field('Fare to Be Borne by', 'payer', 'text', true, PAYERS)}
+			{@render field('Fare to Be Borne By', 'payer', 'text', true, PAYERS)}
 		</div></section>
 		<section class="hse-panel"><h4>Business Trip Details</h4><div class="panel-body lines">
 			<Need ok={legs.length > 0} label="Business trip" message="Add at least one trip." />
@@ -210,10 +210,10 @@
 							</label>
 						{/each}
 					</div>
-					<button type="button" class="hse-btn ghost sm" onclick={() => (legs = legs.filter((_, j) => j !== i))}><Trash2 size={14} /> Remove row</button>
+					<button type="button" class="hse-btn ghost sm" onclick={() => (legs = legs.filter((_, j) => j !== i))}><Trash2 size={14} /> Remove Row</button>
 				</div>
 			{/each}
-			<button type="button" class="hse-btn navy sm" onclick={() => (legs = [...legs, { 'Project name/no.': projectText }])}><Plus size={14} /> Add row</button>
+			<button type="button" class="hse-btn navy sm" onclick={() => (legs = [...legs, { 'Project name/no.': projectText }])}><Plus size={14} /> Add Row</button>
 		</div></section>
 		<section class="hse-panel"><h4>Additional Travellers</h4><div class="panel-body lines">
 			{#each extra as person, i (i)}
@@ -232,10 +232,10 @@
 							</label>
 						{/each}
 					</div>
-					<button type="button" class="hse-btn ghost sm" onclick={() => (extra = extra.filter((_, j) => j !== i))}><Trash2 size={14} /> Remove row</button>
+					<button type="button" class="hse-btn ghost sm" onclick={() => (extra = extra.filter((_, j) => j !== i))}><Trash2 size={14} /> Remove Row</button>
 				</div>
 			{/each}
-			<button type="button" class="hse-btn navy sm" onclick={() => (extra = [...extra, {}])}><Plus size={14} /> Add row</button>
+			<button type="button" class="hse-btn navy sm" onclick={() => (extra = [...extra, {}])}><Plus size={14} /> Add Row</button>
 		</div></section>
 	{:else if kind === 'claim'}
 		<div class="copy">

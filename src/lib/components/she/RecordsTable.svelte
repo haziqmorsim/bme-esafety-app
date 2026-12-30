@@ -109,9 +109,9 @@
 <section class="hse-card records" class:cards={rows.length > 0} bind:this={card}>
 	<div class="hse-table-head">
 		<h3 class="hse-card-title">
-			<History size={18} /> {title}{#if showTotal && !loading}<span class="total">({rows.length} total)</span>{/if}
+			<History size={18} /> {title}{#if showTotal && !loading}<span class="total">({rows.length} Total)</span>{/if}
 			{#if pendingCount}
-				<span class="flag-count"><TriangleAlert size={13} /> {pendingCount} Similar Photo{pendingCount === 1 ? '' : 's'} to Review</span>
+				<span class="flag-count"><TriangleAlert size={13} /> {pendingCount} Similar Photo{pendingCount === 1 ? '' : 's'} To Review</span>
 			{/if}
 			{#if poorCount}
 				<span class="flag-count poor"><ImageOff size={13} /> {poorCount} Unclear Photo{poorCount === 1 ? '' : 's'}</span>
@@ -175,7 +175,7 @@
 												onclick={() => (openId = String(row.id))}
 											>
 												{#if check.status === 'dismissed'}<CircleCheck size={13} />{:else}<TriangleAlert size={13} />{/if}
-												{ALERT_TEXT[check.status] ?? 'Similar photo'}
+												{ALERT_TEXT[check.status] ?? 'Similar Photo'}
 											</button>
 										{/if}
 									{:else if col.type === 'status'}

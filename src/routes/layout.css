@@ -468,6 +468,15 @@ button svg {
 	background-color: var(--danger-solid-hover);
 }
 
+.button-primary,
+.button-submit,
+.button-secondary,
+.button-inverted,
+.button-danger {
+	font-size: 14px;
+	font-weight: 700;
+}
+
 .title {
 	margin: 4px 0 28px;
 	padding: 0 10px;
@@ -1051,6 +1060,11 @@ textarea.invalid:focus {
 
 :root {
 	--mnav-h: 0px;
+	--savebar-h: 0px;
+}
+
+:root:has(.save-bar) {
+	--savebar-h: 70px;
 }
 
 @media (max-width: 767px) {
@@ -1060,6 +1074,10 @@ textarea.invalid:focus {
 
 	:root {
 		--control-h: 44px;
+	}
+
+	:root:has(.save-bar) {
+		--savebar-h: 100px;
 	}
 
 	html {

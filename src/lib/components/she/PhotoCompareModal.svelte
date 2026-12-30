@@ -132,11 +132,11 @@
 	{#if check}
 		<div class="toolbar">
 			<div class="hse-tabs" role="tablist">
-				<button type="button" role="tab" aria-selected={view === 'side'} class:on={view === 'side'} onclick={() => (view = 'side')}>Side by side</button>
+				<button type="button" role="tab" aria-selected={view === 'side'} class:on={view === 'side'} onclick={() => (view = 'side')}>Side by Side</button>
 				<button type="button" role="tab" aria-selected={view === 'overlay'} class:on={view === 'overlay'} onclick={() => (view = 'overlay')}>Overlay</button>
 			</div>
 			{#if view === 'side'}
-				<label class="toggle"><input type="checkbox" bind:checked={showPeople} /> Show detected people</label>
+				<label class="toggle"><input type="checkbox" bind:checked={showPeople} /> Show Detected People</label>
 			{:else}
 				<label class="toggle slider">
 					<span>New</span>
@@ -180,7 +180,7 @@
 							{/if}
 						</div>
 						{#if p.url}
-							<a class="open" href={p.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /> Open full size</a>
+							<a class="open" href={p.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={13} /> Open Full Size</a>
 						{/if}
 					</figure>
 				{/each}
@@ -237,16 +237,16 @@
 
 	{#snippet footer()}
 		{#if check && canReview && check.status !== 'pending'}
-			<button type="button" class="hse-btn ghost sm" onclick={() => review('pending')} disabled={busy}><RotateCcw size={14} /> Undo review</button>
+			<button type="button" class="hse-btn ghost sm" onclick={() => review('pending')} disabled={busy}><RotateCcw size={14} /> Undo Review</button>
 		{/if}
 		<span class="spacer"></span>
 		<button type="button" class="hse-btn ghost" onclick={() => onclose?.()} disabled={busy}>Close</button>
 		{#if check && canReview}
 			{#if check.status !== 'dismissed'}
-				<button type="button" class="hse-btn ghost" onclick={() => review('dismissed')} disabled={busy}><CircleCheck size={16} /> Not a re-used photo</button>
+				<button type="button" class="hse-btn ghost" onclick={() => review('dismissed')} disabled={busy}><CircleCheck size={16} /> Not a Re-used Photo</button>
 			{/if}
 			{#if check.status !== 'confirmed'}
-				<button type="button" class="hse-btn red" onclick={() => review('confirmed')} disabled={busy}><CircleX size={16} /> {busy ? 'Saving…' : 'Confirm re-used photo'}</button>
+				<button type="button" class="hse-btn red" onclick={() => review('confirmed')} disabled={busy}><CircleX size={16} /> {busy ? 'Saving…' : 'Confirm Re-used Photo'}</button>
 			{/if}
 		{/if}
 	{/snippet}

@@ -687,12 +687,11 @@
 <div class="hse-page">
 	<div class="hse-head">
 		<div>
-			<h1>Submission History</h1>
 			<p class="hse-sub">Everything you have submitted, grouped by form. Open a form to see its records.</p>
 		</div>
 		<div class="hse-head-actions">
 			<button type="button" class="hse-btn ghost sm" onclick={toggleAll} disabled={loading || !visibleGroups.length}>
-				{allOpen ? 'Collapse all' : 'Expand all'}
+				{allOpen ? 'Collapse All' : 'Expand All'}
 			</button>
 		</div>
 	</div>
@@ -713,7 +712,7 @@
 				onclick={() => {
 					fromDate = '';
 					toDate = '';
-				}}>Clear dates</button
+				}}>Clear Dates</button
 			>
 		{/if}
 		<p class="total" aria-live="polite">
@@ -829,7 +828,7 @@
 	onclose={closeEmail}
 >
 	<form id="email-copy-form" class="email-form" use:validation onsubmit={sendEmailCopy}>
-		<label for="email-copy-to">Send the PDF to</label>
+		<label for="email-copy-to">Send the PDF To</label>
 		<input id="email-copy-to" type="email" bind:value={emailAddress} required />
 	</form>
 	{#snippet footer()}

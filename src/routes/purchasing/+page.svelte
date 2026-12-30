@@ -305,7 +305,7 @@
 			<datalist id="ten-projects">{#each projectNames as n (n)}<option value={n}></option>{/each}</datalist>
 			<datalist id="ten-sss">{#each sssFor(tenancy.project) as n (n)}<option value={n}></option>{/each}</datalist>
 			<section class="hse-panel"><h4>Tenancy Agreement</h4><div class="panel">
-				<label class="hse-btn ghost sm upload"><Paperclip size={14} /> Upload agreement (PDF / image)<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onchange={pickAgreement} /></label>
+				<label class="hse-btn ghost sm upload"><Paperclip size={14} /> Upload Agreement (PDF / Image)<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" onchange={pickAgreement} /></label>
 				{#if agreementFile}<small class="hse-hint">Attached: <span data-no-translate>{agreementFile.name}</span></small>
 				{:else if tenancy.agreement}<small class="hse-hint">Current: <span data-no-translate>{tenancy.agreement.name}</span></small>{/if}
 			</div></section>
@@ -363,7 +363,7 @@
 							<span><small>Check-Out</small>{formatDMY(r.endDate) || '—'}</span>
 							<span>
 								<small>Agreement</small>
-								{#if r.agreement?.path}<button type="button" class="hse-link-btn" onclick={() => openAgreement(r.agreement)}><Paperclip size={13} /> View file</button>{:else}—{/if}
+								{#if r.agreement?.path}<button type="button" class="hse-link-btn" onclick={() => openAgreement(r.agreement)}><Paperclip size={13} /> View File</button>{:else}—{/if}
 							</span>
 						</div>
 						<div class="rec-actions">

@@ -42,7 +42,7 @@
 	<span class="doc-label">{label}{#if required}<em> — Mandatory</em>{/if}</span>
 	{#if hint}<small class="hse-hint">{hint}</small>{/if}
 	<div class="doc-row">
-		<label class="hse-btn ghost sm" for={id}><Paperclip size={15} /> {value ? 'Replace file' : 'Choose file'}</label>
+		<label class="hse-btn ghost sm" for={id}><Paperclip size={15} /> {value ? 'Replace File' : 'Choose File'}</label>
 		<input {id} type="file" {accept} onchange={pick} hidden />
 		{#if value}
 			<span class="name" data-no-translate>Attached: {value.name}</span>

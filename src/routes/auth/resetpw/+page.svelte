@@ -92,7 +92,7 @@
 	<h1 class="auth-title">Reset Your Password</h1>
 	{#if !canReset}
 		<p class="auth-sub">This reset link is invalid or has expired. Request a new one to continue.</p>
-		<a href="/auth/forgotpw" class="link-button">Request a new link</a>
+		<a href="/auth/forgotpw" class="link-button">Request a New Link</a>
 	{:else}
 		<p class="auth-sub">Choose a new password with at least 8 characters.</p>
 		<form use:validation on:submit={submitNewPassword}>
@@ -118,11 +118,11 @@
 				<p class="error">{errorMsg}</p>
 			{/if}
 			<button type="submit" class="button-primary" disabled={saving}>
-				{saving ? 'Updating…' : 'Update password'}
+				{saving ? 'Updating…' : 'Update Password'}
 			</button>
 		</form>
 	{/if}
-	<p class="back"><a href="/signin">Back to sign in</a></p>
+	<p class="back"><a href="/signin">Back to Sign In</a></p>
 </AuthShell>
 
 <style>

@@ -3,26 +3,38 @@ import ExcelJS from 'exceljs';
 import { getSupabaseAdmin } from "../supabase-admin";
 import { monthLabel, safeName } from "../make/format";
 import { fullName, staffId } from "../make/reports";
+import { WEEKLY_PPE_START, shiftDay } from "$lib/she/weekly";
+import { MYDateKey } from "$lib/submission-timing";
 
-const TZ_OFFSET = '+08:00';
+const PAGE_SIZE = 1000;
 const FORMS = [
-    { key: 'tbm', table: 'tbm-submissions', label: 'e-TBM' },
-    { key: 'ppe', table: 'ppe-submissions', label: 'e-PPE' },
-    { key: 'hkp', table: 'hkp-submissions', label: 'e-HKP' }
+    { key: 'tbm', label: 'e-TBM' },
+    { key: 'ppe', label: 'e-PPE' },
+    { key: 'hkp', label: 'e-HKP' }
 ];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const STATUS_FILL = { Working: 'FFC6EFCE', Incomplete: 'FFFFEB9C', 'Not Working': 'FFF2F2F2' };
 
 const pad = (n) => String(n).padStart(2, '0');
 
-function myDateKey(ts) {
-    const d = new Date(new Date(ts).getTime() + 8 * 60 * 60 * 1000);
-    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+function statusOf(days, key, todayKey) {
+    const s = days[key] ?? {};
+    const required = ['tbm', 'hkp'];
+    const isMonday = new Date(`${key}T00:00:00Z`).getUTCDay() === 1;
+    const ppePending = !s.ppe && key >= WEEKLY_PPE_START && todayKey <= shiftDay(key, 5);
+    if (isMonday && !ppePending) required.push('ppe');
+    const done = required.filter((k) => s[k]).length;
+    return done === required.length ? 'Working' : done > 0 ? 'Incomplete' : 'Not Working';
 }
 
-function statusOf(s) {
-    const count = FORMS.filter((f) => s?.[f.key]).length;
-    return count === FORMS.length ? 'Working' : count > 0 ? 'Incomplete' : 'Not Working';
+async function fetchAll(query) {
+    const rows = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error: e } = await query().order('id').range(from, from + PAGE_SIZE - 1);
+        if (e) error(500, e.message);
+        rows.push(...(data ?? []));
+        if ((data?.length ?? 0) < PAGE_SIZE) return rows;
+    }
 }
 
 function sheetName(name, used) {
@@ -42,33 +54,43 @@ function styleHeader(row) {
 export async function buildWorkingDaysWorkbook({ year, month, userId }) {
     const db = getSupabaseAdmin();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const startISO = `${year}-${pad(month + 1)}-01T00:00:00${TZ_OFFSET}`;
-    const next = month === 11 ? `${year + 1}-01-01` : `${year}-${pad(month + 2)}-01`;
-    const endISO = `${next}T00:00:00${TZ_OFFSET}`;
+    const firstDay = `${year}-${pad(month + 1)}-01`;
+    const lastDay = `${year}-${pad(month + 1)}-${pad(daysInMonth)}`;
+    const todayKey = MYDateKey(new Date().toISOString());
 
-    const results = await Promise.all(
-        FORMS.map((f) => {
-            let q = db
-                .from(f.table)
-                .select('created_by, created_at')
-                .gte('created_at', startISO)
-                .lt('created_at', endISO);
+    const rowsOf = (table, dateColumn, filter = (q) => q) =>
+        fetchAll(() => {
+            let q = filter(db.from(table).select(`created_by, ${dateColumn}`).gte(dateColumn, firstDay).lte(dateColumn, lastDay));
             if (userId) q = q.eq('created_by', userId);
             return q;
-        })
-    );
+        });
+
+    const [tbm, hkp, weeklyPpe, dailyPpe] = await Promise.all([
+        rowsOf('tbm_submissions', 'meeting_date'),
+        rowsOf('hkp_submissions', 'activity_date'),
+        rowsOf('ppe_submissions', 'week_start', (q) => q.eq('is_weekly', true)),
+        firstDay < WEEKLY_PPE_START
+            ? rowsOf('ppe_submissions', 'activity_date', (q) => q.lt('activity_date', WEEKLY_PPE_START))
+            : []
+    ]);
+
     const byUser = new Map();
-    results.forEach((res, i) => {
-        if (res.error) error(500, res.error.message);
-        for (const row of res.data ?? []) {
+    for (const [key, column, rows] of [
+        ['tbm', 'meeting_date', tbm],
+        ['hkp', 'activity_date', hkp],
+        ['ppe', 'week_start', weeklyPpe],
+        ['ppe', 'activity_date', dailyPpe]
+    ]) {
+        for (const row of rows) {
+            const date = String(row[column] ?? '').slice(0, 10);
+            if (!row.created_by || !date) continue;
             if (!byUser.has(row.created_by)) byUser.set(row.created_by, {});
             const days = byUser.get(row.created_by);
-            const key = myDateKey(row.created_at);
-            (days[key] ??= {})[FORMS[i].key] = true;
+            (days[date] ??= {})[key] = true;
         }
-    });
+    }
 
-    const userIds = userId ? [userId] : [,,,byUser.keys()];
+    const userIds = userId ? [userId] : [...byUser.keys()];
     if (userIds.length === 0) error(404, 'There are no working day records for this month.');
 
     const [{ data: profiles, error: pErr }, { data: holidays, error: hErr }] = await Promise.all([
@@ -122,7 +144,7 @@ export async function buildWorkingDaysWorkbook({ year, month, userId }) {
         for (const person of people) {
             const counts = { Working: 0, Incomplete: 0, 'Not Working': 0 };
             for (let d = 1; d <= daysInMonth; d++) {
-                counts[statusOf(person.days[`${year}-${pad(month + 1)}-${pad(d)}`])]++;
+                counts[statusOf(person.days, `${year}-${pad(month + 1)}-${pad(d)}`, todayKey)]++;
             }
             ws.addRow({
                 name: person.name,
@@ -153,7 +175,7 @@ export async function buildWorkingDaysWorkbook({ year, month, userId }) {
 		for (let d = 1; d <= daysInMonth; d++) {
 			const key = `${year}-${pad(month + 1)}-${pad(d)}`;
 			const s = person.days[key];
-			const status = statusOf(s);
+			const status = statusOf(person.days, key, todayKey);
 			const row = ws.addRow({
 				date: `${pad(d)}/${pad(month + 1)}/${year}`,
 				day: WEEKDAYS[new Date(year, month, d).getDay()],

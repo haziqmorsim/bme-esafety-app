@@ -165,14 +165,14 @@
 	<Need ok={!editing} label="Inventory" message="Save or cancel the inventory edits before submitting." />
 	<Need ok={current.length > 0} label="Inventory" message="Add inventory items for this brand and type first." />
 	<div class="inv-head">
-		<b>Inventory checklist ({list.length} items)</b>
+		<b>Inventory Checklist ({list.length} Items)</b>
 		{#if editing}
 			<span class="btns">
-				<button type="button" class="hse-btn green sm" onclick={saveTemplate}>Save inventory list</button>
+				<button type="button" class="hse-btn green sm" onclick={saveTemplate}>Save Inventory List</button>
 				<button type="button" class="hse-btn ghost sm" onclick={() => (editing = false)}>Cancel</button>
 			</span>
 		{:else}
-			<button type="button" class="hse-btn ghost sm" onclick={beginEdit}><Pencil size={14} /> Edit inventory list</button>
+			<button type="button" class="hse-btn ghost sm" onclick={beginEdit}><Pencil size={14} /> Edit Inventory List</button>
 		{/if}
 	</div>
 
@@ -220,7 +220,7 @@
 	{/if}
 	{#if editing}
 		<button type="button" class="hse-btn ghost sm" onclick={() => (rows = [...rows, { item: '', category: '', qty: 1, unit: 'Pcs' }])}>
-			<Plus size={14} /> Add item
+			<Plus size={14} /> Add Item
 		</button>
 	{/if}
 

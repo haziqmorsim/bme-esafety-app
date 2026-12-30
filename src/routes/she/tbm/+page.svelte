@@ -159,6 +159,9 @@
 			if (!editing && D.mh.some((r) => r.createdBy === $sheProfile?.id && r.date === mhDate && r.site === $selectedSite)) {
 				return flagInvalid('#mh-date', 'An entry already exists for this date. Edit the existing entry.');
 			}
+			if (!mhRows.some((x) => String(x.heads ?? '').trim() !== '' && String(x.hours ?? '').trim() !== '')) {
+				return flagInvalid('#mh-heads', 'Enter the heads and hours for at least one designation.');
+			}
 			savingMh = true;
 			const breakdown = mhRows.map((x) => ({
 				designation: String(x.designation).trim(),
@@ -217,7 +220,7 @@
 		</form>
 
 		{#if isAdmin}
-			<h2 class="hse-title">Toolbox Meeting Performance</h2>
+			<h2 class="hse-card-title">Toolbox Meeting Performance</h2>
 			<section class="hse-card">
 				<ChartBox build={(P) => CHARTS.tbm(D, P)[0]} height={320} label="Toolbox meeting chart" />
 			</section>
@@ -291,7 +294,7 @@
 										</span>
 									{/if}
 								</td>
-								<td><input type="number" min="0" step="1" bind:value={r.heads} aria-label="Heads for {r.designation || 'designation'}" /></td>
+								<td><input id={i === 0 ? 'mh-heads' : undefined} type="number" min="0" step="1" bind:value={r.heads} aria-label="Heads for {r.designation || 'designation'}" /></td>
 								<td><input type="number" min="0" max="24" step="any" bind:value={r.hours} aria-label="Hours for {r.designation || 'designation'}" /></td>
 								<td class="num">{(n(r.heads) * n(r.hours)).toLocaleString('en-MY')}</td>
 								<td><input placeholder="Remarks" bind:value={r.remarks} /></td>

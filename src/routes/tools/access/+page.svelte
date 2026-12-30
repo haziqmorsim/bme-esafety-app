@@ -158,7 +158,7 @@
 					</div>
 					<form class="add" onsubmit={(e) => { e.preventDefault(); const next = add(sites, newSite, '#new-site'); if (next) { sites = next; newSite = ''; } }}>
 						<input id="new-site" class="hse-input" placeholder="New site name" maxlength={LOCATION_NAME_MAX} bind:value={newSite} />
-						<button class="hse-btn ghost" disabled={!newSite.trim()}><Plus size={15} /> Add site</button>
+						<button class="hse-btn ghost" disabled={!newSite.trim()}><Plus size={15} /> Add Site</button>
 					</form>
 				</div>
 				<div>
@@ -170,7 +170,7 @@
 					</div>
 					<form class="add" onsubmit={(e) => { e.preventDefault(); const next = add(areas, newArea, '#new-area'); if (next) { areas = next; newArea = ''; } }}>
 						<input id="new-area" class="hse-input" placeholder="New area name" maxlength={LOCATION_NAME_MAX} bind:value={newArea} />
-						<button class="hse-btn ghost" disabled={!newArea.trim()}><Plus size={15} /> Add area</button>
+						<button class="hse-btn ghost" disabled={!newArea.trim()}><Plus size={15} /> Add Area</button>
 					</form>
 				</div>
 			</div>
@@ -213,7 +213,7 @@
 								<span class="hse-tag">{u.draft.areas.length ? u.draft.areas.join(', ') : 'All areas'}</span>
 							</div>
 							<div class="btns">
-								<button type="button" class="hse-btn ghost sm" onclick={() => (open = open === u.id ? null : u.id)}>{open === u.id ? 'Done' : 'Sites & areas'}</button>
+								<button type="button" class="hse-btn ghost sm" onclick={() => (open = open === u.id ? null : u.id)}>{open === u.id ? 'Done' : 'Sites & Areas'}</button>
 								<button type="button" class="hse-btn sm" onclick={() => saveUser(u)} disabled={!dirty(u) || saving === u.id}>{saving === u.id ? 'Saving…' : 'Save'}</button>
 							</div>
 							{#if open === u.id}

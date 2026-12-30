@@ -336,7 +336,7 @@
 		{#if bootSlow}
 			<p>{$language === 'ms' ? 'Mengambil masa lebih lama daripada biasa.' : 'This is taking longer than usual.'}</p>
 			<button type="button" onclick={() => location.reload()}>
-				{$language === 'ms' ? 'Muat semula' : 'Reload'}
+				{$language === 'ms' ? 'Muat Semula' : 'Reload'}
 			</button>
 		{/if}
 	</div>

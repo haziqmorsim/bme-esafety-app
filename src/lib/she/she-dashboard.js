@@ -141,10 +141,8 @@ export function summarise(rows) {
 			.slice(0, 8),
 		levels: LEVELS.map((_, i) => scoredSites.filter((s) => levelOf(s.score) === i + 1).length),
 		departments: [...DEPARTMENTS, ...otherDepts]
-			.map((label) => ({ label, score: average(depts.get(label) ?? []) }))
-			.filter((d) => d.score != null),
+			.map((label) => ({ label, score: average(depts.get(label) ?? []) })),
 		quarters: [1, 2, 3, 4]
 			.map((q) => ({ label: `Q${q}`, score: average(quarters.get(q) ?? []) }))
-			.filter((q) => q.score != null)
 	};
 }

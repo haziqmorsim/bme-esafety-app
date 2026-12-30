@@ -462,7 +462,7 @@
 				<p><b>Position:</b> {u.position ?? '-'}</p>
 				<p><b>Region:</b> {u.region ?? '-'}</p>
 			</div>
-			<p class="last-signin"><b>Last sign in at:</b> {lastSignInText(u.id, lastSignIn, lastSignInLoaded)}</p>
+			<p class="last-signin"><b>Last Sign In at:</b> {lastSignInText(u.id, lastSignIn, lastSignInLoaded)}</p>
 			<div class="button-modify">
 				<button class="button-edit" onclick={() => openEditModal(u)}>
 					<Pencil size={16} /><span>Edit</span>
@@ -761,7 +761,14 @@
 		justify-content: center;
 		gap: 6px;
 		width: 100%;
-		height: 34px;
+		min-height: 32px;
+		padding: 0 10px;
+		font-size: 12px;
+		font-weight: 700;
+	}
+
+	.button-edit {
+		background-color: var(--fill);
 	}
 
 	.button-delete {

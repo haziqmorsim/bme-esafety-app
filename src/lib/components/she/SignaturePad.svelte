@@ -72,7 +72,7 @@
 	></canvas>
 	<div class="sig-foot">
 		<span class="hse-hint">{value ? 'Signed' : 'Sign inside the box with your finger, pen or mouse.'}</span>
-		<button type="button" class="hse-btn ghost sm" onclick={clear}><Eraser size={15} /> Clear signature</button>
+		<button type="button" class="hse-btn ghost sm" onclick={clear}><Eraser size={15} /> Clear Signature</button>
 	</div>
 </div>
 

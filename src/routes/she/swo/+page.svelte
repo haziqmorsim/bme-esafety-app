@@ -176,7 +176,7 @@
 	>
 		{#snippet actions(row)}
 			{#if row.status === 'Open' && canManage($sheProfile, row)}
-				<button type="button" class="hse-link-btn" onclick={() => openLift(row)}>Lift order</button>
+				<button type="button" class="hse-link-btn" onclick={() => openLift(row)}>Lift Order</button>
 			{:else}
 				<span class="hse-hint">{row.lifted ? `Lifted ${formatDMY(row.lifted)}` : '-'}</span>
 			{/if}
@@ -194,7 +194,7 @@
 	{/if}
 	{#snippet footer()}
 		<button type="button" class="hse-btn ghost" onclick={() => (liftRow = null)} disabled={lifting}>Cancel</button>
-		<button type="submit" form="lift-form" class="hse-btn navy" disabled={lifting}>{lifting ? 'Saving…' : 'Lift order'}</button>
+		<button type="submit" form="lift-form" class="hse-btn navy" disabled={lifting}>{lifting ? 'Saving…' : 'Lift Order'}</button>
 	{/snippet}
 </Modal>
 

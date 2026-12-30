@@ -291,7 +291,7 @@
 	.fab {
 		position: fixed;
 		right: 18px;
-		bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+		bottom: calc(18px + var(--savebar-h, 0px) + env(safe-area-inset-bottom, 0px));
 		z-index: 80;
 		display: inline-flex;
 		align-items: center;
@@ -657,7 +657,7 @@
 
 	@media (max-width: 767px) {
 		.fab {
-			bottom: calc(var(--mnav-h, 0px) + 12px + env(safe-area-inset-bottom, 0px));
+			bottom: calc(var(--mnav-h, 0px) + var(--savebar-h, 0px) + 12px + env(safe-area-inset-bottom, 0px));
 		}
 
 		.panel {

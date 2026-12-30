@@ -154,7 +154,7 @@
 							</td>
 						</tr>
 					{:else}
-						<tr><td colspan="8" class="hse-empty">{$certState === 'loading' ? 'Loading…' : 'No profiles in the register yet.'}</td></tr>
+						<tr><td colspan="8" class="hse-empty">{$certState === 'loading' ? 'Loading…' : query.trim() ? 'No records match.' : 'No profiles in the register yet.'}</td></tr>
 					{/each}
 				</tbody>
 			</table>
@@ -190,7 +190,7 @@
 	{/if}
 	{#snippet footer()}
 		<button type="button" class="hse-btn ghost" onclick={() => (draft = null)} disabled={saving}>Cancel</button>
-		<button type="submit" form="cert-form" class="hse-btn green" disabled={saving}>{saving ? 'Saving…' : 'Save record'}</button>
+		<button type="submit" form="cert-form" class="hse-btn green" disabled={saving}>{saving ? 'Saving…' : 'Save Record'}</button>
 	{/snippet}
 </Modal>
 

@@ -103,11 +103,11 @@
 		<p class="hse-hint scope">
 			Site and area follow the selection at the top of the page ({$selectedSite}{$selectedArea !== 'All Areas' ? ' · ' + $selectedArea : ''}). Hazards are exported for every site.
 		</p>
-		<h3 class="count">{loading ? 'Loading…' : `${data.length} matching record${data.length === 1 ? '' : 's'}`}</h3>
+		<h3 class="count">{loading ? 'Loading…' : `${data.length} Matching Record${data.length === 1 ? '' : 's'}`}</h3>
 		<div class="row">
 			<button type="button" class="hse-btn green" onclick={excel} disabled={busy || !data.length}><Download size={16} /> Excel</button>
 			<button type="button" class="hse-btn navy" onclick={pdf} disabled={!data.length}><Printer size={16} /> PDF</button>
-			<button type="button" class="hse-btn ghost" onclick={csv} disabled={!data.length}><Download size={16} /> Download CSV</button>
+			<button type="button" class="hse-btn ghost" onclick={csv} disabled={!data.length}><Download size={16} /> CSV</button>
 		</div>
 	</section>
 

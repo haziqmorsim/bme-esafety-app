@@ -117,22 +117,14 @@ export const NAV = [
 			}
 		]
 	},
-	{
-		href: '/tools',
-		label: 'Additional Tools',
-		icon: Wrench,
-		group: 'SYSTEM TOOLS',
-		keywords: ['additional tools', 'tools'],
-		children: [
-			{ href: '/tools/hazards', label: 'Hazard Database & Review', icon: TriangleAlert, keywords: ['hazard database', 'hazard review', 'hazards', 'suggestion', 'approve hazard'] },
-			{ href: '/tools/export', label: 'Data Export Centre', icon: Download, need: 'manager', keywords: ['export', 'download', 'excel', 'csv', 'pdf'] },
-			{ href: '/tools/audit', label: 'Audit, Backup & Setup', icon: DatabaseBackup, keywords: ['backup', 'restore', 'audit trail', 'setup'] },
-			{ href: '/tools/access', label: 'Admin — Access Control', icon: KeyRound, need: 'manager', keywords: ['access control', 'sites', 'areas', 'roles', 'permission'] },
-			{ href: '/admin/user-information', label: 'Admin — User Management', icon: UserCog, need: 'administration', keywords: ['user information', 'users', 'staff list', 'edit user', 'add user'] },
-			{ href: '/admin/settings', label: 'Settings', icon: Settings, need: 'manager', keywords: ['settings', 'deadline settings', 'announcement', 'session timeout', 'tetapan'] },
-			{ href: '/tools/legacy-forms', label: 'Legacy e-Forms', icon: LayoutGrid, keywords: ['legacy', 'e-form', 'claim', 'e-scf', 'staff claim', 'calendar', 'old menu', 'main menu'] }
-		]
-	}
+	{ href: '/tools/hazards', label: 'Hazard Database & Review', group: 'SYSTEM TOOLS', icon: TriangleAlert, keywords: ['hazard database', 'hazard review', 'hazards', 'suggestion', 'approve hazard'] },
+	{ href: '/tools/export', label: 'Data Export Centre', icon: Download, need: 'manager', keywords: ['export', 'download', 'excel', 'csv', 'pdf'] },
+	{ href: '/tools/audit', label: 'Audit, Backup & Setup', icon: DatabaseBackup, keywords: ['backup', 'restore', 'audit trail', 'setup'] },
+	{ href: '/tools/access', label: 'Admin — Access Control', icon: KeyRound, need: 'manager', keywords: ['access control', 'sites', 'areas', 'roles', 'permission'] },
+	{ href: '/admin/user-information', label: 'Admin — User Management', icon: UserCog, need: 'administration', keywords: ['user information', 'users', 'staff list', 'edit user', 'add user'] },
+	{ href: '/admin/settings', label: 'Settings', icon: Settings, need: 'manager', keywords: ['settings', 'deadline settings', 'announcement', 'session timeout', 'tetapan'] },
+	{ href: '/tools/legacy-forms', label: 'Legacy e-Forms', icon: LayoutGrid, keywords: ['legacy', 'e-form', 'claim', 'e-scf', 'staff claim', 'calendar', 'old menu', 'main menu'] },
+	{ href: '/tools', label: 'System Tools', icon: Wrench, hidden: true, keywords: ['system tools', 'tools'] }
 ];
 
 export const PORTAL_NAV = [
@@ -144,6 +136,8 @@ function flatten(items, parent = null) {
 }
 
 export const NAV_FLAT = flatten(NAV);
+
+export const TOOLS = NAV.filter((item) => item.href.startsWith('/tools/') || item.href.startsWith('/admin/'));
 
 function matches(href, pathname) {
 	if (href === '/') return pathname === '/';
@@ -175,7 +169,15 @@ function prune(items, profile) {
 export function navFor(profile) {
 	if (!profile) return [];
 	if (profile.isPortal) return PORTAL_NAV.map((item) => ({ ...item, children: [] }));
-	return prune(NAV, profile);
+	const shown = [];
+	let group;
+	for (const item of NAV) {
+		group = item.group ?? group;
+		if (item.hidden || !allowed(item, profile)) continue;
+		shown.push({ ...item, group, children: prune(item.children ?? [], profile) });
+		group = undefined;
+	}
+	return shown;
 }
 
 export function reachable(profile) {

@@ -205,11 +205,11 @@
 	</section>
 
 	<div class="view-row">
-		<button type="button" class="hse-btn green" onclick={exportExcel} disabled={!filtered.length}><Download size={16} /> Excel</button>
 		<div class="view-toggle">
 			<button type="button" class="hse-btn" class:navy={view === 'cards'} class:ghost={view !== 'cards'} onclick={() => (view = 'cards')}><LayoutGrid size={16} /> <span class="long">Card View</span><span class="short">Card</span></button>
 			<button type="button" class="hse-btn" class:navy={view === 'timeline'} class:ghost={view !== 'timeline'} onclick={() => (view = 'timeline')}><GanttChart size={16} /> <span class="long">Timeline View</span><span class="short">Timeline</span></button>
 		</div>
+		<button type="button" class="hse-btn green" onclick={exportExcel} disabled={!filtered.length}><Download size={16} /> Excel</button>
 	</div>
 
 	{#if loading}

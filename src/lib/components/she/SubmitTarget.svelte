@@ -103,10 +103,10 @@
 	}
 
 	select {
-		min-height: 36px;
+		min-height: 40px;
 		min-width: 160px;
 		border: 1px solid var(--line);
-		border-radius: 8px;
+		border-radius: 9px;
 		background-color: var(--surface);
 		color: var(--ink);
 		font-size: 14px;

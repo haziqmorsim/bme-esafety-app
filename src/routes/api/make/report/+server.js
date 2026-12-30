@@ -6,7 +6,7 @@ import { readPeriod } from "$lib/server/reports/request";
 const PAGE_FOR_REPORT = { claim: '/osh/claim-dashboard', ot: '/osh/calendar-view' };
 
 export async function POST({ request }) {
-    const user = getRequestUser(request);
+    const user = await getRequestUser(request);
     if (!user) error(401, 'Please sign in again.');
 
     const { body, year, month, userId } = await readPeriod(request);

@@ -495,7 +495,7 @@ footer{font-size:8pt;color:#555;margin-top:6px}section:last-of-type{page-break-a
 											{/if}
 										</div>
 										<button type="button" class="unit-count" onclick={() => (active = i)} aria-label="Open tab {i + 1}">
-											{answeredIn(u)}/{items.length} answered
+											{answeredIn(u)}/{items.length} Answered
 										</button>
 									</div>
 								{/each}
@@ -509,7 +509,7 @@ footer{font-size:8pt;color:#555;margin-top:6px}section:last-of-type{page-break-a
 						<div class="progress" role="progressbar" aria-valuenow={progress} aria-valuemin="0" aria-valuemax="100">
 							<span style="width:{progress}%"></span>
 						</div>
-						<span class="hse-hint">{answered}/{items.length} answered</span>
+						<span class="hse-hint">{answered}/{items.length} Answered</span>
 						<button type="button" class="hse-link-btn" onclick={() => (units[active].answers = Object.fromEntries(items.map((_, i) => [i, options[0]])))}>All {options[0]}</button>
 					</div>
 
@@ -847,7 +847,13 @@ footer{font-size:8pt;color:#555;margin-top:6px}section:last-of-type{page-break-a
 
 	.remark {
 		flex-basis: 100%;
-		min-height: 36px;
+		min-height: 40px;
+	}
+
+	@media (max-width: 767px) {
+		input.remark {
+			min-height: 44px;
+		}
 	}
 
 	.items.edit select {

@@ -194,9 +194,9 @@
 	<section class="hse-card">
 		<h2 class="hse-card-title"><DatabaseBackup size={18} /> Backup &amp; Restore</h2>
 		<div class="row">
-			<button type="button" class="hse-btn" onclick={backup} disabled={backingUp}><Download size={16} /> {backingUp ? 'Preparing…' : 'Download full backup (JSON)'}</button>
+			<button type="button" class="hse-btn" onclick={backup} disabled={backingUp}><Download size={16} /> {backingUp ? 'Preparing…' : 'Download Full Backup (JSON)'}</button>
 			{#if isAdmin}
-				<label class="hse-btn ghost file"><Upload size={16} /> Restore from backup<input type="file" accept=".json,application/json" onchange={pickRestore} hidden /></label>
+				<label class="hse-btn ghost file"><Upload size={16} /> Restore from Backup<input type="file" accept=".json,application/json" onchange={pickRestore} hidden /></label>
 			{/if}
 		</div>
 		<p class="hse-hint">
@@ -245,15 +245,15 @@
 	</section>
 
 	<section class="hse-card">
-		<h4><b>Database &amp; files</b></h4>
+		<h4><b>Database &amp; Files</b></h4>
 		<ol>
 			<li>Supabase. SHE tables are created by <code>she_migration.sql</code>.</li>
 			<li>Photos go to the private <code>hse_uploads</code> bucket (Toolbox, PPE and Housekeeping photos stay in their existing buckets).</li>
 			<li>Row-level security enforces roles on every write: Viewer = read-only, Submitter = add own records, Site Admin = manage records of assigned sites, SHE Admin = everything incl. hazard approvals and restores.</li>
 		</ol>
-		<h4><b>Sign-in</b></h4>
+		<h4><b>Sign-In</b></h4>
 		<ol>
-			<li>Supabase Auth (the existing sign in / sign up pages). SHE roles and site access are set in Additional Tools &gt; Admin — Access Control.</li>
+			<li>Supabase Auth (the existing sign in / sign up pages). SHE roles and site access are set in System Tools &gt; Admin — Access Control.</li>
 		</ol>
 		<h4><b>AI</b></h4>
 		<ol>
@@ -266,7 +266,7 @@
 	</section>
 </div>
 
-<Modal open={Boolean(restoreFile)} title="Restore from backup" size="sm" busy={restoring} onclose={() => (restoreFile = null)}>
+<Modal open={Boolean(restoreFile)} title="Restore from Backup" size="sm" busy={restoring} onclose={() => (restoreFile = null)}>
 	{#if restoreFile}
 		<p>
 			<b>{restoreFile.name}</b> – made {formatDMYTime(restoreFile.json.at, true)} by {restoreFile.json.by || 'unknown'}.
@@ -275,7 +275,7 @@
 	{/if}
 	{#snippet footer()}
 		<button type="button" class="hse-btn ghost" onclick={() => (restoreFile = null)} disabled={restoring}>Cancel</button>
-		<button type="button" class="hse-btn" onclick={restore} disabled={restoring}>{restoring ? 'Restoring…' : 'Restore missing records'}</button>
+		<button type="button" class="hse-btn" onclick={restore} disabled={restoring}>{restoring ? 'Restoring…' : 'Restore Missing Records'}</button>
 	{/snippet}
 </Modal>
 

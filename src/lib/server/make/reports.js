@@ -229,7 +229,7 @@ export async function sendReportEmail({ report, me, user, year, month, userId, r
                 typeofclaim: r.typeofclaim,
                 name: forMe ? myName : r.username,
                 email: forMe ? myEmail : r.useremail,
-                lines: otOneLines(r.items)
+                lines: otOneLine(r.items)
             }
         );
     } else {
@@ -250,7 +250,7 @@ export async function sendReportEmail({ report, me, user, year, month, userId, r
         );
     }
 
-    return { send: toSend.length, skipped };
+    return { sent: toSend.length, skipped };
 }
 
 const DOWNLOAD_TIMEOUT_MS = 170_000;
@@ -309,7 +309,7 @@ export async function downloadClaimForms({ year, month, userId }) {
 
     return {
         fileName: safeName(`Staff Claim Forms_${monthLabel(year, month)}.zip`),
-        contentType: 'application.zip',
+        contentType: 'application/zip',
         bytes: await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
     };
 }
