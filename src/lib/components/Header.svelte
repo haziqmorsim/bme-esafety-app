@@ -113,7 +113,7 @@
 				{#if menuShown}
 					<div id="user-pop" class="user-pop" role="dialog" aria-label="Account">
 						<span class="user-name" data-no-translate>{$sheProfile.name}</span>
-						<span class="user-emp"><span>Employee No.</span><span data-no-translate>: {$sheProfile.employeeNo || '-'}</span></span>
+						<span class="user-emp"><span data-no-translate>{$sheProfile.employeeNo || '-'}</span></span>
 						<span class="user-role">{$sheProfile.userType || $sheProfile.role}</span>
 						<div class="pop-actions">
 							<div class="pop-lang">

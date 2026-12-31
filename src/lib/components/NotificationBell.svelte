@@ -11,6 +11,9 @@
     import { toast } from "$lib/stores/toast";
     import { notifications, notificationState, unreadCount, startNotifications, stopNotifications, refreshNotifications, markAllRead, markRead } from "$lib/she/notifications";
 
+    /** @type {{ open?: boolean }} */
+    let { open = $bindable(false) } = $props();
+
     /** @type {HTMLElement | undefined} */
     let box = $state();
     
