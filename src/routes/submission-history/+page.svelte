@@ -95,7 +95,7 @@
 				['Meeting Time', (r) => r.time, true],
 				['Topic', (r) => r.topic, true],
 				['Conducted By', (r) => r.supervisor, true],
-				['Attendees', (r) => r.attendees, true],
+				['Remarks', (r) => r.formRemarks, true],
 				['Submission Date', submitted]
 			],
 			photos: (r) => [

@@ -122,11 +122,10 @@ export const CHARTS = {
 				'bar',
 				k.map(shortDM),
 				[
-					ds('Attendance', k.map((x) => sum(g[x], (r) => r.attendees)), P.navy, { borderRadius: 6 }),
-					ds('Sessions', k.map((x) => g[x].length), P.red, { type: 'line', yAxisID: 'y1', tension: 0.3 })
+					ds('Sessions', k.map((x) => g[x].length), P.navy, { borderRadius: 6 })
 				],
-				'Daily TBM Attendance & Session Frequency',
-				{ scales: { y: { beginAtZero: true }, y1: { position: 'right', beginAtZero: true, ticks: { precision: 0 }, grid: { drawOnChartArea: false } } } }
+				'Daily TBM Session Frequency',
+				{ scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
 			)
 		];
 	},

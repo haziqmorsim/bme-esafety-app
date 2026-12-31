@@ -3,12 +3,14 @@
 	import Printer from '@lucide/svelte/icons/printer';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import { requireUser } from '$lib/auth-guard';
+	import MonthlyReportForm from '$lib/components/she/MonthlyReportForm.svelte';
 	import ChartBox from '$lib/components/she/ChartBox.svelte';
 	import { countUp } from '$lib/actions/countUp';
 	import { visibleRecords, loadModules, filterBySite, MODULE_KEYS } from '$lib/she/data';
 	import { selectedSite, selectedArea, sheProfile, ALL_SITES } from '$lib/she/context';
 	import { CHARTS, inMonth, sum, manhourStats } from '$lib/she/metrics';
 	import { mytToday } from '$lib/she/deadlines';
+	import { canSee } from '$lib/she/access';
 	import { appSettings } from '$lib/settings';
 
 	const KEYS = MODULE_KEYS.filter((k) => k !== 'haz');
@@ -47,7 +49,7 @@
 	]);
 
 	const rows = $derived([
-		['Toolbox Meetings', X.tbm.length, `${sum(X.tbm, (r) => r.attendees).toLocaleString('en-MY')} attendees`],
+		['Toolbox Meetings', X.tbm.length, `${new Set(X.tbm.map((r) => r.site)).size} projects covered`],
 		['Permits to Work', X.ptw.length, `${X.ptw.filter((r) => r.type === 'High Risk').length} high-risk`],
 		['PPE Inspections', X.ppe.length, `${X.ppe.length} worker checklists`],
 		['Housekeeping Inspections', X.hk.length, `${X.hk.filter((r) => r.status === 'Unsatisfactory').length} unsatisfactory`],
@@ -93,11 +95,13 @@
 		<div class="ph-site">{$selectedSite}{$selectedArea !== 'All Areas' ? ` · ${$selectedArea}` : ''}</div>
 	</div>
 
+	{#if ready}<MonthlyReportForm {month} />{/if}
+
 	<section class="hse-kpis">
 		{#each kpis as k, i (k.label)}
 			<div class="hse-kpi {k.tone}" style="--i:{i}">
 				{#if ready}
-					<b use:countUp={{ value: k.value, decimals: k.decimals ?? 0, suffix: k.suffix ?? '' }}>{k.value}</b>
+					<b use:countUp={{ value: k.value, decimals: k.decimals ?? 0, suffix: k.suffix ?? '' }}>{k.value.toFixed(k.decimals ?? 0)}</b>
 				{:else}
 					<b class="hse-skeleton" style="height:30px;width:50%;margin:0 auto"></b>
 				{/if}
@@ -125,7 +129,7 @@
 		</div>
 	</section>
 
-	{#if $sheProfile?.isAdmin}
+	{#if canSee('monthly-report-charts', $sheProfile)}
 		{#key month}
 			<div class="hse-grid-2 charts">
 				{#each CHART_LIST as [key, index], i (key + index)}
@@ -137,11 +141,6 @@
 		{/key}
 	{/if}
 
-	<div class="printonly signoff">
-		{#each ['Prepared by (SHE Officer)', 'Reviewed by (SHE Manager)', 'Approved by (Director)'] as s (s)}
-			<div>{s}</div>
-		{/each}
-	</div>
 </div>
 
 <style>
@@ -184,25 +183,6 @@
 	.ph-site {
 		color: #333;
 		font-size: 12px;
-	}
-
-	.signoff {
-		display: grid !important;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 32px;
-		padding-top: 40px;
-		font-size: 12px;
-	}
-
-	.signoff div {
-		padding-top: 4px;
-		border-top: 1px solid #000;
-	}
-
-	@media screen {
-		.signoff {
-			display: none !important;
-		}
 	}
 
 	@media print {

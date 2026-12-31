@@ -18,7 +18,7 @@ function toDepartment(value) {
 async function assertAdmin(admin, user, action = 'add users') {
     const { data: me, error: e } = await admin
         .from('profiles')
-        .select('department')
+        .select('department, hse_role')
         .eq('id', user.id)
         .maybeSingle();
     if (e) error(500, e.message);
@@ -26,7 +26,7 @@ async function assertAdmin(admin, user, action = 'add users') {
     const depts = (Array.isArray(me?.department) ? me.department : [me?.department]).map((d) => 
         String(d ?? '').trim().toLowerCase()
     );
-    if (!depts.includes('admin')) error(403, `Only Admin users can ${action}.`);
+    if (!depts.includes('admin') && !['HSE Admin', 'SHE Admin'].includes(me?.hse_role)) error(403, `Only SHE Admins can ${action}.`);
 }
 
 export async function GET({ request }) {

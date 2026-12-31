@@ -1,4 +1,5 @@
 <script>
+	import { untrack } from 'svelte';
 	import Building2 from '@lucide/svelte/icons/building-2';
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -10,9 +11,12 @@
 	 */
 	let { area = $bindable(''), areaRequired = false, areaLabel = 'Area' } = $props();
 
+	let mounted = false;
 	$effect(() => {
 		const a = $selectedArea;
-		area = a === ALL_AREAS ? '' : a;
+		const kept = !mounted && Boolean(untrack(() => area));
+		mounted = true;
+		if (!kept) area = a === ALL_AREAS ? '' : a;
 	});
 
 	const noSite = $derived($selectedSite === ALL_SITES);

@@ -1,5 +1,5 @@
 import { getSupabase } from '$lib/supabase';
-import { MODULES, friendlyError } from '$lib/she/data';
+import { MODULES, friendlyError, manhoursOf } from '$lib/she/data';
 import { scopeRecords } from '$lib/she/access';
 import { fromNoiseRow, requirement, screeningResult, NOISE_QUESTIONS } from '$lib/she/noise';
 import { PTW_DOC_LABELS, permitStatus } from '$lib/she/ptw';
@@ -98,7 +98,7 @@ function workingBreak(r) {
 
 const DESCRIBE = {
 	tbm: {
-		summary: (r) => [['Meeting Date', formatDMY(r.date)], ['Topic', r.topic], ['Attendees', r.attendees]],
+		summary: (r) => [['Meeting Date', formatDMY(r.date)], ['Topic', r.topic], ['Conducted By', r.supervisor]],
 		fields: (r) => [
 			['Meeting Date', formatDMY(r.date)],
 			['Meeting Time', r.time],
@@ -106,13 +106,15 @@ const DESCRIBE = {
 			['Location', r.location],
 			['Topic', r.topic],
 			['Conducted By', r.supervisor],
-			['Attendees', r.attendees]
+			['Attendees', r.attendees || ''],
+			['Remarks', r.formRemarks]
 		],
 		tables: (r) => [attendanceTable(r._raw.attendance)],
 		files: (r) => [
 			files('Photos of Toolbox Meeting', r.photos, 'tbm_uploads', 'Photo'),
-			files('Filled TBM Form', [r._raw.tbm_form_path], 'tbm_uploads', 'TBM Form'),
-			files('Filled PTW Form', [r._raw.ptw_form_path], 'tbm_uploads', 'PTW Form'),
+			files('Photos of TBM in Session', r.sessionPhotos, 'tbm_uploads', 'TBM in Session'),
+			files('Filled TBM Form', r.tbmForms, 'tbm_uploads', 'TBM Form'),
+			files('Filled PTW Form', r.ptwForms, 'tbm_uploads', 'PTW Form'),
 			files('Other Document', [r._raw.other_doc_path], 'tbm_uploads', 'Document')
 		]
 	},
@@ -127,15 +129,16 @@ const DESCRIBE = {
 			['Subcontractors', times(r.sub, r.subH)],
 			['Manpower', r.heads],
 			['Total Manhours', r.total],
-			['Last Updated', r.updatedAt ? formatDMYTime(r.updatedAt) : '']
+			['Last Updated', r.updatedAt ? formatDMYTime(r.updatedAt) : ''],
+			['Remarks', r.formRemarks]
 		],
 		tables: (r) => [
 			table(
 				'Manpower Breakdown',
-				['Designation', 'Manpower', 'Hours', 'Manhours', 'Remarks'],
+				['Designation', 'Manpower', 'Manhours', 'Remarks'],
 				(r.breakdown ?? [])
-					.filter((x) => Number(x.heads) > 0)
-					.map((x) => [x.designation, x.heads, x.hours, Number(x.heads) * Number(x.hours || 0), x.remarks || '-'])
+					.filter((x) => Number(x.heads) > 0 || manhoursOf(x) > 0)
+					.map((x) => [x.designation, x.heads, manhoursOf(x), x.remarks || '-'])
 			)
 		]
 	},
@@ -166,7 +169,8 @@ const DESCRIBE = {
 			['Closed At', r.closedAt ? formatDMYTime(r.closedAt) : ''],
 			['Closure Reason', r.closureReason],
 			['Lifting Load (Tonnes)', r.liftingTonnes],
-			['Calibration Validity', r.calibrationValidity]
+			['Calibration Validity', r.calibrationValidity],
+			['Remarks', r.formRemarks]
 		],
 		tables: (r) => [table('AESP Workers', ['Name', 'Added By'], (r.aespWorkers ?? []).map((w) => [w.name, w.addedBy || '-']))],
 		files: (r) => [
@@ -199,7 +203,8 @@ const DESCRIBE = {
 			['Harness', r.harness],
 			['Eye & Ear Protection', r.eyeear],
 			['PPE Issued', r.issued],
-			['Quantity Issued', r.qty]
+			['Quantity Issued', r.qty],
+			['Remarks', r.formRemarks]
 		],
 		tables: (r) => [attendanceTable(r._raw.attendance)],
 		files: (r) => [files(r.weekly ? 'Completed Checklist' : 'Photos of Wearing PPE on Site', r.photos, 'ppe_uploads', 'File')]
@@ -216,7 +221,8 @@ const DESCRIBE = {
 			['Total Break Time', workedHours(r.workIn, r.workOut) === null ? '' : workingBreak(r)],
 			['Findings / Corrective Actions', r.remarks],
 			['UAUC Reported', r.legacy ? r.uaucCount : ''],
-			['Good Practices', r.legacy ? r.gpCount : '']
+			['Good Practices', r.legacy ? r.gpCount : ''],
+			['Remarks', r.formRemarks]
 		],
 		files: (r) => [files('Photos of Housekeeping', r.photos, 'hkp_uploads', 'Photo')]
 	},
@@ -235,7 +241,8 @@ const DESCRIBE = {
 			['Status', r.fit],
 			['Result', `${r.yes} Yes · ${r.no} No · ${r.na} N/A`],
 			['Score', percent(r.score)],
-			['Last Updated', r.updatedBy ? `${formatDMYTime(r.updatedAt)} · ${r.updatedBy}` : '']
+			['Last Updated', r.updatedBy ? `${formatDMYTime(r.updatedAt)} · ${r.updatedBy}` : ''],
+			['Remarks', r.formRemarks]
 		],
 		tables: (r) => [table('Checklist', ['#', 'Item', 'Result', 'Remarks'], (r.answers ?? []).map((a, i) => [i + 1, a.item, a.result || '-', a.remarks || '-']))],
 		files: (r) => [files('Inspection Photos', r.photos, 'hse_uploads', 'Photo')],
@@ -254,7 +261,8 @@ const DESCRIBE = {
 			['Attended', r.attendees],
 			['Hours', r.hours],
 			['Certificate Expiry', r.expiry ? formatDMY(r.expiry) : ''],
-			['Description', r.description]
+			['Description', r.description],
+			['Remarks', r.formRemarks]
 		],
 		files: (r) => [files('Training Photos', r.trainingPhotos, 'hse_uploads', 'Photo'), files('Attendance', r.attendancePhotos, 'hse_uploads', 'Attendance')]
 	},
@@ -268,7 +276,8 @@ const DESCRIBE = {
 			['Business Unit', r.business],
 			['Auditor', r.auditor],
 			['Score', percent(r.score)],
-			['Compliance', Object.entries(r.summary ?? {}).map(([k, v]) => `${k}: ${v}`).join(' · ')]
+			['Compliance', Object.entries(r.summary ?? {}).map(([k, v]) => `${k}: ${v}`).join(' · ')],
+			['Remarks', r.formRemarks]
 		],
 		tables: (r) => [
 			table(
@@ -316,7 +325,8 @@ const DESCRIBE = {
 			['Result', screeningResult(r.answers)],
 			['NRA Requirement', requirement(r.answers)],
 			['Verified By', r.verifier],
-			['Verified At', r.verifiedAt ? formatDMYTime(r.verifiedAt) : '']
+			['Verified At', r.verifiedAt ? formatDMYTime(r.verifiedAt) : ''],
+			['Remarks', r.formRemarks]
 		],
 		tables: (r) => [table('Questionnaire', ['#', 'Question', 'Answer'], NOISE_QUESTIONS.map((q, i) => [i + 1, q, r.answers[i] || '-']))],
 		signatures: (r) => [

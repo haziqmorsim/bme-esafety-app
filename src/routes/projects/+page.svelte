@@ -9,6 +9,8 @@
 	import Search from '@lucide/svelte/icons/search';
 	import { requireUser } from '$lib/auth-guard';
 	import Modal from '$lib/components/Modal.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import DateInput from '$lib/components/she/DateInput.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { getSupabase } from '$lib/supabase';
@@ -77,6 +79,13 @@
 	}
 
 	let draft = $state(null);
+	const autosave = createDraft('project', {
+		enabled: () => Boolean(draft && !draft.id),
+		read: () => draft,
+		restore: (v) => (draft = { ...draft, ...v, people: draft.people.map((x) => ({ ...x, ...(v.people ?? []).find((y) => y.key === x.key) })) }),
+		reset: () => (draft = blank())
+	});
+	const track = autosave.track;
 	let saving = $state(false);
 
 	function blank() {
@@ -93,10 +102,12 @@
 			cidbNotification: '',
 			oshcRegistration: '',
 			jkkp12: '',
-			people: PROJECT_ROLES.map((r) => ({ role: r.label, key: r.key, name: '', start: '', end: '', email: r.key === 'site_safety_supervisor' ? '' : undefined })),
+			people: PROJECT_ROLES.map((r) => ({ role: r.label, key: r.key, name: '', start: '', end: '', email: '' })),
 			additional: []
 		};
 	}
+
+	const sameName = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 
 	function edit(p) {
 		draft = JSON.parse(JSON.stringify(p));
@@ -115,9 +126,10 @@
 		try {
 			await saveProject({
 				...d,
-				additional: d.additional.map((a) => ({ ...a, name: people.find((x) => x.id === a.profileId)?.name ?? a.name }))
+				additional: d.additional.map((a) => ({ ...a, profileId: people.find((x) => sameName(x.name, a.name))?.id ?? '' }))
 			});
 			toast.success('Project saved.');
+			if (!draft.id) autosave.clear();
 			draft = null;
 			loadDeployments();
 		} catch (error) {
@@ -143,8 +155,8 @@
 		const wb = new ExcelJS.Workbook();
 		const sheet = wb.addWorksheet('Projects', { views: [{ state: 'frozen', ySplit: 1 }] });
 		const cols = ['Project ID', 'Project Name', 'Type', 'Status', 'Region', 'Location', 'Start Date', 'End Date', 'CIDB Notification Number', 'OSH-C Registration Number', 'JKKP 12 Number'];
-		for (const r of PROJECT_ROLES) cols.push(r.label, `${r.label} Start`, `${r.label} End`);
-		cols.push('Site Safety Supervisor Email', 'Additional Personnel');
+		for (const r of PROJECT_ROLES) cols.push(r.label, `${r.label} Email`, `${r.label} Start`, `${r.label} End`);
+		cols.push('Additional Personnel');
 		sheet.columns = cols.map((h) => ({ header: h, key: h, width: Math.max(14, h.length + 2) }));
 		for (const p of filtered) {
 			const row = {
@@ -159,11 +171,11 @@
 				'CIDB Notification Number': p.cidbNotification ?? '',
 				'OSH-C Registration Number': p.oshcRegistration ?? '',
 				'JKKP 12 Number': p.jkkp12 ?? '',
-				'Site Safety Supervisor Email': p.people[3]?.email ?? '',
-				'Additional Personnel': p.additional.map((a) => `${a.name} (${formatDMY(a.start) || '-'} – ${formatDMY(a.end) || '-'})`).join('; ')
+				'Additional Personnel': p.additional.map((a) => `${a.designation ? `${a.designation}: ` : ''}${a.name} (${formatDMY(a.start) || '-'} – ${formatDMY(a.end) || '-'})`).join('; ')
 			};
 			PROJECT_ROLES.forEach((r, i) => {
 				row[r.label] = p.people[i]?.name ?? '';
+				row[`${r.label} Email`] = p.people[i]?.email ?? '';
 				row[`${r.label} Start`] = formatDMY(p.people[i]?.start);
 				row[`${r.label} End`] = formatDMY(p.people[i]?.end);
 			});
@@ -238,7 +250,7 @@
 							<div><dt>{x.role}:</dt><dd data-no-translate>{x.name || '—'}</dd></div>
 						{/each}
 						{#each p.additional as a, i (i)}
-							<div><dt>Personnel:</dt><dd data-no-translate>{a.name}</dd></div>
+							<div><dt>{a.designation || 'Personnel'}:</dt><dd data-no-translate>{a.name}</dd></div>
 						{/each}
 					</dl>
 					<div class="actions">
@@ -267,7 +279,8 @@
 
 <Modal open={Boolean(draft)} title={draft?.id ? `Edit ${draft.code}` : 'New Project'} size="xl" busy={saving} onclose={() => (draft = null)}>
 	{#if draft}
-		<form id="project-form" class="hse-form" onsubmit={save} use:validation>
+		{#if !draft.id}<DraftNote draft={autosave} />{/if}
+		<form id="project-form" class="hse-form" onsubmit={save} use:validation use:track>
 			<h3 class="hse-card-title">Project Information</h3>
 			<div class="hse-grid2">
 				<label class="hse-field"><span class="req">Project ID</span><input id="project-code" bind:value={draft.code} required readonly={Boolean(draft.id)} data-label="Project ID" /></label>
@@ -290,13 +303,13 @@
 			<p class="hse-hint">The Site Safety Supervisor below is linked to SSS Deployment Management; CIDB, OSH-C and JKKP 12 details appear in the SHE Audit.</p>
 
 			<h3 class="hse-card-title">Person In Charge</h3>
-			{#each draft.people as x, i (x.key)}
+			{#each draft.people as x (x.key)}
 				<div class="person">
 					<strong>{x.role}</strong>
-					<div class="person-grid" class:four={i >= 2}>
+					<div class="person-grid" class:five={x.key === 'project_engineer'}>
 						<label class="hse-field"><span>Name</span><input bind:value={x.name} list="project-people" /></label>
-						{#if i === 2}<label class="hse-field"><span>OSH-C Registration Number</span><input bind:value={draft.oshcRegistration} /></label>{/if}
-						{#if i === 3}<label class="hse-field"><span>Email Address</span><input type="email" placeholder="name@company.com" bind:value={x.email} data-label="Site Safety Supervisor email" data-message="Enter a valid Site Safety Supervisor email address." /></label>{/if}
+						<label class="hse-field"><span>Email Address</span><input type="email" placeholder="name@company.com" bind:value={x.email} data-label="{x.role} email" data-message="Enter a valid email address." /></label>
+						{#if x.key === 'project_engineer'}<label class="hse-field"><span>OSH-C Registration Number</span><input bind:value={draft.oshcRegistration} /></label>{/if}
 						<label class="hse-field"><span>Start Date</span><DateInput bind:value={x.start} /></label>
 						<label class="hse-field"><span>End Date</span><DateInput bind:value={x.end} min={x.start || undefined} /></label>
 					</div>
@@ -305,25 +318,21 @@
 
 			<h3 class="hse-card-title">Additional Personnel</h3>
 			{#each draft.additional as a, i (i)}
-				<div class="person-grid four">
-					<label class="hse-field"><span>Personnel</span>
-						<select bind:value={a.profileId} onchange={() => (a.name = people.find((x) => x.id === a.profileId)?.name ?? a.name)}>
-							<option value="">Select personnel</option>
-							{#each people as x (x.id)}<option value={x.id}>{x.name}</option>{/each}
-						</select>
-					</label>
+				<div class="person-grid extra">
+					<label class="hse-field"><span class="req">Designation</span><input bind:value={a.designation} required data-label="Designation" /></label>
+					<label class="hse-field"><span class="req">Name</span><input bind:value={a.name} required list="project-people" data-label="Name" /></label>
 					<label class="hse-field"><span>Start Date</span><DateInput bind:value={a.start} /></label>
 					<label class="hse-field"><span>End Date</span><DateInput bind:value={a.end} min={a.start || undefined} /></label>
 					<button type="button" class="hse-btn ghost" onclick={() => (draft.additional = draft.additional.filter((_, j) => j !== i))}>Remove</button>
 				</div>
 			{/each}
-			<div><button type="button" class="hse-btn ghost sm" onclick={() => (draft.additional = [...draft.additional, { name: '', profileId: '', start: '', end: '' }])}><Plus size={14} /> Add Personnel</button></div>
+			<div><button type="button" class="hse-btn ghost sm" onclick={() => (draft.additional = [...draft.additional, { designation: '', name: '', profileId: '', start: '', end: '' }])}><Plus size={14} /> Add Personnel</button></div>
 			<datalist id="project-people">{#each people as x (x.id)}<option value={x.name}></option>{/each}</datalist>
 		</form>
 	{/if}
 	{#snippet footer()}
 		<button type="button" class="hse-btn ghost" onclick={() => (draft = null)} disabled={saving}>Cancel</button>
-		<button type="submit" form="project-form" class="hse-btn green" disabled={saving}>{saving ? 'Saving…' : 'Save Project'}</button>
+		<button type="submit" form="project-form" class="hse-btn navy" disabled={saving}>{saving ? 'Saving…' : 'Save Project'}</button>
 	{/snippet}
 </Modal>
 
@@ -517,19 +526,24 @@
 
 	.person-grid {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 		align-items: end;
 		gap: 10px;
 	}
 
-	.person-grid.four {
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+	.person-grid.five {
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+	}
+
+	.person-grid.extra {
+		grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
 	}
 
 	@media (max-width: 900px) {
 		.hse-kpis.four,
 		.person-grid,
-		.person-grid.four {
+		.person-grid.five,
+		.person-grid.extra {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 
@@ -572,7 +586,8 @@
 		}
 
 		.person-grid,
-		.person-grid.four {
+		.person-grid.five,
+		.person-grid.extra {
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}

@@ -290,6 +290,11 @@
 		font-size: 14px;
 	}
 
+	ol {
+		list-style: decimal;
+		margin: 0 0 10px 20px;
+	}
+
 	.row {
 		display: flex;
 		flex-wrap: wrap;

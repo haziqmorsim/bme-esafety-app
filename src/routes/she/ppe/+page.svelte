@@ -5,6 +5,9 @@
 	import Send from '@lucide/svelte/icons/send';
 	import Download from '@lucide/svelte/icons/download';
 	import { requireUser } from '$lib/auth-guard';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import SubmitTarget from '$lib/components/she/SubmitTarget.svelte';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
 	import DateInput from '$lib/components/she/DateInput.svelte';
@@ -36,7 +39,26 @@
 	let date = $state(mytToday());
 	let area = $state('');
 	let files = $state([]);
+	let formRemarks = $state('');
 	let saving = $state(false);
+
+	function reset() {
+		files = [];
+		formRemarks = '';
+		date = mytToday();
+	}
+
+	const draft = createDraft('ppe', {
+		read: () => ({ date, area, files, formRemarks }),
+		restore: (v) => {
+			date = exempt || (v.date && weekStart(v.date) === weekStart(mytToday())) ? v.date : mytToday();
+			area = v.area ?? '';
+			files = v.files ?? [];
+			formRemarks = v.formRemarks ?? '';
+		},
+		reset
+	});
+	const track = draft.track;
 
 	const weekly = $derived(($records.ppe ?? []).filter((r) => r.weekly));
 	const scoped = $derived(
@@ -103,11 +125,12 @@
 				onTime: weekStart(date) === weekStart(now) && (wd === 5 || wd === 6),
 				site: $selectedSite,
 				area,
-				photoPaths
+				photoPaths,
+				formRemarks
 			});
 			toast.success('Weekly PPE checklist submitted.');
-			files = [];
-			date = now;
+			reset();
+			draft.clear();
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -156,7 +179,8 @@
 	{#if !canSubmit}
 		<p class="hse-notice warn">Your SHE role is Viewer, so you can read records but not submit them.</p>
 	{:else if open}
-		<form class="hse-card accent hse-form" onsubmit={submit} use:validation>
+		<DraftNote {draft} />
+		<form class="hse-card accent hse-form" onsubmit={submit} use:validation use:track>
 			<h2 class="hse-card-title"><HardHat size={18} /> Inspection Details</h2>
 			<SubmitTarget bind:area />
 			<div class="hse-grid2">
@@ -170,6 +194,7 @@
 				</label>
 			</div>
 			<PhotoPicker bind:value={files} required quality="ppe" requiredMessage="Upload the completed Weekly PPE Checklist (photo or PDF)." />
+			<RemarksField bind:value={formRemarks} id="ppe-remarks" {draft} />
 			<button class="hse-btn navy lg block" disabled={saving}>
 				<Send size={17} /> {saving ? 'Submitting…' : 'Submit PPE Checklist'}
 			</button>

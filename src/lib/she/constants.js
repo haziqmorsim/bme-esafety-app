@@ -2,6 +2,21 @@ export const COMPANY = 'Boilermech Sdn Bhd';
 
 export const DEPTS = ['Fabrication', 'Boiler Assembly', 'Maintenance', 'Subcontractor A', 'Subcontractor B'];
 
+export const MH_ROLES = [
+	'Project Manager',
+	'Project Engineer',
+	'Site Safety Supervisor',
+	'Site Supervisor',
+	'Lifting Supervisor',
+	'Contractor Supervisor',
+	'Rigger',
+	'Signalman',
+	'Crane Operator',
+	'Electrician',
+	'Skilled Worker',
+	'General Worker'
+];
+
 export const CLS = ['Near Miss', 'First Aid', 'Medical Treatment', 'LTI'];
 
 export const INCIDENT_TYPES = [
@@ -28,6 +43,31 @@ export function classifyIncident(type, severity) {
 
 export const PTW_WORKFLOWS = ['General', 'High Risk', 'Client'];
 export const PTW_CATEGORIES = ['-', 'Hot Work', 'Confined Space', 'Working at Height', 'Lifting'];
+export const TBM_TOPICS = [
+	'Basic First Aid',
+	'Chemical Handling',
+	'Company Policy & Rules',
+	'Confined Space',
+	'Electrical Safety',
+	'Emergency Response Plan',
+	'Equipment Inspection',
+	'Evacuation Point',
+	'Heavy Lifting',
+	'HIRARC',
+	'Hot Work Procedure',
+	'Housekeeping',
+	'JMS / JSA / JHA / SWP / SOP',
+	'Material Handling / Storage',
+	'Permit To Work',
+	'Personal Protective Equipment',
+	'Personal Safety Awareness',
+	'Scaffolding',
+	'Warning / Barricade / Signboard',
+	'Working At Height'
+];
+
+export const PTW_CONTROL_MEASURES = ['General Work', 'Hot Work', 'Working at Height', 'Confined Space', 'Lifting Work', 'Excavation'];
+
 export const PTW_HIGH_RISK = ['Hot Work', 'Confined Space', 'Working at Height', 'Lifting'];
 export const PTW_STATUSES = ['Pending', 'Active', 'Closed'];
 

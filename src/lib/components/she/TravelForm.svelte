@@ -6,6 +6,9 @@
 	import X from '@lucide/svelte/icons/x';
 	import Copy from '@lucide/svelte/icons/copy';
 	import DateInput from '$lib/components/she/DateInput.svelte';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import Need from '$lib/components/she/Need.svelte';
 	import { validation, flagInvalid } from '$lib/validation';
 	import { selectedSite, sheProfile, projectOptions, ALL_SITES } from '$lib/she/context';
@@ -22,7 +25,7 @@
 		yesterdaysClaim,
 		allowanceTaken
 	} from '$lib/she/travel';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { titleCase } from '$lib/title-case';
 	import { toast } from '$lib/stores/toast';
 
@@ -98,6 +101,18 @@
 		files = [];
 	}
 
+	const autosave = createDraft(untrack(() => `travel-${kind}`), {
+		read: () => ({ draft, legs, extra, files }),
+		restore: (v) => {
+			draft = v.draft ?? {};
+			legs = v.legs ?? [{}];
+			extra = v.extra ?? [];
+			files = v.files ?? [];
+		},
+		reset
+	});
+	const track = autosave.track;
+
 	async function submit(event) {
 		event.preventDefault();
 		if (saving) return;
@@ -125,6 +140,7 @@
 			});
 			toast.success(`${record.ref || 'Request'} submitted for Administration review.`);
 			reset();
+			autosave.clear();
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -156,7 +172,8 @@
 	</label>
 {/snippet}
 
-<form class="hse-card accent hse-form travel" onsubmit={submit} use:validation>
+<DraftNote draft={autosave} />
+<form class="hse-card accent hse-form travel" onsubmit={submit} use:validation use:track>
 	<section class="hse-panel">
 		<h4>Session & Access</h4>
 		<div class="panel-body">
@@ -267,7 +284,6 @@
 					<textarea id="claim-purchase-desc" rows="3" required value={draft['Site Purchase Description'] ?? ''} oninput={(e) => (draft = { ...draft, 'Site Purchase Description': e.currentTarget.value })}></textarea>
 				</label>
 			{/if}
-			{@render field('Remarks', 'remark', 'text', false)}
 		</div></section>
 		<div class="hse-total">Total claim: RM {total.toFixed(2)}</div>
 	{:else}
@@ -333,6 +349,7 @@
 		</div>
 	</section>
 
+	<RemarksField bind:value={() => draft.remark ?? '', (v) => (draft = { ...draft, remark: v })} id="travel-remarks" draft={autosave} />
 	<button class="hse-btn navy lg block" disabled={saving || !$sheProfile}>
 		<Send size={17} /> {saving ? 'Submitting…' : 'Submit for Approval'}
 	</button>

@@ -6,9 +6,11 @@ import { friendlyError, logAudit } from "./data";
 export const PROJECT_ROLES = [
     { key: 'project_engineer', label: 'Project Engineer' },
 	{ key: 'project_site_supervisor', label: 'Project Site Supervisor' },
-	{ key: 'project_certified_oshc', label: 'Project Certified OSH-C' },
-	{ key: 'site_safety_supervisor', label: 'Site Safety Supervisor' }
+	{ key: 'site_safety_supervisor', label: 'Site Safety Supervisor' },
+	{ key: 'contractor', label: 'Contractor' }
 ];
+
+export const personOf = (project, key) => project?.people?.find((x) => x.key === key) ?? {};
 
 export const PROJECT_STATUSES = [
     'Planning',
@@ -61,10 +63,11 @@ export function fromProjectRow(r) {
 			name: r[`${role.key}_name`] ?? '',
 			start: day(r[`${role.key}_start_date`]),
 			end: day(r[`${role.key}_end_date`]),
-			email: role.key === 'site_safety_supervisor' ? r.site_safety_supervisor_email ?? '' : undefined
+			email: r[`${role.key}_email`] ?? ''
 		})),
 		additional: Array.isArray(r.additional_personnel)
 			? r.additional_personnel.map((p) => ({
+					designation: p?.designation ?? '',
 					name: p?.name ?? '',
 					profileId: p?.profile_id ?? '',
 					start: day(p?.start),
@@ -88,14 +91,14 @@ export function toProjectRow(p) {
 		cidb_notification: p.cidbNotification?.trim() || null,
 		oshc_registration: p.oshcRegistration?.trim() || null,
 		jkkp12: p.jkkp12?.trim() || null,
-		site_safety_supervisor_email: p.people?.[3]?.email?.trim() || null,
 		additional_personnel: (p.additional ?? [])
 			.filter((a) => a.name?.trim())
-			.map((a) => ({ name: a.name.trim(), profile_id: a.profileId || null, start: a.start || null, end: a.end || null }))
+			.map((a) => ({ designation: a.designation?.trim() || null, name: a.name.trim(), profile_id: a.profileId || null, start: a.start || null, end: a.end || null }))
     };
-    PROJECT_ROLES.forEach((role, i) => {
-        const person = p.people?.[i] ?? {};
+    PROJECT_ROLES.forEach((role) => {
+        const person = personOf(p, role.key);
 		row[`${role.key}_name`] = person.name?.trim() || null;
+		row[`${role.key}_email`] = person.email?.trim() || null;
 		row[`${role.key}_start_date`] = person.start || null;
 		row[`${role.key}_end_date`] = person.end || null;
     });
@@ -136,21 +139,36 @@ export async function loadProjects({ force = false } = {}) {
     return loading;
 }
 
+const NEW_COLUMNS = [
+    'project_engineer_email',
+    'project_site_supervisor_email',
+    'contractor_name',
+    'contractor_email',
+    'contractor_start_date',
+    'contractor_end_date'
+];
+
 export async function saveProject(project) {
     const supabase = getSupabase();
     if (!supabase) throw new Error('You are not signed in');
     const row = toProjectRow(project);
-    const query = project.id
+    const send = (values) => project.id
         ? supabase
             .from('projects')
-            .update(row)
+            .update(values)
             .eq('id', project.id)
             .select('*')
         : supabase
             .from('projects')
-            .insert(row)
+            .insert(values)
             .select('*');
-    let { data, error } = await query;
+    let { data, error } = await send(row);
+    if (error && NEW_COLUMNS.some((c) => (error.message ?? '').includes(c))) {
+        if (NEW_COLUMNS.some((c) => row[c])) {
+            throw new Error('The Contractor and email address fields are not set up yet. Run monthly_report_migration.sql in the Supabase SQL Editor.');
+        }
+        ({ data, error } = await send(Object.fromEntries(Object.entries(row).filter(([c]) => !NEW_COLUMNS.includes(c)))));
+    }
     if (error && /cidb_notification|oshc_registration|jkkp12/.test(error.message ?? '')) {
         throw new Error('The CIDB / OSH-C / JKKP 12 fields are not set up yet. Run hse_v3_migration.sql in the Supabase SQL Editor.');
     }

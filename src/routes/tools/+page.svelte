@@ -3,7 +3,7 @@
 	import Lock from '@lucide/svelte/icons/lock';
 	import { TOOLS } from '$lib/she/nav';
 	import { sheProfile } from '$lib/she/context';
-	import { can } from '$lib/she/access';
+	import { isAllowed } from '$lib/she/access';
 
 	const TEXT = {
 		'/tools/hazards': 'Submit hazards and SHE suggestions, get AI-recommended controls, and approve or reject them.',
@@ -16,7 +16,7 @@
 	};
 	const TONES = { '/tools/hazards': 'amber', '/tools/access': 'red', '/tools/legacy-forms': 'green' };
 
-	const LOCK = { manager: 'Managers only', administration: 'Administration only' };
+	const LOCK = { sheAdmin: 'SHE Admin only', manager: 'Managers only', administration: 'Administration only' };
 </script>
 
 <div class="hse-page">
@@ -27,7 +27,7 @@
 	</div>
 
 	<div class="hse-tiles">
-		{#each TOOLS.filter((t) => can($sheProfile, t.need)) as tool, i (tool.href)}
+		{#each TOOLS.filter((t) => isAllowed(t.href, t.need, $sheProfile)) as tool, i (tool.href)}
 			{@const Icon = tool.icon}
 			<a class="hse-tile {TONES[tool.href] ?? ''}" href={tool.href} style="--i:{i}">
 				<span class="hse-tile-icon"><Icon size={22} /></span>

@@ -7,6 +7,9 @@
 	import { requireUser } from '$lib/auth-guard';
 	import Modal from '$lib/components/Modal.svelte';
 	import DateInput from '$lib/components/she/DateInput.svelte';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import SignaturePad from '$lib/components/she/SignaturePad.svelte';
 	import Need from '$lib/components/she/Need.svelte';
 	import TableFilter from '$lib/components/she/TableFilter.svelte';
@@ -51,11 +54,25 @@
 		activity: '',
 		location: '',
 		date: mytToday(),
-		answers: Array(NOISE_QUESTIONS.length).fill('')
+		answers: Array(NOISE_QUESTIONS.length).fill(''),
+		formRemarks: ''
 	});
 	let form = $state(fresh());
 	let signature = $state('');
 	let saving = $state(false);
+	function reset() {
+		form = fresh();
+		signature = '';
+	}
+
+	const draft = createDraft('noise', {
+		enabled: () => canCreate,
+		read: () => ({ form }),
+		restore: (v) => (form = { ...fresh(), ...v.form }),
+		reset
+	});
+	const track = draft.track;
+
 	const answered = $derived(form.answers.filter(Boolean).length);
 
 	async function submit(event) {
@@ -68,8 +85,8 @@
 		try {
 			await submitNoise({ ...$state.snapshot(form), code: project.code, site: project.name, signature });
 			toast.success('Questionnaire submitted successfully.');
-			form = fresh();
-			signature = '';
+			reset();
+			draft.clear();
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -194,7 +211,8 @@
 		</section>
 	{/if}
 
-	<form class="hse-card accent hse-form" onsubmit={submit} use:validation>
+	<DraftNote {draft} signed />
+	<form class="hse-card accent hse-form" onsubmit={submit} use:validation use:track>
 		<h2 class="hse-card-title"><Ear size={18} /> Noise Risk Assessment — Identification of Excessive Noise</h2>
 		<p class="hse-hint">Based on DOSH Appendix 1. N/A and the internal signature workflow are company additions.</p>
 		{#if !canCreate}
@@ -246,6 +264,7 @@
 				</div>
 			</section>
 			<Need ok={answered === NOISE_QUESTIONS.length} label="Questionnaire" message="Answer all {NOISE_QUESTIONS.length} questions." />
+			<RemarksField bind:value={form.formRemarks} id="nra-remarks" {draft} />
 			<button class="hse-btn navy lg block" disabled={saving}><Send size={17} /> {saving ? 'Submitting…' : 'Submit Questionnaire'}</button>
 		{/if}
 	</form>
@@ -283,6 +302,7 @@
 				<div><div class="k">DOSH Registration</div><div class="v" data-no-translate>{current.dosh || '—'}</div></div>
 				<div><div class="k">Activity</div><div class="v" data-no-translate>{current.activity}</div></div>
 				<div><div class="k">Location</div><div class="v" data-no-translate>{current.location}</div></div>
+				{#if current.formRemarks}<div><div class="k">Remarks</div><div class="v" data-no-translate>{current.formRemarks}</div></div>{/if}
 				<div><div class="k">Result</div><div class="v">{screeningResult(current.answers)}</div></div>
 				<div><div class="k">NRA Requirement</div><div class="v">{requirement(current.answers)}</div></div>
 				<div><div class="k">{current.signerRole === 'SSS' ? 'SSS' : 'Site Supervisor'}</div><div class="v" data-no-translate>{current.supervisor}</div></div>

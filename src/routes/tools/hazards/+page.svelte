@@ -7,6 +7,9 @@
 	import Check from '@lucide/svelte/icons/check';
 	import Ban from '@lucide/svelte/icons/ban';
 	import { requireUser } from '$lib/auth-guard';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import Modal from '$lib/components/Modal.svelte';
 	import { records, loadModule, loadState, loadErrors, createRecord, updateRecord } from '$lib/she/data';
 	import { selectedSite, selectedArea, sheProfile } from '$lib/she/context';
@@ -34,11 +37,34 @@
 	let review = $state(null);
 	let submitting = $state(false);
 
+	function reset() {
+		review = null;
+		text = '';
+		kind = 'hazard';
+	}
+
+	const draft = createDraft('hazard', {
+		read: () => ({ kind, text, review }),
+		restore: (v) => {
+			kind = v.kind ?? 'hazard';
+			text = v.text ?? '';
+			review = v.review ?? null;
+		},
+		reset
+	});
+	const track = draft.track;
+
+	async function usePrefill() {
+		const f = takePrefill('haz');
+		if (!f?.text) return;
+		await draft.ready;
+		draft.touch();
+		review = null;
+		text = f.text;
+	}
+
 	$effect(() => {
-		if ($prefill?.target === 'haz') {
-			const f = takePrefill('haz');
-			if (f?.text) text = f.text;
-		}
+		if ($prefill?.target === 'haz') usePrefill();
 	});
 
 	async function analyse() {
@@ -55,7 +81,8 @@
 				activity: r.activity ?? '',
 				consequence: r.consequence ?? '',
 				controlsText: (r.controls ?? []).join('\n'),
-				similar: sims2
+				similar: sims2,
+				formRemarks: review?.formRemarks ?? ''
 			};
 		} catch (error) {
 			toast.error(error?.message ?? 'Could not analyse the report.');
@@ -84,12 +111,13 @@
 				text: text.trim(),
 				similar: review.similar.map((s) => s.h.id),
 				source: 'form',
+				formRemarks: review.formRemarks,
 				site: $selectedSite,
 				area: $selectedArea
 			});
 			toast.success('Saved – Pending SHE Review.');
-			review = null;
-			text = '';
+			reset();
+			draft.clear();
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -162,7 +190,8 @@
 		</div>
 	</div>
 
-	<section class="hse-card accent">
+	<DraftNote {draft} />
+	<section class="hse-card accent" use:track>
 		{#if !review}
 			<h2 class="hse-card-title"><TriangleAlert size={18} /> Submit a New Hazard or SHE Suggestion</h2>
 			<div class="hse-fields one">
@@ -200,6 +229,7 @@
 						: 'none found – new hazard'}
 				</p>
 				{#if previousControls.length}<p class="info"><b>Previous control measures:</b> {previousControls.join('; ')}</p>{/if}
+				<div class="remarks"><RemarksField bind:value={review.formRemarks} id="haz-remarks" {draft} /></div>
 				<div class="row">
 					<button type="button" class="hse-btn red" onclick={submit} disabled={submitting}>{submitting ? 'Submitting…' : 'Submit for SHE Review'}</button>
 					<button type="button" class="hse-btn ghost" onclick={() => (review = null)} disabled={submitting}>Cancel</button>
@@ -241,6 +271,7 @@
 					</div>
 					<p>Activity: {h.activity || '-'} · Consequence: {h.consequence || '-'}</p>
 					<p><b>Controls:</b> {h.controls.join('; ') || '-'}</p>
+					{#if h.formRemarks}<p><b>Remarks</b>: <span data-no-translate>{h.formRemarks}</span></p>{/if}
 					<p class="meta">
 						Submitted by {h.by || '-'} on {when(h.createdAt)}{h.site ? ` · ${h.site}` : ''}{h.source === 'assistant' ? ' · via SHE Assistant' : ''}
 						{#if h.status !== 'Pending SHE Review'} · {h.status} by {h.reviewedBy || 'SHE Admin'}{h.note ? ` ("${h.note}")` : ''}{/if}
@@ -277,6 +308,10 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 10px;
+		margin-top: 12px;
+	}
+
+	.remarks {
 		margin-top: 12px;
 	}
 

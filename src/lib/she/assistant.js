@@ -1,7 +1,7 @@
 import { get, writable } from 'svelte/store';
 import { getSupabase } from '$lib/supabase';
 import { appSettings, DEADLINE_FORMS } from '$lib/settings';
-import { NAV_FLAT } from '$lib/she/nav';
+import { NAV_FLAT, isListed } from '$lib/she/nav';
 import { MODULES, loadModule, filterBySite, records } from '$lib/she/data';
 import { selectedSite, selectedArea, sheProfile, ALL_SITES, ALL_AREAS } from '$lib/she/context';
 import { deadlineStatus, describeDeadline, mytToday } from '$lib/she/deadlines';
@@ -126,7 +126,7 @@ export const QUICK_TILES = [
 	['trn', 'Show training records', 'Training', 'Latihan'],
 	['inc', 'Show incident records', 'Incidents', 'Insiden'],
 	['all', 'Show all SHE records', 'All Records', 'Semua Rekod']
-];
+].filter(([key]) => key !== 'ptw' || isListed('/she/ptw'));
 
 export const QUICK_PROMPTS = [
 	'What is due today?',
@@ -135,7 +135,7 @@ export const QUICK_PROMPTS = [
 	'Open Permit To Work',
 	'Worker grinding without face shield',
 	'Checklist for forklift'
-];
+].filter((prompt) => prompt !== 'Open Permit To Work' || isListed('/she/ptw'));
 
 const MODULE_WORDS = [
 	['tbm', /\b(toolbox|tool box|tbm)\b/i],
@@ -364,7 +364,7 @@ async function dataAnswer(t, module, lang) {
 	}
 	return msg(text, {
 		table: list.length ? { module, label, rows: list } : null,
-		actions: [navAction(MODULE_PAGE[module], `${words(lang).open} ${label}`)]
+		actions: isListed(MODULE_PAGE[module]) ? [navAction(MODULE_PAGE[module], `${words(lang).open} ${label}`)] : []
 	});
 }
 
@@ -526,7 +526,7 @@ export async function respond(input, history = [], langSetting = 'auto') {
 
 	for (const f of FAQ) {
 		if (f.re.test(text)) {
-			return msg(lang === 'ms' ? f.ms : f.en, { actions: f.href ? [navAction(f.href, w.open)] : [] });
+			return msg(lang === 'ms' ? f.ms : f.en, { actions: f.href && isListed(f.href) ? [navAction(f.href, w.open)] : [] });
 		}
 	}
 

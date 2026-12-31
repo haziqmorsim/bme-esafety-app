@@ -1,7 +1,7 @@
 import { get, writable } from "svelte/store";
 import { getSupabase } from "$lib/supabase";
 import { sheProfile } from "./context";
-import { friendlyError, logAudit } from "./data";
+import { friendlyError, logAudit, remarksPatch } from "./data";
 
 export const NOISE_QUESTIONS = [
     'Is a raised voice needed to communicate with someone about one meter away?',
@@ -54,7 +54,8 @@ export function fromNoiseRow(r) {
 		verifier: r.verifier_name ?? '',
 		verifySignature: r.verify_signature ?? '',
 		verifiedAt: r.verified_at,
-		submittedAt: r.submitted_at ?? r.created_at
+		submittedAt: r.submitted_at ?? r.created_at,
+		formRemarks: r.form_remarks ?? ''
     };
 }
 
@@ -111,7 +112,8 @@ export async function submitNoise(v) {
 		verifier_name: profile.name,
 		verify_signature: v.signature,
 		verified_at: now,
-		submitted_at: now
+		submitted_at: now,
+		...remarksPatch(v.formRemarks)
     };
     const { data, error } = await supabase
         .from('hse_noise_assessments')

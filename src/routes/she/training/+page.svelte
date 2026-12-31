@@ -4,12 +4,16 @@
 	import Send from '@lucide/svelte/icons/send';
 	import { requireUser } from '$lib/auth-guard';
 	import FieldGrid from '$lib/components/she/FieldGrid.svelte';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import SubmitTarget from '$lib/components/she/SubmitTarget.svelte';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
 	import ChartBox from '$lib/components/she/ChartBox.svelte';
 	import RecordsTable from '$lib/components/she/RecordsTable.svelte';
 	import { visibleRecords, loadModule, loadState, loadErrors, filterBySite, createRecord, uploadFiles, requireSite } from '$lib/she/data';
 	import { selectedSite, selectedArea, sheProfile } from '$lib/she/context';
+	import { canSee } from '$lib/she/access';
 	import { TRAINING_TOPICS } from '$lib/she/constants';
 	import { CHARTS } from '$lib/she/metrics';
 	import { mytToday } from '$lib/she/deadlines';
@@ -35,13 +39,32 @@
 		type: 'In-house',
 		trainer: '',
 		attendees: '',
-		hours: ''
+		hours: '',
+		formRemarks: ''
 	});
 	let form = $state(blank());
 	let area = $state('');
 	let trainingFiles = $state([]);
 	let attendanceFiles = $state([]);
 	let saving = $state(false);
+
+	function reset() {
+		form = blank();
+		trainingFiles = [];
+		attendanceFiles = [];
+	}
+
+	const draft = createDraft('training', {
+		read: () => ({ form, area, trainingFiles, attendanceFiles }),
+		restore: (v) => {
+			form = { ...blank(), ...v.form };
+			area = v.area ?? '';
+			trainingFiles = v.trainingFiles ?? [];
+			attendanceFiles = v.attendanceFiles ?? [];
+		},
+		reset
+	});
+	const track = draft.track;
 
 	const DETAILS = $derived([
 		{ k: 'date', l: 'Date', t: 'date' },
@@ -77,9 +100,8 @@
 				attendancePaths
 			});
 			toast.success('Training record submitted.');
-			form = blank();
-			trainingFiles = [];
-			attendanceFiles = [];
+			reset();
+			draft.clear();
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -93,7 +115,8 @@
 		<p class="hse-notice warn">Your SHE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
-	<form class="hse-card accent hse-form" onsubmit={submit} use:validation>
+	<DraftNote {draft} />
+	<form class="hse-card accent hse-form" onsubmit={submit} use:validation use:track>
 		<h2 class="hse-card-title"><GraduationCap size={18} /> New Training Record</h2>
 		<SubmitTarget bind:area />
 		<div class="hse-form-section">
@@ -111,12 +134,13 @@
 				<PhotoPicker bind:value={attendanceFiles} title="Attendance Evidence — Attachment(s)" />
 			</div>
 		</div>
+		<RemarksField bind:value={form.formRemarks} id="trn-remarks" {draft} />
 		<button class="hse-btn navy lg block" disabled={saving || !canSubmit}>
 			<Send size={17} /> {saving ? 'Submitting…' : 'Submit Training'}
 		</button>
 	</form>
 
-	{#if $sheProfile?.isAdmin}
+	{#if canSee('form-charts', $sheProfile)}
 		<h2 class="hse-card-title">Training Performance</h2>
 		<div class="hse-grid-2">
 			<section class="hse-card" style="--i:1"><ChartBox build={(P) => CHARTS.trn(D, P)[0]} label="Training attendance" /></section>
@@ -137,6 +161,7 @@
 			{ key: 'attendees', label: 'Attended', type: 'num' },
 			{ key: 'hours', label: 'Hrs', type: 'num' },
 			{ key: 'expiry', label: 'Expiry', format: (r) => (r.expiry ? (r.expiry < today ? `${formatDMY(r.expiry)} (expired)` : formatDMY(r.expiry)) : '-') },
+			{ key: 'formRemarks', label: 'Remarks', clip: true },
 			{ key: 'trainingPhotos', label: 'Training Picture', type: 'photo' },
 			{ key: 'attendancePhotos', label: 'Attendance Evidence', type: 'photo' }
 		]}

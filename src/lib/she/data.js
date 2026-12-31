@@ -35,8 +35,20 @@ function base(r) {
 		createdBy: r.created_by ?? null,
 		by: r.created_by_name ?? '',
 		site: r.site || r.project_name || 'Unspecified',
-		area: r.area || r.location || ''
+		area: r.area || r.location || '',
+		formRemarks: r.form_remarks ?? ''
 	};
+}
+
+const remarksOf = (v) => (String(v.formRemarks ?? '').trim() ? { form_remarks: String(v.formRemarks).trim() } : {});
+
+export function remarksPatch(next, previous = '') {
+	const text = String(next ?? '').trim();
+	return text || previous ? { form_remarks: text || null } : {};
+}
+
+export function manhoursOf(x) {
+	return x?.manhours === undefined || x?.manhours === null ? num(x?.heads) * num(x?.hours) : num(x.manhours);
 }
 
 export const MODULES = {
@@ -45,8 +57,7 @@ export const MODULES = {
 		label: 'Toolbox Meeting',
 		dateKey: 'date',
 		upload: { bucket: 'tbm_uploads', folder: 'tbm_session' },
-		select:
-			'id, created_at, created_by, created_by_name, site, area, project_name, location, meeting_date, meeting_time, topic, meeting_topics, other_topic, attendees, attendance, conducted_by, tbm_photo_path, attachment_paths, entry_source',
+		select: '*',
 		fromRow: (r) => ({
 			...base(r),
 			area: r.area || '',
@@ -60,6 +71,9 @@ export const MODULES = {
 			supervisor: r.conducted_by ?? '',
 			attendees: r.attendees ?? sumValues(r.attendance),
 			photos: attachments('tbm_uploads', r.attachment_paths, r.tbm_photo_path),
+			tbmForms: attachments('tbm_uploads', r.tbm_form_paths, r.tbm_form_path),
+			sessionPhotos: attachments('tbm_uploads', r.tbm_session_paths, null),
+			ptwForms: attachments('tbm_uploads', r.ptw_form_paths, r.ptw_form_path),
 			legacy: r.entry_source !== 'hse'
 		}),
 		toRow: (v) => ({
@@ -69,10 +83,15 @@ export const MODULES = {
 			location: v.location || null,
 			meeting_date: v.date,
 			meeting_time: v.time || null,
-			topic: v.topic,
-			meeting_topics: v.topic ? [v.topic] : [],
+			topic: [...v.topics, v.otherTopic].filter(Boolean).join(', '),
+			meeting_topics: v.otherTopic ? [...v.topics, 'Other'] : v.topics,
+			other_topic: v.otherTopic || null,
 			conducted_by: v.supervisor,
-			attendees: num(v.attendees),
+			tbm_form_path: v.tbmFormPaths?.[0] ?? null,
+			...((v.tbmFormPaths?.length ?? 0) > 1 ? { tbm_form_paths: v.tbmFormPaths } : {}),
+			...(v.sessionPaths?.length ? { tbm_session_paths: v.sessionPaths } : {}),
+			ptw_form_path: v.ptwFormPaths?.[0] ?? null,
+			...((v.ptwFormPaths?.length ?? 0) > 1 ? { ptw_form_paths: v.ptwFormPaths } : {}),
 			tbm_photo_path: v.photoPaths?.[0] ?? null,
 			attachment_paths: v.photoPaths ?? [],
 			acknowledged: true,
@@ -116,7 +135,7 @@ export const MODULES = {
 				subcon_hours: num(v.subH),
 				breakdown: rows,
 				breakdown_heads: rows ? rows.reduce((a, x) => a + num(x.heads), 0) : null,
-				breakdown_manhours: rows ? rows.reduce((a, x) => a + num(x.heads) * num(x.hours), 0) : null,
+				breakdown_manhours: rows ? rows.reduce((a, x) => a + manhoursOf(x), 0) : null,
 				updated_at: new Date().toISOString()
 			};
 		}
@@ -203,8 +222,7 @@ export const MODULES = {
 		label: 'Weekly PPE Checklist',
 		dateKey: 'date',
 		upload: { bucket: 'ppe_uploads', folder: 'ppe_site' },
-		select:
-			'id, created_at, created_by, created_by_name, site, area, project_name, location, activity_date, department, inspector, helmet, safety_boots, harness, eye_ear, ppe_issued, qty_issued, worker_name, company, inspection_month, good_count, damaged_count, conducted_by, attendance, ppe_photo_path, attachment_paths, is_weekly, week_start, on_time, entry_source',
+		select: '*',
 		fromRow: (r) => ({
 			...base(r),
 			area: r.area || '',
@@ -280,8 +298,7 @@ export const MODULES = {
 		label: 'Housekeeping Inspection',
 		dateKey: 'date',
 		upload: { bucket: 'hkp_uploads', folder: 'hkp_site' },
-		select:
-			'id, created_at, created_by, created_by_name, site, area, project_name, location, activity_date, inspector, hk_condition, remarks, report_day, hkp_photo_path, photo_paths, entry_source, work_in, work_out, break_hours',
+		select: '*',
 		fromRow: (r) => {
 			const day = r.report_day ?? {};
 			const paths = r.photo_paths?.length ? r.photo_paths : r.hkp_photo_path ? [r.hkp_photo_path] : [];
@@ -711,6 +728,14 @@ export function friendlyError(error) {
 	if (/'(severity|recommended_action)' column|column hse_uauc\.(severity|recommended_action) does not exist/i.test(msg)) {
 		return 'Severity and Recommended Corrective Action are not set up yet. Run she_uauc_assistant.sql in the Supabase SQL Editor, or clear both fields.';
 	}
+	if (/tbm_form_paths?|tbm_session_paths/i.test(msg) && /does not exist|schema cache/i.test(msg)) {
+		return 'The TBM form and session photo fields are not set up yet. Run monthly_report_migration.sql in the Supabase SQL Editor.';
+	}
+	if (/form_remarks|ptw_form_paths/i.test(msg) && /does not exist|schema cache/i.test(msg)) {
+		return /ptw_form_paths/i.test(msg)
+			? 'Several PTW form files are not set up yet. Run form_updates_migration.sql in the Supabase SQL Editor, or attach one file only.'
+			: 'Remarks are not set up yet. Run form_updates_migration.sql in the Supabase SQL Editor, or clear the Remarks field.';
+	}
 	if (/does not exist|schema cache|Could not find the table|column .* does not exist/i.test(msg)) {
 		return 'The SHE tables are not set up yet. Run she_migration.sql in the Supabase SQL Editor.';
 	}
@@ -812,7 +837,7 @@ export async function createRecord(key, values) {
 	if (!supabase || !profile) throw new Error('You are not signed in.');
 	if (!profile.canSubmit) throw new Error('Your role is Viewer, so you cannot submit SHE records.');
 
-	const row = { ...mod.toRow(values), created_by: profile.id, created_by_name: profile.name };
+	const row = { ...mod.toRow(values), ...remarksOf(values), created_by: profile.id, created_by_name: profile.name };
 	const { data, error } = await supabase.from(mod.table).insert(row).select(mod.select).single();
 	if (error) throw new Error(friendlyError(error));
 
@@ -834,7 +859,7 @@ export async function createRecords(key, list) {
 	if (!supabase || !profile) throw new Error('You are not signed in.');
 	if (!profile.canSubmit) throw new Error('Your role is Viewer, so you cannot submit SHE records.');
 
-	const rows = list.map((values) => ({ ...mod.toRow(values), created_by: profile.id, created_by_name: profile.name }));
+	const rows = list.map((values) => ({ ...mod.toRow(values), ...remarksOf(values), created_by: profile.id, created_by_name: profile.name }));
 	const { data, error } = await supabase.from(mod.table).insert(rows).select(mod.select);
 	if (error) throw new Error(friendlyError(error));
 
@@ -859,6 +884,19 @@ export async function updateRecord(key, id, patch, auditAction = 'Updated record
 	return record;
 }
 
+function ptwError(error) {
+	const message = error?.message ?? '';
+	const profile = get(sheProfile);
+	if (profile?.viewAs && /^Only (a Project Engineer|the assigned SSS|the subcontractor)/i.test(message)) {
+		return new Error(
+			profile.isDeveloper
+				? 'Signing permits with a Developer account is not set up yet. Run form_updates_migration.sql in the Supabase SQL Editor.'
+				: 'View As only shows the screens of that role. Sign in with an account that has the role to sign a permit.'
+		);
+	}
+	return new Error(friendlyError(error));
+}
+
 /**
  * @param {string} id
  * @param {'verify' | 'reject' | 'request_closure' | 'confirm_closure' | 'expire'} action
@@ -878,7 +916,7 @@ export async function ptwAction(id, action, { name = '', signature = '', reason 
 		if (/function .*hse_ptw_action|schema cache/i.test(error.message ?? '')) {
 			throw new Error('The PTW verification step is not set up yet. Run hse_v3_migration.sql in the Supabase SQL Editor.');
 		}
-		throw new Error(friendlyError(error));
+		throw ptwError(error);
 	}
 	const row = Array.isArray(data) ? data[0] : data;
 	if (!row?.id) throw new Error('The permit was not changed.');
@@ -906,7 +944,7 @@ export async function ptwReview(id, approve, { name, signature = '', reason = ''
 		if (/function .*hse_ptw_review|schema cache/i.test(error.message ?? '')) {
 			throw new Error('The PTW approval step is not set up yet. Run hse_v3_migration.sql in the Supabase SQL Editor.');
 		}
-		throw new Error(friendlyError(error));
+		throw ptwError(error);
 	}
 	const row = Array.isArray(data) ? data[0] : data;
 	if (!row?.id) throw new Error('The permit was not changed.');

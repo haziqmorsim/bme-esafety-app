@@ -8,12 +8,15 @@
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Send from '@lucide/svelte/icons/send';
 	import { requireUser } from '$lib/auth-guard';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
 	import UaucAssist from '$lib/components/she/UaucAssist.svelte';
 	import PhotoThumb from '$lib/components/she/PhotoThumb.svelte';
 	import Modal from '$lib/components/Modal.svelte';
 	import { countUp } from '$lib/actions/countUp';
-	import { visibleRecords, loadModule, loadState, loadErrors, filterBySite, createRecord, updateRecord, deleteRecord, uploadImages } from '$lib/she/data';
+	import { visibleRecords, loadModule, loadState, loadErrors, filterBySite, createRecord, updateRecord, deleteRecord, uploadImages, remarksPatch } from '$lib/she/data';
 	import { selectedSite, selectedArea, areaOptions, sheProfile, canManage, ALL_SITES, ALL_AREAS } from '$lib/she/context';
 	import { UAUC_CATEGORIES, UAUC_SHE, UAUC_CLASSIFICATIONS, UAUC_OTHER, UAUC_SEVERITIES, UAUC_SEVERITY_HINTS } from '$lib/she/constants';
 	import { mytToday } from '$lib/she/deadlines';
@@ -63,7 +66,8 @@
 			severity: '',
 			recommendedAction: '',
 			observedBy: $sheProfile?.name ?? '',
-			rectification: ''
+			rectification: '',
+			formRemarks: ''
 		};
 	}
 
@@ -102,7 +106,7 @@
 		return kept;
 	}
 
-	async function startNew() {
+	function reset() {
 		editing = null;
 		form = blank();
 		suggested = {};
@@ -112,6 +116,26 @@
 		keptRectification = [];
 		newObservation = [];
 		newRectification = [];
+	}
+
+	let opened = false;
+	const draft = createDraft('uauc', {
+		enabled: () => !editing,
+		read: () => ({ form, newObservation, newRectification }),
+		restore: (v) => {
+			form = { ...blank(), ...v.form };
+			newObservation = v.newObservation ?? [];
+			newRectification = v.newRectification ?? [];
+			formKey += 1;
+			if (!opened) showForm = true;
+		},
+		reset
+	});
+	const track = draft.track;
+	draft.ready.then(() => (opened = true));
+
+	async function startNew() {
+		if (editing || !draft.savedAt) reset();
 		showForm = true;
 		await tick();
 		document.getElementById('uauc-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -132,7 +156,8 @@
 			severity: row.severity,
 			recommendedAction: row.recommendedAction,
 			observedBy: row.observedBy,
-			rectification: row.rectification
+			rectification: row.rectification,
+			formRemarks: row.formRemarks
 		};
 		keptObservation = [...row.observationPhotos];
 		keptRectification = [...row.rectificationPhotos];
@@ -187,6 +212,7 @@
 						observation_photos: observationPaths,
 						rectification: form.rectification || null,
 						rectification_photos: rectificationPaths,
+						...remarksPatch(form.formRemarks, editing.formRemarks),
 						status: closed ? 'Closed' : 'Open',
 						closed_at: closed ? editing.closedAt || new Date().toISOString() : null
 					},
@@ -197,9 +223,10 @@
 				const no = 'UAUC-' + Date.now().toString(36).toUpperCase();
 				await createRecord('uauc', { ...form, no, observationPaths, rectificationPaths });
 				toast.success(`${no} submitted (${closed ? 'Closed' : 'Open'}).`);
+				draft.clear();
 			}
 			showForm = false;
-			editing = null;
+			reset();
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -322,7 +349,8 @@
 	</div>
 
 	{#if showForm}
-		<form id="uauc-form" class="hse-card accent hse-form" onsubmit={save} use:validation transition:slide={{ duration: 260 }}>
+		{#if !editing}<DraftNote {draft} />{/if}
+		<form id="uauc-form" class="hse-card accent hse-form" onsubmit={save} use:validation use:track transition:slide={{ duration: 260 }}>
 			<h2 class="hse-card-title"><Eye size={18} /> {editing ? `Edit UAUC / Submit Rectification · ${editing.no}` : 'New UAUC Observation'}</h2>
 			{#if !editing}
 				{#key formKey}<UaucAssist bind:photos={newObservation} onsuggest={applySuggestion} />{/key}
@@ -428,6 +456,7 @@
 				<button type="submit" class="hse-btn navy lg" disabled={saving}>{saving ? 'Saving…' : editing ? 'Save Updated Case' : 'Submit Observation'}</button>
 				<button type="button" class="hse-btn ghost lg" onclick={() => (showForm = false)} disabled={saving}>Cancel</button>
 			</div> -->
+			<RemarksField bind:value={form.formRemarks} id="uauc-remarks" draft={editing ? null : draft} />
 			<button type="submit" class="hse-btn red lg block" disabled={saving}>
 				<Send size={17} /> {saving ? 'Saving…' : editing ? 'Save Updated Case' : 'Submit Observation'}
 			</button>
@@ -482,6 +511,7 @@
 									{r.description}
 									{#if r.severity}<span class="hse-tag {SEVERITY_TONE[r.severity] ?? ''}">{r.severity}</span>{/if}
 									{#if r.details}<div class="muted">{r.details}</div>{/if}
+									{#if r.formRemarks}<div class="muted"><b>Remarks</b>: <span data-no-translate>{r.formRemarks}</span></div>{/if}
 								</td>
 								<td>
 									{r.rectification || 'Awaiting rectification'}

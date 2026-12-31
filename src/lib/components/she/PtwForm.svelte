@@ -6,11 +6,14 @@
 	import DocUpload from '$lib/components/she/DocUpload.svelte';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
 	import SignaturePad from '$lib/components/she/SignaturePad.svelte';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import Need from '$lib/components/she/Need.svelte';
 	import { createRecord, uploadFiles, requireSite } from '$lib/she/data';
 	import { selectedSite, sheProfile, ALL_SITES } from '$lib/she/context';
 	import { validation, flagInvalid } from '$lib/validation';
-	import { PTW_WORKFLOWS, PTW_HIGH_RISK } from '$lib/she/constants';
+	import { PTW_WORKFLOWS, PTW_HIGH_RISK, PTW_CONTROL_MEASURES } from '$lib/she/constants';
 	import { mytToday } from '$lib/she/deadlines';
 	import { toIsoDate } from '$lib/she/dates';
 	import { shiftDay } from '$lib/she/weekly';
@@ -24,7 +27,8 @@
 		sub: 'Hot Work',
 		date: mytToday(),
 		scope: '',
-		controlMeasure: ''
+		controlMeasure: '',
+		formRemarks: ''
 	});
 	let form = $state(blank());
 	const emptyDocs = () => Object.fromEntries(Object.keys(PTW_DOC_LABELS).map((k) => [k, null]));
@@ -50,6 +54,33 @@
 		calibration = '';
 		tonnes = '';
 	}
+
+	function reset() {
+		form = blank();
+		resetDocs();
+		photos = [];
+		rep = '';
+		signature = '';
+	}
+
+	const draft = createDraft('ptw', {
+		enabled: () => !disabled,
+		read: () => ({ form, docs, calibration, tonnes, photos, company, rep }),
+		restore: (v) => {
+			form = { ...blank(), ...v.form };
+			docs = { ...emptyDocs(), ...v.docs };
+			calibration = v.calibration ?? '';
+			tonnes = v.tonnes ?? '';
+			photos = v.photos ?? [];
+			company = v.company ?? '';
+			rep = v.rep ?? '';
+		},
+		reset: () => {
+			reset();
+			company = '';
+		}
+	});
+	const track = draft.track;
 
 	async function submit(event) {
 		event.preventDefault();
@@ -95,11 +126,8 @@
 				approvalHistory: [{ action: client ? 'Client permit evidence submitted' : 'Submitted', by, at: now }]
 			});
 			toast.success(client ? 'Client permit evidence submitted for Project Engineer review.' : 'Permit submitted for Project Engineer review.');
-			form = blank();
-			resetDocs();
-			photos = [];
-			rep = '';
-			signature = '';
+			reset();
+			draft.clear();
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -108,7 +136,8 @@
 	}
 </script>
 
-<form class="hse-card accent hse-form ptw-form" onsubmit={submit} use:validation>
+<DraftNote {draft} signed={!client} />
+<form class="hse-card accent hse-form ptw-form" onsubmit={submit} use:validation use:track>
 	<div class="hse-section-head">
 		<strong>01 · Permit Information</strong>
 		<small>Select the permit type and complete the work details.</small>
@@ -145,7 +174,13 @@
 		{/if}
 		<label class="hse-field wide"><span class="req">Scope of Work</span><textarea rows="3" bind:value={form.scope} required></textarea></label>
 		{#if !client}
-			<label class="hse-field wide"><span>Control Measures</span><textarea rows="3" bind:value={form.controlMeasure}></textarea></label>
+			<label class="hse-field wide">
+				<span>Control Measures</span>
+				<select bind:value={form.controlMeasure}>
+					<option value="">-- Select --</option>
+					{#each PTW_CONTROL_MEASURES as c (c)}<option value={c}>{c}</option>{/each}
+				</select>
+			</label>
 		{/if}
 	</div>
 
@@ -237,6 +272,7 @@
 		<SignaturePad bind:value={signature} label="Subcontractor Signature — Mandatory" required />
 	{/if}
 
+	<RemarksField bind:value={form.formRemarks} id="ptw-remarks" {draft} />
 	<button class="hse-btn navy lg block" disabled={saving || disabled}>
 		<Send size={17} /> {saving ? 'Submitting…' : client ? 'Submit Client Permit Evidence' : 'Submit Permit'}
 	</button>

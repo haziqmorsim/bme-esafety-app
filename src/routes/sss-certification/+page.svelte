@@ -6,6 +6,8 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { requireUser } from '$lib/auth-guard';
 	import Modal from '$lib/components/Modal.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import DateInput from '$lib/components/she/DateInput.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { getSupabase } from '$lib/supabase';
@@ -43,6 +45,13 @@
 	);
 
 	let draft = $state(null);
+	const autosave = createDraft('certification', {
+		enabled: () => Boolean(draft && !draft.id),
+		read: () => draft,
+		restore: (v) => (draft = { ...draft, ...v }),
+		reset: () => (draft = blank())
+	});
+	const track = autosave.track;
 	let saving = $state(false);
 
 	const blank = () => ({ id: null, profileId: '', name: '', employee: '', type: 'SSS', registration: '', certExpiry: '', cidbExpiry: '', contractStart: '', contractEnd: '' });
@@ -63,6 +72,7 @@
 		try {
 			await saveCertification(draft);
 			toast.success('Record saved.');
+			if (!draft.id) autosave.clear();
 			draft = null;
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
@@ -165,7 +175,8 @@
 
 <Modal open={Boolean(draft)} title={draft?.id ? `Edit ${draft.name}` : 'Add Profile'} size="lg" busy={saving} onclose={() => (draft = null)}>
 	{#if draft}
-		<form id="cert-form" class="hse-grid2" onsubmit={save} use:validation>
+		{#if !draft.id}<DraftNote draft={autosave} />{/if}
+		<form id="cert-form" class="hse-grid2" onsubmit={save} use:validation use:track>
 			<label class="hse-field"><span class="req">Employee Name</span><input id="cert-name" bind:value={draft.name} required list="cert-users" data-label="Employee Name" /></label>
 			<label class="hse-field"><span class="req">Employee / Contractor ID</span><input id="cert-employee" bind:value={draft.employee} required data-label="Employee / contractor ID" placeholder="e.g. BM00710 or Outsource" /></label>
 			<label class="hse-field"><span>Certification Type</span>

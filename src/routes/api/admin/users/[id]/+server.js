@@ -8,7 +8,7 @@ const MAX_PASSWORD = 72;
 async function assertAdmin(admin, user, action) {
 	const { data: me, error: e } = await admin
 		.from('profiles')
-		.select('department')
+		.select('department, hse_role')
 		.eq('id', user.id)
 		.maybeSingle();
 	if (e) error(500, e.message);
@@ -16,7 +16,7 @@ async function assertAdmin(admin, user, action) {
 	const depts = (Array.isArray(me?.department) ? me.department : [me?.department]).map((d) =>
 		String(d ?? '').trim().toLowerCase()
 	);
-	if (!depts.includes('admin')) error(403, `Only Admin users can ${action}.`);
+	if (!depts.includes('admin') && !['HSE Admin', 'SHE Admin'].includes(me?.hse_role)) error(403, `Only SHE Admins can ${action}.`);
 }
 
 async function requireAdminCaller(request, action) {

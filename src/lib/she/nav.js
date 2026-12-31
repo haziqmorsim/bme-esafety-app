@@ -37,21 +37,21 @@ import Rocket from '@lucide/svelte/icons/rocket';
 import Toolbox from '@lucide/svelte/icons/toolbox';
 import Ear from '@lucide/svelte/icons/ear';
 import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
-import { can } from '$lib/she/access';
+import { isAllowed } from '$lib/she/access';
 
 export const NAV = [
-	{ href: '/', label: 'Dashboard', icon: LayoutDashboard, group: 'WORKSPACE', keywords: ['dashboard', 'home', 'overview', 'papan pemuka', 'utama'] },
+	{ href: '/', group: 'WORKSPACE', label: 'Dashboard', icon: LayoutDashboard, keywords: ['dashboard', 'home', 'overview', 'papan pemuka', 'utama'] },
 	{ href: '/projects', label: 'Project Management', icon: FolderKanban, need: 'manager', keywords: ['project management', 'projects', 'project command centre', 'pengurusan projek', 'cidb', 'jkkp 12', 'osh-c'] },
 	{ href: '/sss-certification', label: 'SSS/SHO Certification Register', icon: BadgeCheck, need: 'manager', keywords: ['sss certification', 'sho certification', 'certification register', 'cidb', 'validity'] },
 	{
 		href: '/she/deployment',
 		label: 'SSS Deployment Management',
 		icon: Rocket,
-		group: 'FIELD OPERATIONS',
 		need: 'staff',
 		keywords: ['deployment', 'my deployment', 'mobilisation', 'mobilization', 'pre-deployment', 'readiness', 'checklist', 'penempatan']
 	},
-	{ href: '/she/records', label: 'SHE e-Form Records', icon: Database, keywords: ['e-form records', 'records', 'site safety', 'e-form information', 'submitted forms', 'rekod'] },
+	{ href: '/she/calendar-view', label: 'Calendar View', icon: CalendarDays, keywords: ['calendar', 'calendar view', 'working day', 'working days', 'submission status', 'holiday', 'holidays', 'kalendar', 'hari bekerja', 'cuti'] },
+	{ href: '/she/records', group: 'FIELD OPERATIONS', label: 'SHE e-Form Records', icon: Database, keywords: ['e-form records', 'records', 'site safety', 'e-form information', 'submitted forms', 'rekod'] },
 	{
 		href: '/she/tbm',
 		label: 'Toolbox Meeting',
@@ -62,11 +62,8 @@ export const NAV = [
 		// 	{ href: '/she/ptw', label: 'Permit To Work (PTW)', icon: FileBadge, keywords: ['permit', 'ptw', 'permit to work', 'permit kerja', 'sss verification', 'closure'] }
 		// ]
 	},
-	{ href: '/she/ppe', label: 'Weekly PPE Checklist', icon: HardHat, deadline: 'ppe', keywords: ['ppe', 'personal protective', 'helmet', 'harness', 'weekly ppe', 'kelengkapan'] },
 	{ href: '/she/hkp', label: 'Housekeeping Inspection', icon: BrushCleaning, deadline: 'hkp', keywords: ['hkp', 'housekeeping', 'kebersihan', 'kemas'] },
-	{ href: '/she/headcounts', label: 'Headcounts', icon: Users, need: 'manager', keywords: ['headcount', 'headcounts', 'osh stat', 'accident statistics', 'contractor headcount', 'average workers', 'manpower summary', 'esg'] },
-	{ href: '/she/calendar-view', label: 'Calendar View', icon: CalendarDays, keywords: ['calendar', 'calendar view', 'working day', 'working days', 'submission status', 'holiday', 'holidays', 'kalendar', 'hari bekerja', 'cuti'] },
-	{ href: '/submission-history', label: 'Submission History', icon: History, hidden: true, keywords: ['submission history', 'my submissions', 'history', 'past submissions', 'sejarah', 'penghantaran saya'] },
+	{ href: '/she/ppe', label: 'Weekly PPE Checklist', icon: HardHat, deadline: 'ppe', keywords: ['ppe', 'personal protective', 'helmet', 'harness', 'weekly ppe', 'kelengkapan'] },
 	{
 		href: '/she/report-day',
 		label: 'Report of the Day',
@@ -82,8 +79,10 @@ export const NAV = [
 	{ href: '/she/training', label: 'SHE Training', icon: GraduationCap, deadline: 'training', keywords: ['training', 'course', 'niosh', 'induction', 'electrical', 'latihan'] },
 	{ href: '/she/she-audit', label: 'SHE Audit', icon: ShieldCheck, deadline: 'she-audit', keywords: ['she audit', 'audit checklist', 'monthly audit', 'audit'] },
 	{ href: '/she/noise-risk', label: 'Noise Risk Assessment', icon: Ear, keywords: ['noise', 'nra', 'noise risk assessment', 'excessive noise', 'hearing', 'dosh appendix 1', 'bunyi bising'] },
-	{ href: '/she/monthly-report', label: 'SHE Monthly Report', icon: FileChartColumn, group: 'REPORTING & MANAGEMENT', keywords: ['monthly report', 'report generator', 'ltifr report', 'she monthly report', 'laporan bulanan'] },
-	{ href: '/purchasing', label: 'Purchasing', icon: ShoppingCart, need: 'manager', keywords: ['purchasing', 'purchase', 'supplier', 'tenancy', 'accommodation', 'rental', 'deposit', 'pembelian', 'penginapan'] },
+	{ href: '/she/monthly-report', group: 'REPORTING & MANAGEMENT', label: 'SHE Monthly Report', icon: FileChartColumn, keywords: ['monthly report', 'report generator', 'ltifr report', 'she monthly report', 'laporan bulanan'] },
+	{ href: '/she/headcounts', label: 'Headcounts', icon: Users, need: 'manager', keywords: ['headcount', 'headcounts', 'osh stat', 'accident statistics', 'contractor headcount', 'average workers', 'manpower summary', 'esg'] },
+	{ href: '/submission-history', label: 'Submission History', icon: History, hidden: true, keywords: ['submission history', 'my submissions', 'history', 'past submissions', 'sejarah', 'penghantaran saya'] },
+	{ href: '/purchasing', group: 'EXPENDITURE', label: 'Purchasing', icon: ShoppingCart, need: 'manager', keywords: ['purchasing', 'purchase', 'supplier', 'tenancy', 'accommodation', 'rental', 'deposit', 'pembelian', 'penginapan'] },
 	{
 		href: '/travel',
 		label: 'Travels & Claims',
@@ -117,14 +116,14 @@ export const NAV = [
 			}
 		]
 	},
-	{ href: '/tools/hazards', label: 'Hazard Database & Review', group: 'SYSTEM TOOLS', icon: TriangleAlert, keywords: ['hazard database', 'hazard review', 'hazards', 'suggestion', 'approve hazard'] },
-	{ href: '/tools/export', label: 'Data Export Centre', icon: Download, need: 'manager', keywords: ['export', 'download', 'excel', 'csv', 'pdf'] },
-	{ href: '/tools/audit', label: 'Audit, Backup & Setup', icon: DatabaseBackup, keywords: ['backup', 'restore', 'audit trail', 'setup'] },
-	{ href: '/tools/access', label: 'Admin — Access Control', icon: KeyRound, need: 'manager', keywords: ['access control', 'sites', 'areas', 'roles', 'permission'] },
-	{ href: '/admin/user-information', label: 'Admin — User Management', icon: UserCog, need: 'administration', keywords: ['user information', 'users', 'staff list', 'edit user', 'add user'] },
-	{ href: '/admin/settings', label: 'Settings', icon: Settings, need: 'manager', keywords: ['settings', 'deadline settings', 'announcement', 'session timeout', 'tetapan'] },
-	{ href: '/tools/legacy-forms', label: 'Legacy e-Forms', icon: LayoutGrid, keywords: ['legacy', 'e-form', 'claim', 'e-scf', 'staff claim', 'calendar', 'old menu', 'main menu'] },
-	{ href: '/tools', label: 'System Tools', icon: Wrench, hidden: true, keywords: ['system tools', 'tools'] }
+	{ href: '/tools/hazards', group: 'SYSTEM TOOLS', label: 'Hazard Database & Review', icon: TriangleAlert, need: 'sheAdmin', keywords: ['hazard database', 'hazard review', 'hazards', 'suggestion', 'approve hazard'] },
+	{ href: '/tools/export', label: 'Data Export Centre', icon: Download, need: 'sheAdmin', keywords: ['export', 'download', 'excel', 'csv', 'pdf'] },
+	{ href: '/tools/audit', label: 'Audit, Backup & Setup', icon: DatabaseBackup, need: 'sheAdmin', keywords: ['backup', 'restore', 'audit trail', 'setup'] },
+	{ href: '/tools/access', label: 'Admin — Access Control', icon: KeyRound, need: 'sheAdmin', keywords: ['access control', 'sites', 'areas', 'roles', 'permission'] },
+	{ href: '/admin/user-information', label: 'Admin — User Management', icon: UserCog, need: 'sheAdmin', keywords: ['user information', 'users', 'staff list', 'edit user', 'add user'] },
+	{ href: '/admin/settings', label: 'Settings', icon: Settings, need: 'sheAdmin', keywords: ['settings', 'deadline settings', 'announcement', 'session timeout', 'tetapan'] },
+	{ href: '/tools/legacy-forms', label: 'Legacy e-Forms', icon: LayoutGrid, need: 'sheAdmin', keywords: ['legacy', 'e-form', 'claim', 'e-scf', 'staff claim', 'calendar', 'old menu', 'main menu'] },
+	{ href: '/tools', label: 'System Tools', icon: Wrench, need: 'sheAdmin', hidden: true, keywords: ['system tools', 'tools'] }
 ];
 
 export const PORTAL_NAV = [
@@ -136,6 +135,8 @@ function flatten(items, parent = null) {
 }
 
 export const NAV_FLAT = flatten(NAV);
+
+export const isListed = (href) => NAV_FLAT.some((item) => item.href === href.split('?')[0]);
 
 export const TOOLS = NAV.filter((item) => item.href.startsWith('/tools/') || item.href.startsWith('/admin/'));
 
@@ -157,7 +158,7 @@ export function isActive(href, pathname) {
 }
 
 function allowed(item, profile) {
-	return can(profile, item.need);
+	return isAllowed(item.href, item.need, profile);
 }
 
 function prune(items, profile) {

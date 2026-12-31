@@ -1,7 +1,7 @@
 import { get, writable } from 'svelte/store';
 import { getSupabase } from '$lib/supabase';
 import { sheProfile } from '$lib/she/context';
-import { friendlyError, logAudit, uploadFiles } from '$lib/she/data';
+import { friendlyError, logAudit, remarksPatch, uploadFiles } from '$lib/she/data';
 import { mytToday } from '$lib/she/deadlines';
 
 export const PAYMENT = ['Paid', 'Unpaid'];
@@ -31,6 +31,7 @@ export function fromPurchaseRow(r) {
 		receiveDate: day(r.receive_date),
 		project: r.project ?? '',
 		sss: r.sss_name ?? '',
+		formRemarks: r.form_remarks ?? '',
 		createdAt: r.created_at,
 		updatedAt: r.updated_at
 	};
@@ -52,6 +53,7 @@ function toPurchaseRow(v) {
 		receive_date: v.receiveDate || null,
 		project: v.project.trim() || null,
 		sss_name: v.sss.trim() || null,
+		...remarksPatch(v.formRemarks, v.oldRemarks),
 		updated_at: new Date().toISOString()
 	};
 }
@@ -68,6 +70,7 @@ export function fromTenancyRow(r) {
 		endDate: day(r.end_date),
 		status: r.status ?? 'Open',
 		agreement: r.agreement ?? null,
+		formRemarks: r.form_remarks ?? '',
 		createdAt: r.created_at,
 		updatedAt: r.updated_at
 	};
@@ -84,6 +87,7 @@ function toTenancyRow(v) {
 		end_date: v.endDate || null,
 		status: v.status,
 		agreement: v.agreement ?? null,
+		...remarksPatch(v.formRemarks, v.oldRemarks),
 		updated_at: new Date().toISOString()
 	};
 }
@@ -163,14 +167,14 @@ export async function exportPurchasing(kind, list) {
 	const purchase = kind === 'purchase';
 	const sheet = wb.addWorksheet(purchase ? 'Purchase Management' : 'Tenancy & Accommodation', { views: [{ state: 'frozen', ySplit: 1 }] });
 	const head = purchase
-		? ['Items', 'Quantity', 'Unit Price (RM)', 'Total Amount (RM)', 'Delivery Charge (RM)', 'Supplier Name', 'Payment Status', 'Payment Date', 'Delivery Status', 'Receive Date', 'Project Name', '3S Name']
-		: ['Project Name', '3S Name', 'Type of Accommodation', 'Tenancy Agreement', 'Monthly Rental (RM)', 'Deposit (RM)', 'Tenancy Start / Check-In', 'Tenancy End / Check-Out', 'Tenancy Status'];
+		? ['Items', 'Quantity', 'Unit Price (RM)', 'Total Amount (RM)', 'Delivery Charge (RM)', 'Supplier Name', 'Payment Status', 'Payment Date', 'Delivery Status', 'Receive Date', 'Project Name', '3S Name', 'Remarks']
+		: ['Project Name', '3S Name', 'Type of Accommodation', 'Tenancy Agreement', 'Monthly Rental (RM)', 'Deposit (RM)', 'Tenancy Start / Check-In', 'Tenancy End / Check-Out', 'Tenancy Status', 'Remarks'];
 	sheet.columns = head.map((h) => ({ header: h, key: h, width: Math.max(14, h.length + 2) }));
 	for (const r of list) {
 		sheet.addRow(
 			purchase
-				? [r.item, num(r.quantity), num(r.unitPrice), num(r.totalAmount), num(r.deliveryCharge), r.supplier, r.paymentStatus, r.paymentDate, r.deliveryStatus, r.receiveDate, r.project, r.sss]
-				: [r.project, r.sss, r.type, r.agreement?.name ?? '', num(r.monthlyRental), num(r.deposit), r.startDate, r.endDate, r.status]
+				? [r.item, num(r.quantity), num(r.unitPrice), num(r.totalAmount), num(r.deliveryCharge), r.supplier, r.paymentStatus, r.paymentDate, r.deliveryStatus, r.receiveDate, r.project, r.sss, r.formRemarks]
+				: [r.project, r.sss, r.type, r.agreement?.name ?? '', num(r.monthlyRental), num(r.deposit), r.startDate, r.endDate, r.status, r.formRemarks]
 		);
 	}
 	const row = sheet.getRow(1);

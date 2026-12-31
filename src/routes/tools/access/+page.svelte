@@ -10,6 +10,7 @@
 	import Search from '@lucide/svelte/icons/search';
 	import Save from '@lucide/svelte/icons/save';
 	import { requireUser } from '$lib/auth-guard';
+	import RoleAccess from '$lib/components/she/RoleAccess.svelte';
 	import { appSettings, saveSettings, validateLocations, LOCATION_NAME_MAX } from '$lib/settings';
 	import { sheProfile, SHE_ROLES, DEVELOPER, roleOf, loadSheProfile, displayName } from '$lib/she/context';
 	import { toStored } from '$lib/she/stored-values';
@@ -26,10 +27,10 @@
 		if (!auth) return;
 		supabase = auth.supabase;
 		const profile = $sheProfile ?? (await loadSheProfile(auth.user));
-		if (!profile?.isAdmin) {
+		if (!profile?.isHod) {
 			access = 'denied';
-			toast.error('Only SHE Admins can open Access Control.');
-			goto('/tools', { replaceState: true });
+			toast.error('Only SHE Admins and Developers can open Access Control.');
+			goto('/', { replaceState: true });
 			return;
 		}
 		access = 'granted';
@@ -179,6 +180,8 @@
 				<button type="button" class="hse-btn" onclick={saveLocations} disabled={!locationsDirty || savingLocations}><Save size={15} /> {savingLocations ? 'Saving…' : 'Save Sites & Areas'}</button>
 			</div>
 		</section>
+
+		<RoleAccess />
 
 		<section class="hse-card">
 			<div class="users-head">

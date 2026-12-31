@@ -10,6 +10,9 @@
 	import X from '@lucide/svelte/icons/x';
 	import { requireUser } from '$lib/auth-guard';
 	import SubmitTarget from '$lib/components/she/SubmitTarget.svelte';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
 	import DateInput from '$lib/components/she/DateInput.svelte';
 	import SignOffBoxes from '$lib/components/she/SignOffBoxes.svelte';
@@ -31,9 +34,11 @@
 		deleteRecord,
 		uploadFiles,
 		requireSite,
+		remarksPatch,
 		photoUrl
 	} from '$lib/she/data';
 	import { selectedSite, selectedArea, sheProfile, projectList } from '$lib/she/context';
+	import { canSee } from '$lib/she/access';
 	import {
 		INSPECTION_GROUPS,
 		SPILL_KIT_STOCK,
@@ -65,7 +70,7 @@
 		loadModule('insp');
 	});
 
-	const isAdmin = $derived(Boolean($sheProfile?.isAdmin));
+	const isAdmin = $derived(canSee('form-charts', $sheProfile));
 	const D = $derived({ insp: filterBySite($visibleRecords.insp, $selectedSite, $selectedArea) });
 	const canSubmit = $derived($sheProfile?.canSubmit !== false);
 
@@ -89,6 +94,7 @@
 	let so = $state({});
 	let area = $state('');
 	let photos = $state([]);
+	let formRemarks = $state('');
 	let saving = $state(false);
 
 	const spill = $derived(cat === 'Spill Kit');
@@ -125,8 +131,29 @@
 		stock = {};
 		so = {};
 		photos = [];
+		formRemarks = '';
 		meta = { ...meta, reviewer: '' };
 	}
+
+	const unsigned = (boxes) => Object.fromEntries(Object.entries(boxes).map(([i, box]) => [i, { ...box, sig: '' }]));
+
+	const autosave = createDraft('inspection', {
+		read: () => ({ cat, area, meta, units, active, stock, so: unsigned(so), photos, formRemarks }),
+		restore: (v) => {
+			cat = v.cat || cat;
+			area = v.area ?? '';
+			meta = { ...blankMeta(), ...v.meta };
+			units = v.units?.length ? v.units : units;
+			unitSeq = Math.max(unitSeq, ...units.map((u) => u.id));
+			active = Math.min(v.active ?? 0, units.length - 1);
+			stock = v.stock ?? {};
+			so = v.so ?? {};
+			photos = v.photos ?? [];
+			formRemarks = v.formRemarks ?? '';
+		},
+		reset: resetForm
+	});
+	const track = autosave.track;
 
 	async function addUnit() {
 		units.push(newUnit());
@@ -199,7 +226,8 @@
 					details: { unitType, unit: u.name.trim(), groupId, unitNo: i + 1 },
 					site: $selectedSite,
 					area,
-					photoPaths
+					photoPaths,
+					formRemarks
 				}))
 			);
 			const total = (key) => created.reduce((sum, r) => sum + r[key], 0);
@@ -213,6 +241,11 @@
 		} finally {
 			saving = false;
 		}
+	}
+
+	function finish() {
+		resetForm();
+		autosave.clear();
 	}
 
 	async function submit(event) {
@@ -241,15 +274,16 @@
 				answers: inventory.map((x) => ({ item: x.item, result: x.balance >= x.required ? 'OK' : 'Not OK', remarks: `Balance ${x.balance} / required ${x.required}; replenish ${x.replenish}` })),
 				yes: inventory.filter((x) => x.balance >= x.required).length,
 				no: inventory.filter((x) => x.balance < x.required).length,
-				photos
+				photos,
+				formRemarks
 			});
-			if (ok) resetForm();
+			if (ok) finish();
 			return;
 		}
 		const shared = { ...meta, cat, group: groupOf(cat), ...signoffData(signRoles, so, meta.date) };
 		if (unitType) {
 			if (!(await unitsReady())) return;
-			if (await saveUnits(shared)) resetForm();
+			if (await saveUnits(shared)) finish();
 			return;
 		}
 		if (fitNeeded && unit.fit === 'Fit' && items.some((_, i) => BAD.includes(unit.answers[i]))) {
@@ -260,9 +294,10 @@
 			equipment: unit.equipment,
 			fit: fitNeeded ? unit.fit : '',
 			answers: items.map((item, i) => ({ item, result: unit.answers[i], remarks: unit.remarks[i] || '' })),
-			photos
+			photos,
+			formRemarks
 		});
-		if (ok) resetForm();
+		if (ok) finish();
 	}
 
 	let query = $state('');
@@ -286,6 +321,8 @@
 			details: r.details,
 			inspector: r.inspector,
 			reviewer: r.reviewer,
+			formRemarks: r.formRemarks,
+			oldRemarks: r.formRemarks,
 			fit: r.fit,
 			hadFit: Boolean(r.fit),
 			answers: (r.answers ?? []).map((a) => ({ ...a }))
@@ -310,6 +347,7 @@
 					inspector: draft.inspector || null,
 					reviewer: draft.reviewer || null,
 					fit_status: draft.fit || null,
+					...remarksPatch(draft.formRemarks, draft.oldRemarks),
 					answers: draft.answers,
 					yes_count: yes,
 					no_count: no,
@@ -372,6 +410,7 @@
 <tr><th>Equipment Name / Number</th><td>${esc(r.equipment)}</td><th>Status</th><td>${esc(r.fit || '-')}</td></tr>
 <tr><th>Inspected By</th><td>${esc(r.inspector)}</td><th>Reviewed By</th><td>${esc(r.reviewer || '-')}</td></tr></table>
 <table class="items"><thead><tr><th>No.</th><th>Item</th><th>Result</th><th>Remarks</th></tr></thead><tbody>${rows}</tbody></table>
+${r.formRemarks ? `<p><b>Remarks:</b> ${esc(r.formRemarks)}</p>` : ''}
 ${sign ? `<table class="sign"><tr>${sign}</tr></table>` : ''}
 ${pics.length ? `<div class="pics">${pics.map((u) => `<img src="${esc(u)}">`).join('')}</div>` : ''}
 <footer>Submitted by ${esc(r.by)} · ${esc(formatDMYTime(r.createdAt))}${r.updatedBy ? ` · amended by ${esc(r.updatedBy)}` : ''}</footer></section>`;
@@ -411,7 +450,9 @@ footer{font-size:8pt;color:#555;margin-top:6px}section:last-of-type{page-break-a
 		<p class="hse-notice warn">Your SHE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
-	<section class="hse-card accent hse-form">
+	{#if !firstAid}<DraftNote draft={autosave} signed />{/if}
+
+	<section class="hse-card accent hse-form" use:track>
 		<h2 class="hse-card-title"><ClipboardCheck size={18} /> New Inspection</h2>
 		<SubmitTarget bind:area />
 		<label class="hse-field wide">
@@ -543,6 +584,7 @@ footer{font-size:8pt;color:#555;margin-top:6px}section:last-of-type{page-break-a
 
 				<SignOffBoxes roles={signRoles} bind:value={so} date={meta.date} />
 				<PhotoPicker bind:value={photos} />
+				<RemarksField bind:value={formRemarks} id="insp-remarks" draft={autosave} />
 				<button class="hse-btn navy lg block" disabled={saving || !canSubmit}>
 					<Send size={17} /> {saving ? 'Submitting…' : units.length > 1 ? `Submit ${units.length} Inspections` : 'Submit Inspection'}
 				</button>
@@ -609,6 +651,7 @@ footer{font-size:8pt;color:#555;margin-top:6px}section:last-of-type{page-break-a
 				{ key: 'fit', label: 'Status' },
 				{ key: 'yes', label: 'OK', type: 'num' },
 				{ key: 'no', label: 'Not OK', type: 'num' },
+				{ key: 'formRemarks', label: 'Remarks', clip: true },
 				{ key: 'photos', label: 'Attachment(s)', type: 'photo' }
 			]}
 		/>
@@ -647,6 +690,7 @@ footer{font-size:8pt;color:#555;margin-top:6px}section:last-of-type{page-break-a
 					</li>
 				{/each}
 			</ol>
+			<RemarksField bind:value={draft.formRemarks} id="insp-edit-remarks" />
 		</form>
 	{/if}
 	{#snippet footer()}

@@ -4,12 +4,16 @@
 	import Send from '@lucide/svelte/icons/send';
 	import { requireUser } from '$lib/auth-guard';
 	import FieldGrid from '$lib/components/she/FieldGrid.svelte';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import SubmitTarget from '$lib/components/she/SubmitTarget.svelte';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
 	import ChartBox from '$lib/components/she/ChartBox.svelte';
 	import RecordsTable from '$lib/components/she/RecordsTable.svelte';
 	import { visibleRecords, loadModule, loadState, loadErrors, filterBySite, createRecord, uploadImages, requireSite } from '$lib/she/data';
 	import { selectedSite, selectedArea, sheProfile } from '$lib/she/context';
+	import { canSee } from '$lib/she/access';
 	import { HK_CONDITIONS } from '$lib/she/constants';
 	import { CHARTS } from '$lib/she/metrics';
 	import { mytToday } from '$lib/she/deadlines';
@@ -26,7 +30,7 @@
 	const canSubmit = $derived($sheProfile?.canSubmit !== false);
 	const charts = $derived(D.hk.length ? CHARTS.hk(D, { navy: '', red: '', green: '', amber: '', surface: '' }).length : 1);
 
-	const blank = () => ({ date: mytToday(), inspector: $sheProfile?.name ?? '', status: 'Satisfactory', remarks: '', workIn: '', workOut: '', breakHours: 0 });
+	const blank = () => ({ date: mytToday(), inspector: $sheProfile?.name ?? '', status: 'Satisfactory', remarks: '', workIn: '', workOut: '', breakHours: 0, formRemarks: '' });
 	let form = $state(blank());
 
 	const FIELDS = $derived([
@@ -61,6 +65,22 @@
 	let photos = $state([]);
 	let saving = $state(false);
 
+	function reset() {
+		form = blank();
+		photos = [];
+	}
+
+	const draft = createDraft('hkp', {
+		read: () => ({ form, area, photos }),
+		restore: (v) => {
+			form = { ...blank(), ...v.form };
+			area = v.area ?? '';
+			photos = v.photos ?? [];
+		},
+		reset
+	});
+	const track = draft.track;
+
 	async function submit(event) {
 		event.preventDefault();
 		if (saving) return;
@@ -72,8 +92,8 @@
 			const photoPaths = await uploadImages('hk', photos);
 			await createRecord('hk', { ...form, site: $selectedSite, area, photoPaths });
 			toast.success('Housekeeping inspection submitted.');
-			form = blank();
-			photos = [];
+			reset();
+			draft.clear();
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -87,7 +107,8 @@
 		<p class="hse-notice warn">Your SHE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
-	<form class="hse-card accent hse-form" onsubmit={submit} use:validation>
+	<DraftNote {draft} />
+	<form class="hse-card accent hse-form" onsubmit={submit} use:validation use:track>
 		<h2 class="hse-card-title"><BrushCleaning size={18} /> New Inspection</h2>
 		<SubmitTarget bind:area />
 		<FieldGrid fields={FIELDS} bind:values={form} idPrefix="hk" />
@@ -130,12 +151,13 @@
 		</fieldset>
 
 		<PhotoPicker bind:value={photos} quality="hk" />
+		<RemarksField bind:value={form.formRemarks} id="hk-form-remarks" {draft} />
 		<button class="hse-btn navy lg block" disabled={saving || !canSubmit}>
 			<Send size={17} /> {saving ? 'Submitting…' : 'Submit Housekeeping Inspection'}
 		</button>
 	</form>
 
-	{#if $sheProfile?.isAdmin}
+	{#if canSee('form-charts', $sheProfile)}
 		{#each Array(charts) as _, i (i)}
 			<section class="hse-card" style="--i:{i + 1}">
 				<ChartBox build={(P) => CHARTS.hk(D, P)[i]} label="Housekeeping chart" />
@@ -156,6 +178,7 @@
 			{ key: 'workingTime', label: 'Working Time' },
 			{ key: 'status', label: 'Condition', type: 'status' },
 			{ key: 'remarks', label: 'Findings', clip: true },
+			{ key: 'formRemarks', label: 'Remarks', clip: true },
 			{ key: 'photos', label: 'Attachment(s)', type: 'photo' }
 		]}
 	/>

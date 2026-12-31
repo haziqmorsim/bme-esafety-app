@@ -1,5 +1,5 @@
 <script>
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import Users from '@lucide/svelte/icons/users';
@@ -10,9 +10,14 @@
 	import X from '@lucide/svelte/icons/x';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import { requireUser } from '$lib/auth-guard';
+	import Need from '$lib/components/she/Need.svelte';
 	import FieldGrid from '$lib/components/she/FieldGrid.svelte';
 	import SubmitTarget from '$lib/components/she/SubmitTarget.svelte';
+	import PhotoCapture from '$lib/components/she/PhotoCapture.svelte';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import DateInput from '$lib/components/she/DateInput.svelte';
 	import ChartBox from '$lib/components/she/ChartBox.svelte';
 	import RecordsTable from '$lib/components/she/RecordsTable.svelte';
@@ -26,9 +31,13 @@
 		createRecord,
 		updateRecord,
 		uploadFiles,
-		requireSite
+		requireSite,
+		manhoursOf,
+		remarksPatch
 	} from '$lib/she/data';
+	import { MH_ROLES, TBM_TOPICS } from '$lib/she/constants';
 	import { selectedSite, selectedArea, sheProfile } from '$lib/she/context';
+	import { canSee } from '$lib/she/access';
 	import { CHARTS, manhourStats } from '$lib/she/metrics';
 	import { mytToday } from '$lib/she/deadlines';
 	import { formatDMY } from '$lib/she/dates';
@@ -47,7 +56,7 @@
 		goto(next === 'mh' ? '?tab=mh' : '?', { replaceState: true, noScroll: true, keepFocus: true });
 	}
 
-	const isAdmin = $derived(Boolean($sheProfile?.isAdmin));
+	const isAdmin = $derived(canSee('form-charts', $sheProfile));
 	const D = $derived({
 		tbm: filterBySite($visibleRecords.tbm, $selectedSite, $selectedArea),
 		mh: filterBySite($visibleRecords.mh, $selectedSite, $selectedArea),
@@ -58,22 +67,38 @@
 	const TBM_FIELDS = [
 		{ k: 'date', l: 'Date', t: 'date' },
 		{ k: 'time', l: 'Time', t: 'time' },
-		{ k: 'topic', l: 'Topic', placeholder: 'e.g. Hot work safety' },
-		{ k: 'supervisor', l: 'Conducted By' },
-		{ k: 'attendees', l: 'Attendees', t: 'number', min: 1, step: 1 }
+		{ k: 'supervisor', l: 'Conducted By' }
 	];
-	const blankTbm = () => ({ date: mytToday(), time: '08:00', topic: '', supervisor: $sheProfile?.name ?? '', attendees: '' });
+	const blankTbm = () => ({ date: mytToday(), time: '08:00', topics: [], otherTopic: '', supervisor: '', formRemarks: '' });
 	let tbm = $state(blankTbm());
-
-	$effect(() => {
-		const name = $sheProfile?.name;
-		if (name) untrack(() => {
-			if (!tbm.supervisor) tbm.supervisor = name;
-		});
-	});
 	let tbmArea = $state('');
+	let tbmForms = $state([]);
+	let sessionPhotos = $state([]);
+	let ptwFiles = $state([]);
 	let files = $state([]);
 	let savingTbm = $state(false);
+
+	function resetTbm() {
+		tbm = blankTbm();
+		tbmForms = [];
+		sessionPhotos = [];
+		ptwFiles = [];
+		files = [];
+	}
+
+	const tbmDraft = createDraft('tbm', {
+		read: () => ({ tbm, area: tbmArea, tbmForms, sessionPhotos, ptwFiles, files }),
+		restore: (v) => {
+			tbm = { ...blankTbm(), ...v.tbm };
+			tbmArea = v.area ?? '';
+			tbmForms = v.tbmForms ?? [];
+			sessionPhotos = v.sessionPhotos ?? [];
+			ptwFiles = v.ptwFiles ?? [];
+			files = v.files ?? [];
+		},
+		reset: resetTbm
+	});
+	const trackTbm = tbmDraft.track;
 
 	async function submitTbm(event) {
 		event.preventDefault();
@@ -81,11 +106,23 @@
 		try {
 			requireSite($selectedSite);
 			savingTbm = true;
-			const photoPaths = await uploadFiles('tbm', files);
-			await createRecord('tbm', { ...tbm, site: $selectedSite, area: tbmArea, photoPaths });
+			const [photoPaths, ptwFormPaths, tbmFormPaths, sessionPaths] = await Promise.all(
+				[files, ptwFiles, tbmForms, sessionPhotos].map((list) => uploadFiles('tbm', list))
+			);
+			await createRecord('tbm', {
+				...tbm,
+				topics: TBM_TOPICS.filter((topic) => tbm.topics.includes(topic)),
+				otherTopic: tbm.otherTopic.trim(),
+				site: $selectedSite,
+				area: tbmArea,
+				photoPaths,
+				ptwFormPaths,
+				tbmFormPaths,
+				sessionPaths
+			});
 			toast.success('Toolbox meeting submitted.');
-			tbm = blankTbm();
-			files = [];
+			resetTbm();
+			tbmDraft.clear();
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -93,47 +130,58 @@
 		}
 	}
 
-	const MH_ROLES = [
-		'Project Manager',
-		'Project Engineer',
-		'Site Supervisor',
-		'Lifting Supervisor',
-		'Contractor Supervisor',
-		'Rigger',
-		'Signalman',
-		'Crane Operator',
-		'Electrician',
-		'Skilled Worker',
-		'General Worker'
-	];
 	const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
-	const blankRows = () => MH_ROLES.map((designation) => ({ designation, heads: '', hours: '8', remarks: '' }));
+	const blankRows = () => MH_ROLES.map((designation) => ({ designation, heads: '', manhours: '', remarks: '' }));
 
 	let mhDate = $state(mytToday());
 	let mhRows = $state(blankRows());
-	let allHours = $state('8');
 	let mhArea = $state('');
+	let mhRemarks = $state('');
+	let oldRemarks = '';
 	let editing = $state(null);
 	let savingMh = $state(false);
 
 	const heads = $derived(mhRows.reduce((a, x) => a + n(x.heads), 0));
-	const manhours = $derived(mhRows.reduce((a, x) => a + n(x.heads) * n(x.hours), 0));
+	const manhours = $derived(mhRows.reduce((a, x) => a + n(x.manhours), 0));
 	const stats = $derived(manhourStats(D.mh, D.inc, mytToday().slice(0, 7), $appSettings.hse_safe_manhours_baseline));
 	const mine = $derived(D.mh.filter((r) => r.createdBy === $sheProfile?.id));
 
 	function resetMh() {
 		mhRows = blankRows();
+		mhRemarks = '';
+		oldRemarks = '';
 		editing = null;
 		mhDate = mytToday();
 	}
 
+	const mhDraft = createDraft('manhours', {
+		enabled: () => !editing,
+		read: () => ({ mhDate, mhArea, mhRows, mhRemarks }),
+		restore: (v) => {
+			mhDate = v.mhDate || mhDate;
+			mhArea = v.mhArea ?? '';
+			mhRows = v.mhRows?.length ? v.mhRows : mhRows;
+			mhRemarks = v.mhRemarks ?? '';
+		},
+		reset: resetMh
+	});
+	const trackMh = mhDraft.track;
+
 	function load(r) {
-		mhRows = (r.breakdown ?? []).map((x) => ({
+		const saved = (r.breakdown ?? []).map((x) => ({
 			designation: x.designation ?? '',
-			heads: String(x.heads ?? ''),
-			hours: String(x.hours ?? ''),
+			heads: n(x.heads) || manhoursOf(x) ? String(x.heads ?? '') : '',
+			manhours: n(x.heads) || manhoursOf(x) ? String(manhoursOf(x)) : '',
 			remarks: x.remarks ?? ''
 		}));
+		const used = new Set();
+		const standard = MH_ROLES.map((designation) => {
+			const i = saved.findIndex((x, j) => !used.has(j) && x.designation === designation);
+			if (i < 0) return { designation, heads: '', manhours: '', remarks: '' };
+			used.add(i);
+			return saved[i];
+		});
+		mhRows = [...standard, ...saved.filter((_, i) => !used.has(i))];
 	}
 
 	function copyPrevious() {
@@ -147,6 +195,8 @@
 	function startEdit(r) {
 		editing = r.id;
 		mhDate = r.date;
+		mhRemarks = r.formRemarks;
+		oldRemarks = r.formRemarks;
 		if (Array.isArray(r.breakdown)) load(r);
 		window.scrollTo({ top: 0, behavior: 'smooth' });
 	}
@@ -159,14 +209,22 @@
 			if (!editing && D.mh.some((r) => r.createdBy === $sheProfile?.id && r.date === mhDate && r.site === $selectedSite)) {
 				return flagInvalid('#mh-date', 'An entry already exists for this date. Edit the existing entry.');
 			}
-			if (!mhRows.some((x) => String(x.heads ?? '').trim() !== '' && String(x.hours ?? '').trim() !== '')) {
-				return flagInvalid('#mh-heads', 'Enter the heads and hours for at least one designation.');
+			if (!mhRows.some((x) => String(x.heads ?? '').trim() !== '' && String(x.manhours ?? '').trim() !== '')) {
+				return flagInvalid('#mh-heads', 'Enter the heads and manhours for at least one designation.');
 			}
+			const unpaired = mhRows.findIndex((x) => n(x.heads) > 0 !== n(x.manhours) > 0);
+			if (unpaired >= 0) {
+				return n(mhRows[unpaired].heads) > 0
+					? flagInvalid(`#mh-hours-${unpaired}`, 'Enter the manhours for this designation.')
+					: flagInvalid(unpaired ? `#mh-heads-${unpaired}` : '#mh-heads', 'Enter the heads for this designation.');
+			}
+			const over = mhRows.findIndex((x) => n(x.manhours) > n(x.heads) * 24);
+			if (over >= 0) return flagInvalid(`#mh-hours-${over}`, 'Manhours cannot be more than 24 hours per head.');
 			savingMh = true;
 			const breakdown = mhRows.map((x) => ({
 				designation: String(x.designation).trim(),
 				heads: n(x.heads),
-				hours: n(x.hours),
+				manhours: n(x.manhours),
 				remarks: x.remarks || ''
 			}));
 			if (editing) {
@@ -177,14 +235,16 @@
 						breakdown,
 						breakdown_heads: heads,
 						breakdown_manhours: manhours,
+						...remarksPatch(mhRemarks, oldRemarks),
 						updated_at: new Date().toISOString()
 					},
 					'Corrected manhours'
 				);
 				toast.success('Manhours correction saved.');
 			} else {
-				await createRecord('mh', { date: mhDate, breakdown, site: $selectedSite, area: mhArea });
+				await createRecord('mh', { date: mhDate, breakdown, site: $selectedSite, area: mhArea, formRemarks: mhRemarks });
 				toast.success(`Manhours saved: ${manhours.toLocaleString('en-MY')} hours.`);
+				mhDraft.clear();
 			}
 			resetMh();
 		} catch (error) {
@@ -210,10 +270,28 @@
 	{/if}
 
 	{#if tab === 'tbm'}
-		<form class="hse-card accent hse-form" onsubmit={submitTbm} use:validation>
+		<DraftNote draft={tbmDraft} />
+		<form class="hse-card accent hse-form" onsubmit={submitTbm} use:validation use:trackTbm>
 			<SubmitTarget bind:area={tbmArea} />
 			<FieldGrid fields={TBM_FIELDS} bind:values={tbm} idPrefix="tbm" />
+			<fieldset class="topics">
+				<legend>Topics<em> *</em></legend>
+				<Need ok={tbm.topics.length > 0 || Boolean(tbm.otherTopic.trim())} label="Topics" message="Select at least one topic, or enter the other topic(s)." />
+				<div class="topic-grid">
+					{#each TBM_TOPICS as topic (topic)}
+						<label class="topic"><input type="checkbox" value={topic} bind:group={tbm.topics} /> <span>{topic}</span></label>
+					{/each}
+				</div>
+				<label class="hse-field" for="tbm-other">
+					<span>Other Topic(s)</span>
+					<input id="tbm-other" bind:value={tbm.otherTopic} />
+				</label>
+			</fieldset>
+			<PhotoCapture bind:value={tbmForms} multiple title="Filled TBM Form" />
+			<PhotoCapture bind:value={sessionPhotos} multiple title="Photos of TBM in Session" />
+			<PhotoCapture bind:value={ptwFiles} multiple title="Filled PTW Form" />
 			<PhotoPicker bind:value={files} required quality="tbm" />
+			<RemarksField bind:value={tbm.formRemarks} id="tbm-remarks" draft={tbmDraft} />
 			<button class="hse-btn navy lg block" disabled={savingTbm || !canSubmit}>
 				<Send size={17} /> {savingTbm ? 'Submitting…' : 'Submit Toolbox Meeting'}
 			</button>
@@ -238,7 +316,10 @@
 				{ key: 'topic', label: 'Topic', clip: true },
 				{ key: 'site', label: 'Project', sub: (r) => r.location || r.area },
 				{ key: 'supervisor', label: 'Conducted By' },
-				{ key: 'attendees', label: 'Attendees', type: 'num' },
+				{ key: 'formRemarks', label: 'Remarks', clip: true },
+				{ key: 'tbmForms', label: 'TBM Form', type: 'photo' },
+				{ key: 'sessionPhotos', label: 'TBM in Session', type: 'photo' },
+				{ key: 'ptwForms', label: 'PTW Form', type: 'photo' },
 				{ key: 'photos', label: 'Attachment(s)', type: 'photo' }
 			]}
 		/>
@@ -252,7 +333,8 @@
 			{/each}
 		</div>
 
-		<form class="hse-card accent hse-form" onsubmit={submitMh} use:validation>
+		{#if !editing}<DraftNote draft={mhDraft} />{/if}
+		<form class="hse-card accent hse-form" onsubmit={submitMh} use:validation use:trackMh>
 			<h2 class="hse-card-title"><Timer size={18} /> {editing ? 'Correct Daily Entry' : 'Daily Manhours by Designation'}</h2>
 			{#if !editing}<SubmitTarget bind:area={mhArea} />{/if}
 			<div class="mh-top">
@@ -260,19 +342,6 @@
 					<span class="req">Reporting Date</span>
 					<DateInput id="mh-date" bind:value={mhDate} required disabled={Boolean(editing)} />
 				</label>
-				<div class="set-all">
-					<label class="hse-field">
-						<span>Set All Hours</span>
-						<input type="number" min="0" max="24" step="any" bind:value={allHours} data-no-validate />
-					</label>
-					<button
-						type="button"
-						class="hse-btn ghost"
-						onclick={() => {
-							if (allHours !== '' && n(allHours) >= 0 && n(allHours) <= 24) mhRows = mhRows.map((x) => ({ ...x, hours: allHours }));
-						}}>Apply</button
-					>
-				</div>
 				{#if !editing}
 					<button type="button" class="hse-btn ghost" onclick={copyPrevious}><Copy size={15} /> Copy Previous Entry</button>
 				{/if}
@@ -280,7 +349,7 @@
 
 			<div class="hse-table-wrap">
 				<table class="hse-table mh-table">
-					<thead><tr><th>Designation</th><th>Heads</th><th>Hours/Person</th><th>Manhours</th><th>Remarks</th></tr></thead>
+					<thead><tr><th>Designation</th><th>Heads</th><th>Manhours</th><th>Remarks</th></tr></thead>
 					<tbody>
 						{#each mhRows as r, i (i)}
 							<tr>
@@ -294,26 +363,26 @@
 										</span>
 									{/if}
 								</td>
-								<td><input id={i === 0 ? 'mh-heads' : undefined} type="number" min="0" step="1" bind:value={r.heads} aria-label="Heads for {r.designation || 'designation'}" /></td>
-								<td><input type="number" min="0" max="24" step="any" bind:value={r.hours} aria-label="Hours for {r.designation || 'designation'}" /></td>
-								<td class="num">{(n(r.heads) * n(r.hours)).toLocaleString('en-MY')}</td>
+								<td><input id={i === 0 ? 'mh-heads' : `mh-heads-${i}`} type="number" min="0" step="1" bind:value={r.heads} aria-label="Heads for {r.designation || 'designation'}" /></td>
+								<td><input id="mh-hours-{i}" type="number" min="0" step="any" inputmode="decimal" bind:value={r.manhours} aria-label="Manhours for {r.designation || 'designation'}" /></td>
 								<td><input placeholder="Remarks" bind:value={r.remarks} /></td>
 							</tr>
 						{/each}
 						<tr>
-							<td colspan="5">
-								<button type="button" class="hse-btn ghost sm" onclick={() => (mhRows = [...mhRows, { designation: '', heads: '', hours: allHours, remarks: '' }])}>
+							<td colspan="4">
+								<button type="button" class="hse-btn ghost sm" onclick={() => (mhRows = [...mhRows, { designation: '', heads: '', manhours: '', remarks: '' }])}>
 									<Plus size={14} /> Add Designation
 								</button>
 							</td>
 						</tr>
 						<tr class="total-row">
-							<td>TOTAL</td><td class="num">{heads}</td><td>—</td><td class="num">{manhours.toLocaleString('en-MY')}</td><td>—</td>
+							<td>TOTAL</td><td class="num">{heads}</td><td class="num">{manhours.toLocaleString('en-MY')}</td><td>—</td>
 						</tr>
 					</tbody>
 				</table>
 			</div>
 
+			<RemarksField bind:value={mhRemarks} id="mh-remarks" draft={editing ? null : mhDraft} />
 			<button class="hse-btn navy lg block" disabled={savingMh || !canSubmit}>
 				<Send size={17} /> {savingMh ? 'Saving…' : editing ? 'Save Correction' : 'Submit Manhours & Manpower'}
 			</button>
@@ -337,6 +406,7 @@
 				{ key: 'site', label: 'Project / Area', sub: (r) => r.area },
 				{ key: 'heads', label: 'Manpower', type: 'num' },
 				{ key: 'total', label: 'Manhours', type: 'num' },
+				{ key: 'formRemarks', label: 'Remarks', clip: true },
 				{ key: 'by', label: 'Submitted By' }
 			]}
 		>
@@ -367,14 +437,54 @@
 		min-width: 200px;
 	}
 
-	.set-all {
+	.topics {
+		position: relative;
 		display: flex;
-		align-items: flex-end;
-		gap: 8px;
+		flex-direction: column;
+		gap: 12px;
+		min-width: 0;
+		margin: 0;
+		padding: 12px;
+		border: 1px solid var(--line);
+		border-radius: 12px;
 	}
 
-	.set-all .hse-field {
-		width: 120px;
+	.topics legend {
+		padding: 0 6px;
+		color: var(--heading);
+		font-size: 13px;
+		font-weight: 700;
+	}
+
+	.topics legend em {
+		color: var(--bm-red);
+		font-style: normal;
+	}
+
+	.topic-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+		gap: 4px 16px;
+	}
+
+	.topic {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		min-height: 36px;
+		color: var(--ink);
+		font-size: 14px;
+		cursor: pointer;
+	}
+
+	.topic input {
+		flex-shrink: 0;
+	}
+
+	@media (max-width: 767px) {
+		.topic {
+			min-height: 44px;
+		}
 	}
 
 	.mh-table td:first-child {

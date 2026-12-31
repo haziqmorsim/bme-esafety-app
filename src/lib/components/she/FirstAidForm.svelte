@@ -5,6 +5,9 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import DateInput from '$lib/components/she/DateInput.svelte';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
 	import SignOffBoxes from '$lib/components/she/SignOffBoxes.svelte';
 	import Need from '$lib/components/she/Need.svelte';
@@ -40,6 +43,7 @@
 	let so = $state({});
 	let saving = $state(false);
 	let meta = $state({ date: mytToday(), inspector: '', reviewer: '', equipment: '', receivedBy: '' });
+	let formRemarks = $state('');
 
 	$effect(() => {
 		const name = $sheProfile?.name;
@@ -47,6 +51,36 @@
 			if (!meta.inspector) meta.inspector = name;
 		});
 	});
+
+	function reset() {
+		balances = {};
+		replenish = {};
+		so = {};
+		photos = [];
+		formRemarks = '';
+	}
+
+	const unsigned = (boxes) => Object.fromEntries(Object.entries(boxes).map(([i, box]) => [i, { ...box, sig: '' }]));
+
+	const draft = createDraft('first-aid', {
+		enabled: () => !disabled,
+		read: () => ({ brand, type, balances, replenish, photos, so: unsigned(so), meta, formRemarks }),
+		restore: (v) => {
+			brand = v.brand ?? brand;
+			type = v.type ?? type;
+			balances = v.balances ?? {};
+			replenish = v.replenish ?? {};
+			photos = v.photos ?? [];
+			so = v.so ?? {};
+			meta = { ...meta, ...v.meta };
+			formRemarks = v.formRemarks ?? '';
+		},
+		reset: () => {
+			reset();
+			meta = { ...meta, reviewer: '', equipment: '', receivedBy: '' };
+		}
+	});
+	const track = draft.track;
 
 	const key = $derived(`${brand.trim().toLowerCase() || 'unspecified'}|${type}`);
 	const defaults = $derived(brand.trim().toLowerCase() === 'vitalfour' ? FIRST_AID_VITALFOUR : []);
@@ -108,13 +142,12 @@
 				details: { brand: brand.trim(), kitType: type, receivedBy: meta.receivedBy },
 				yes: checked.filter((x) => x.shortfall === 0).length,
 				no: checked.filter((x) => x.shortfall > 0).length,
-				photos
+				photos,
+				formRemarks
 			});
 			if (ok) {
-				balances = {};
-				replenish = {};
-				so = {};
-				photos = [];
+				reset();
+				draft.clear();
 			}
 		} finally {
 			saving = false;
@@ -122,7 +155,8 @@
 	}
 </script>
 
-<form class="fa hse-form" onsubmit={submit} use:validation>
+<DraftNote {draft} signed />
+<form class="fa hse-form" onsubmit={submit} use:validation use:track>
 	<div class="fa-head">
 		<b>First Aid Kit — Monthly Inspection</b>
 		<small>Brand- and type-specific inventory. The Vitalfour Types A, B and C start with the same 28-item reference checklist; each brand and type can be edited independently.</small>
@@ -226,6 +260,7 @@
 
 	<SignOffBoxes roles={DEFAULT_SIGN} bind:value={so} date={meta.date} />
 	<PhotoPicker bind:value={photos} />
+	<RemarksField bind:value={formRemarks} id="fa-remarks" {draft} />
 	<button class="hse-btn navy lg block" disabled={saving || disabled}>
 		<Send size={17} /> {saving ? 'Submitting…' : 'Submit First Aid Kit Inspection'}
 	</button>

@@ -18,6 +18,7 @@
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { respond, words, checkAiStatus, aiStatus, QUICK_TILES } from '$lib/she/assistant';
 	import { sheProfile } from '$lib/she/context';
+	import { canOpen } from '$lib/she/nav';
 	import { createRecord, MODULES } from '$lib/she/data';
 	import { selectedSite, selectedArea } from '$lib/she/context';
 	import { setPrefill } from '$lib/she/prefill';
@@ -204,6 +205,9 @@
 				<div class="welcome" in:fly={{ y: 8, duration: 200 }}>
 					<strong>{greeting}! 👋</strong>
 					<p>{bm ? 'Saya SIAGA, pembantu SHE anda.' : 'I’m SIAGA, your SHE assistant.'}</p>
+					<p class="meaning" data-no-translate>
+						{bm ? 'SIAGA bermaksud Sistem Informasi, Analisis & Garis Panduan Automatik' : 'SIAGA stands for Safety Intelligence & Awareness Guidance Assistant'}
+					</p>
 					<small>
 						{#if $aiStatus.configured}
 							{bm ? 'Pembantu rekod SHE dengan AI' : 'SHE record assistant with AI'}
@@ -247,7 +251,7 @@
 
 						{#if m.actions?.length && !m.done}
 							<div class="acts">
-								{#each m.actions as action, k (k)}
+								{#each m.actions.filter((x) => x.kind !== 'nav' || canOpen(x.href.split('?')[0], $sheProfile)) as action, k (k)}
 									<button type="button" class:ghost={action.kind === 'dismiss'} onclick={() => act(i, action)}>{action.label}</button>
 								{/each}
 							</div>
@@ -437,6 +441,11 @@
 		margin: 6px 0;
 		color: var(--ink);
 		font-size: 15px;
+	}
+
+	.welcome .meaning {
+		color: var(--muted);
+		font-size: 13px;
 	}
 
 	.welcome small {

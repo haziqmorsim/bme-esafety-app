@@ -94,6 +94,7 @@
 	const canReview = $derived(role === 'engineer' && r?.status === PENDING_PE && isSubmitted(r));
 	const verifyOpen = $derived(role === 'sss' && canVerify && r?.status === PENDING_SSS);
 	const closure = $derived(closureStep(r, role));
+	const viewOnly = $derived(Boolean($sheProfile?.viewAs) && !$sheProfile?.isDeveloper);
 
 	function open(x) {
 		selectedId = x.id;
@@ -268,6 +269,7 @@
 				['Scope of Work', x.scope],
 				['Control Measures', x.controlMeasure],
 				['Original Scope of Work', x.originalScope],
+				['Remarks', x.formRemarks],
 				['Issue Date', formatDMY(x.date)]
 			]
 		],
@@ -442,6 +444,10 @@
 				</section>
 			{/if}
 
+			{#if viewOnly && (canReview || verifyOpen || closure)}
+				<p class="hse-notice warn">You are using View As, so you can see this step but not sign it. Sign in with an account that has this role.</p>
+			{/if}
+
 			{#if canReview}
 				<section class="hse-panel review">
 					<h4>Scope of Work — Engineer Review</h4>
@@ -525,15 +531,15 @@
 		{/if}
 		<button type="button" class="hse-btn ghost" onclick={() => (selectedId = null)} disabled={busy}>Close</button>
 		{#if canReview}
-			<button type="button" class="hse-btn red" onclick={() => act(false)} disabled={busy}><X size={15} /> Decline</button>
-			<button type="button" class="hse-btn green" onclick={() => act(true)} disabled={busy || (isLifting && correcting)}><Check size={15} /> Sign & Approve</button>
+			<button type="button" class="hse-btn red" onclick={() => act(false)} disabled={busy || viewOnly}><X size={15} /> Decline</button>
+			<button type="button" class="hse-btn green" onclick={() => act(true)} disabled={busy || viewOnly || (isLifting && correcting)}><Check size={15} /> Sign & Approve</button>
 		{/if}
 		{#if verifyOpen}
-			<button type="button" class="hse-btn red" onclick={() => verify(false)} disabled={busy}><X size={15} /> Reject Incomplete PTW</button>
-			<button type="button" class="hse-btn green" onclick={() => verify(true)} disabled={busy}><ShieldCheck size={15} /> Verify Permit</button>
+			<button type="button" class="hse-btn red" onclick={() => verify(false)} disabled={busy || viewOnly}><X size={15} /> Reject Incomplete PTW</button>
+			<button type="button" class="hse-btn green" onclick={() => verify(true)} disabled={busy || viewOnly}><ShieldCheck size={15} /> Verify Permit</button>
 		{/if}
 		{#if closure}
-			<button type="button" class="hse-btn navy" onclick={closePermit} disabled={busy}><Check size={15} /> {closure === 'request' ? 'Request Closure' : 'Verify & Close'}</button>
+			<button type="button" class="hse-btn navy" onclick={closePermit} disabled={busy || viewOnly}><Check size={15} /> {closure === 'request' ? 'Request Closure' : 'Verify & Close'}</button>
 		{/if}
 	{/snippet}
 </Modal>

@@ -5,6 +5,9 @@
 	import Send from '@lucide/svelte/icons/send';
 	import { requireUser } from '$lib/auth-guard';
 	import FieldGrid from '$lib/components/she/FieldGrid.svelte';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import SubmitTarget from '$lib/components/she/SubmitTarget.svelte';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
 	import ChartBox from '$lib/components/she/ChartBox.svelte';
@@ -12,6 +15,7 @@
 	import Modal from '$lib/components/Modal.svelte';
 	import { visibleRecords, loadModule, loadState, loadErrors, filterBySite, createRecord, updateRecord, uploadImages, requireSite, daysBetween } from '$lib/she/data';
 	import { selectedSite, selectedArea, sheProfile, canManage } from '$lib/she/context';
+	import { canSee } from '$lib/she/access';
 	import { SWO_STATUSES, SWO_OFFENCES } from '$lib/she/constants';
 	import { CHARTS } from '$lib/she/metrics';
 	import { mytToday } from '$lib/she/deadlines';
@@ -33,7 +37,8 @@
 		verifier: '',
 		hazard: '',
 		offence: '',
-		action: ''
+		action: '',
+		formRemarks: ''
 	});
 	let form = $state(blank());
 
@@ -61,9 +66,28 @@
 		{ k: 'action', l: 'Corrective Action Required', t: 'textarea' }
 	]);
 
+	function reset() {
+		form = blank();
+		photos = [];
+		filled = [];
+	}
+
+	const draft = createDraft('swo', {
+		read: () => ({ form, area, photos }),
+		restore: (v) => {
+			form = { ...blank(), ...v.form };
+			area = v.area ?? '';
+			photos = v.photos ?? [];
+		},
+		reset
+	});
+	const track = draft.track;
+
 	async function applyPrefill() {
 		const fields = takePrefill('swo');
 		if (!fields) return;
+		await draft.ready;
+		draft.touch();
 		const keys = Object.keys(fields).filter((k) => k in form && fields[k] !== '' && fields[k] != null);
 		for (const k of keys) form[k] = fields[k];
 		filled = keys;
@@ -93,9 +117,8 @@
 			const photoPaths = await uploadImages('swo', photos);
 			await createRecord('swo', { ...form, site: $selectedSite, area, photoPaths });
 			toast.success('Stop work order submitted.');
-			form = blank();
-			photos = [];
-			filled = [];
+			reset();
+			draft.clear();
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -141,19 +164,21 @@
 		<p class="hse-notice warn">Your SHE role is Viewer, so you can read records but not submit them.</p>
 	{/if}
 
-	<form id="swo-form" class="hse-card accent-red hse-form" onsubmit={submit} use:validation>
+	<DraftNote {draft} />
+	<form id="swo-form" class="hse-card accent-red hse-form" onsubmit={submit} use:validation use:track>
 		<SubmitTarget bind:area />
 		<div class="hse-form-section">
 			<p class="hse-form-label"><OctagonX size={14} /> Stop Work Order Details</p>
 			<FieldGrid fields={FIELDS} bind:values={form} {filled} idPrefix="swo" />
 		</div>
 		<PhotoPicker bind:value={photos} />
+		<RemarksField bind:value={form.formRemarks} id="swo-remarks" {draft} />
 		<button class="hse-btn red lg block" disabled={saving || !canSubmit}>
 			<Send size={17} /> {saving ? 'Submitting…' : 'Submit Stop Work Order'}
 		</button>
 	</form>
 
-	{#if $sheProfile?.isAdmin}
+	{#if canSee('form-charts', $sheProfile)}
 		<section class="hse-card">
 			<ChartBox build={(P) => CHARTS.swo(D, P)[0]} height={300} label="SWO issued vs resolved" />
 		</section>
@@ -171,6 +196,7 @@
 			{ key: 'by', label: 'Issued By' },
 			{ key: 'status', label: 'Status', type: 'status' },
 			{ key: 'days', label: 'Days to Lift', type: 'num' },
+			{ key: 'formRemarks', label: 'Remarks', clip: true },
 			{ key: 'photos', label: 'Attachment(s)', type: 'photo' }
 		]}
 	>

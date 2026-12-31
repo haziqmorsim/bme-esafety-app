@@ -3,7 +3,7 @@ import { browser } from '$app/environment';
 import { getSupabase } from '$lib/supabase';
 import { hasAdminDepartment } from '$lib/admin';
 import { appSettings } from '$lib/settings';
-import { userType } from '$lib/she/access';
+import { accessRole, userType } from '$lib/she/access';
 import { fromStored } from '$lib/she/stored-values';
 
 export const ALL_SITES = 'All Sites';
@@ -127,6 +127,18 @@ export function roleOf(row) {
 	return row?.is_developer && admin ? DEVELOPER : role;
 }
 
+export function roleProfile(role) {
+	if (role === 'Administration') return roleFlags('Submitter', true);
+	if (role === DEVELOPER) return { ...roleFlags('SHE Admin', false), isDeveloper: true };
+	return roleFlags(role, false);
+}
+
+export async function loadRoleAccess() {
+	const { data, error } = await getSupabase().from('hse_role_access').select('role, pages');
+	if (error) throw error;
+	return Object.fromEntries((data ?? []).map((r) => [r.role, r.pages ?? {}]));
+}
+
 function roleFlags(role, adminDept) {
 	const portal = PTW_PORTAL_ROLES.includes(role);
 	const admin = (adminDept && !portal) || role === 'SHE Admin';
@@ -154,6 +166,7 @@ export async function loadSheProfile(user) {
 	const supabase = getSupabase();
 	if (!supabase) return null;
 
+	const roleAccess = loadRoleAccess().catch(() => ({}));
 	let data = null;
 	for (const columns of COLUMN_SETS) {
 		const result = await supabase.from('profiles').select(columns).eq('id', user.id).maybeSingle();
@@ -186,6 +199,7 @@ export async function loadSheProfile(user) {
 		areas: Array.isArray(row.hse_areas) ? row.hse_areas : []
 	};
 	profile.userType = userType(profile);
+	profile.pageAccess = (await roleAccess)[accessRole(profile)] ?? {};
 	sheProfile.set(profile);
 	reconcileSelection();
 	return profile;

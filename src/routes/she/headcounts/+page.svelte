@@ -37,6 +37,8 @@
 		monthlyWorkers,
 		periodSheets
 	} from '$lib/she/headcount-workers';
+	import { records, loadModules, manhoursOf } from '$lib/she/data';
+	import { MH_ROLES } from '$lib/she/constants';
 	import { toast } from '$lib/stores/toast';
 
 	const manager = $derived(Boolean($sheProfile?.isManager));
@@ -60,6 +62,7 @@
 
 	onMount(async () => {
 		if (!(await requireUser())) return;
+		loadModules(['mh']);
 		try {
 			saved = await loadSaved();
 			changes = Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, { ...v.cells }]));
@@ -409,6 +412,37 @@
 		isRegister ? Array.from({ length: Math.max(0, range.e.r - 5) }, (_, i) => i + 6).filter((r) => regCols.some((c) => read(r, c))) : []
 	);
 	const regRow = $derived(page >= 6 ? page : regRows[0] || 6);
+
+	let manProject = $state('');
+	const manEntries = $derived(($records.mh ?? []).filter((r) => String(r.date ?? '').startsWith(month)));
+	const manProjects = $derived([...new Set(manEntries.map((r) => r.site))].sort());
+	const manpower = $derived.by(() => {
+		const entries = manEntries.filter((r) => !manProjects.includes(manProject) || r.site === manProject);
+		const map = new Map(MH_ROLES.map((label) => [label.toLowerCase(), { label, heads: 0, manhours: 0, sites: {} }]));
+		const days = {};
+		for (const entry of entries) {
+			(days[entry.site] ??= new Set()).add(entry.date);
+			const list = entry.breakdown ?? [{ designation: 'No Designation', heads: entry.heads, manhours: entry.total }];
+			for (const x of list) {
+				const heads = Number(x.heads) || 0;
+				const hours = manhoursOf(x);
+				const label = String(x.designation ?? '').trim();
+				if (!label || (!heads && !hours)) continue;
+				if (!map.has(label.toLowerCase())) map.set(label.toLowerCase(), { label, heads: 0, manhours: 0, sites: {} });
+				const row = map.get(label.toLowerCase());
+				row.heads += heads;
+				row.manhours += hours;
+				row.sites[entry.site] = (row.sites[entry.site] ?? 0) + heads;
+			}
+		}
+		const rows = [...map.values()].map((row) => ({
+			...row,
+			average: Object.entries(row.sites).reduce((a, [site, heads]) => a + heads / days[site].size, 0)
+		}));
+		const sum = (key) => rows.reduce((a, row) => a + row[key], 0);
+		return { rows, entries: entries.length, heads: sum('heads'), average: sum('average'), manhours: sum('manhours') };
+	});
+	const oneDecimal = (v) => v.toLocaleString('en-MY', { maximumFractionDigits: 1 });
 
 	const statsBars = $derived.by(() => {
 		if (!manager) return null;
@@ -762,9 +796,35 @@
 		</section>
 	{/if}
 
-	{#if statsBars && wb && ready}
+	{#if manager && wb && ready}
 		<section class="hse-card stats-card">
 			<h3 class="hse-card-title">Headcount Statistics</h3>
+			<div class="man-head">
+				<p class="hse-hint">Heads and manhours by designation from the Manhours & Manpower form · <span data-no-translate>{monthText}</span></p>
+				<label class="man-pick">
+					<span>Project</span>
+					<select class="hse-input" bind:value={manProject}>
+						<option value="">All Projects</option>
+						{#each manProjects as p (p)}<option value={p} data-no-translate>{p}</option>{/each}
+					</select>
+				</label>
+			</div>
+			{#if manpower.entries}
+				<div class="hse-table-wrap">
+					<table class="hse-table man-table">
+						<thead><tr><th>Designation</th><th class="num">Total Heads</th><th class="num">Average Heads per Day</th><th class="num">Manhours</th></tr></thead>
+						<tbody>
+							{#each manpower.rows as row (row.label)}
+								<tr><td>{row.label}</td><td class="num">{row.heads.toLocaleString('en-MY')}</td><td class="num">{oneDecimal(row.average)}</td><td class="num">{row.manhours.toLocaleString('en-MY')}</td></tr>
+							{/each}
+							<tr class="man-total"><td>TOTAL</td><td class="num">{manpower.heads.toLocaleString('en-MY')}</td><td class="num">{oneDecimal(manpower.average)}</td><td class="num">{manpower.manhours.toLocaleString('en-MY')}</td></tr>
+						</tbody>
+					</table>
+				</div>
+			{:else}
+				<p class="hse-empty">No manhours records for this month.</p>
+			{/if}
+			{#if statsBars}
 			<p class="hse-hint">Saved / submitted records · {statsBars.metric}</p>
 			<div class="hse-kpis two">
 				<div class="hse-kpi left"><span>Categories / Projects</span><b>{statsBars.bars.length}</b></div>
@@ -778,6 +838,7 @@
 					</div>
 				{/each}
 			</div>
+			{/if}
 		</section>
 	{/if}
 </div>
@@ -1131,6 +1192,33 @@
 	.hse-kpis.two {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		margin: 10px 0 14px;
+	}
+
+	.man-head {
+		display: flex;
+		align-items: end;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 10px;
+		margin-bottom: 10px;
+	}
+
+	.man-pick {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: min(280px, 100%);
+		color: var(--heading);
+		font-size: 13px;
+		font-weight: 700;
+	}
+
+	.man-total td {
+		font-weight: 800;
+	}
+
+	.stats-card :global(.hse-table-wrap) {
+		margin-bottom: 16px;
 	}
 
 	.bars {

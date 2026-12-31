@@ -8,11 +8,14 @@
 	import Paperclip from '@lucide/svelte/icons/paperclip';
 	import Send from '@lucide/svelte/icons/send';
 	import { requireUser } from '$lib/auth-guard';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
+	import DraftNote from '$lib/components/she/DraftNote.svelte';
+	import { createDraft } from '$lib/she/form-draft.svelte.js';
 	import DateInput from '$lib/components/she/DateInput.svelte';
 	import TableFilter from '$lib/components/she/TableFilter.svelte';
 	import Pagination, { pageSlice } from '$lib/components/Pagination.svelte';
 	import { projectList } from '$lib/she/context';
-	import { loadProjects } from '$lib/she/projects';
+	import { loadProjects, personOf } from '$lib/she/projects';
 	import { photoUrl } from '$lib/she/data';
 	import { formatDMY } from '$lib/she/dates';
 	import {
@@ -45,7 +48,7 @@
 	const projectNames = $derived([...new Set($projectList.map((p) => p.name).filter(Boolean))].sort());
 	function sssFor(projectName) {
 		const list = $projectList.filter((p) => !projectName || p.name === projectName);
-		return [...new Set(list.flatMap((p) => [p.people?.[3]?.name, ...(p.additional ?? []).map((a) => a.name)]).filter(Boolean))].sort();
+		return [...new Set(list.flatMap((p) => [personOf(p, 'site_safety_supervisor').name, ...(p.additional ?? []).map((a) => a.name)]).filter(Boolean))].sort();
 	}
 
 	const blankPurchase = () => ({
@@ -60,11 +63,19 @@
 		deliveryStatus: 'Pending',
 		receiveDate: '',
 		project: '',
-		sss: ''
+		sss: '',
+		formRemarks: ''
 	});
 	let purchase = $state(blankPurchase());
 	let editPurchase = $state(null);
 	let savingP = $state(false);
+	const purchaseDraft = createDraft('purchase', {
+		enabled: () => !editPurchase,
+		read: () => ({ purchase }),
+		restore: (v) => (purchase = { ...blankPurchase(), ...v.purchase }),
+		reset: () => (purchase = blankPurchase())
+	});
+	const trackPurchase = purchaseDraft.track;
 	const lineTotal = $derived((Number(purchase.quantity) || 0) * (Number(purchase.unitPrice) || 0));
 
 	async function submitPurchase(event) {
@@ -76,6 +87,7 @@
 			await savePurchase($state.snapshot(purchase), editPurchase);
 			toast.success(editPurchase ? 'Purchase updated.' : 'Purchase submitted.');
 			purchase = blankPurchase();
+			if (!editPurchase) purchaseDraft.clear();
 			editPurchase = null;
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
@@ -104,11 +116,25 @@
 	const received = $derived($purchases.filter((r) => r.deliveryStatus === 'Received').length);
 	const pendingDelivery = $derived($purchases.length - received);
 
-	const blankTenancy = () => ({ project: '', sss: '', type: '', monthlyRental: '', deposit: '', startDate: '', endDate: '', status: 'Open', agreement: null });
+	const blankTenancy = () => ({ project: '', sss: '', type: '', monthlyRental: '', deposit: '', startDate: '', endDate: '', status: 'Open', agreement: null, formRemarks: '' });
 	let tenancy = $state(blankTenancy());
 	let editTenancy = $state(null);
 	let agreementFile = $state(null);
 	let savingT = $state(false);
+
+	const tenancyDraft = createDraft('tenancy', {
+		enabled: () => !editTenancy,
+		read: () => ({ tenancy, agreementFile }),
+		restore: (v) => {
+			tenancy = { ...blankTenancy(), ...v.tenancy };
+			agreementFile = v.agreementFile ?? null;
+		},
+		reset: () => {
+			tenancy = blankTenancy();
+			agreementFile = null;
+		}
+	});
+	const trackTenancy = tenancyDraft.track;
 
 	function pickAgreement(event) {
 		const f = event.currentTarget.files?.[0];
@@ -129,8 +155,9 @@
 			await saveTenancy($state.snapshot(tenancy), editTenancy, agreementFile);
 			toast.success(editTenancy ? 'Tenancy updated.' : 'Tenancy submitted.');
 			tenancy = blankTenancy();
-			editTenancy = null;
 			agreementFile = null;
+			if (!editTenancy) tenancyDraft.clear();
+			editTenancy = null;
 		} catch (error) {
 			toast.error(error?.message ?? String(error));
 		} finally {
@@ -152,11 +179,11 @@
 	let formEl = $state();
 	function edit(kind, r) {
 		if (kind === 'purchase') {
-			purchase = { ...blankPurchase(), ...r };
+			purchase = { ...blankPurchase(), ...r, oldRemarks: r.formRemarks };
 			editPurchase = r.id;
 			tab = 'purchase';
 		} else {
-			tenancy = { ...blankTenancy(), ...r };
+			tenancy = { ...blankTenancy(), ...r, oldRemarks: r.formRemarks };
 			editTenancy = r.id;
 			agreementFile = null;
 			tab = 'tenancy';
@@ -206,7 +233,8 @@
 			<div class="hse-kpi left"><span>Delivery Status</span><b>{received} received</b><small>{pendingDelivery} pending</small></div>
 		</div>
 
-		<form class="hse-card accent hse-form" onsubmit={submitPurchase} use:validation bind:this={formEl}>
+		{#if !editPurchase}<DraftNote draft={purchaseDraft} />{/if}
+		<form class="hse-card accent hse-form" onsubmit={submitPurchase} use:validation use:trackPurchase bind:this={formEl}>
 			<h3 class="hse-card-title">{editPurchase ? 'Edit Purchase' : 'New Purchase'}</h3>
 			<section class="hse-panel"><h4>Purchase Details</h4><div class="panel hse-fields">
 				<label class="hse-field"><span class="req">Items</span><input bind:value={purchase.item} required /></label>
@@ -228,6 +256,7 @@
 			</div></section>
 			<datalist id="pur-projects">{#each projectNames as n (n)}<option value={n}></option>{/each}</datalist>
 			<datalist id="pur-sss">{#each sssFor(purchase.project) as n (n)}<option value={n}></option>{/each}</datalist>
+			<RemarksField bind:value={purchase.formRemarks} id="pur-remarks" draft={editPurchase ? null : purchaseDraft} />
 			<div class="actions">
 				{#if editPurchase}<button type="button" class="hse-btn ghost" onclick={() => { editPurchase = null; purchase = blankPurchase(); }}>Cancel Edit</button>{/if}
 				<button class="hse-btn navy" disabled={savingP}><Send size={16} /> {savingP ? 'Saving…' : editPurchase ? 'Save Changes' : 'Submit Purchase'}</button>
@@ -275,6 +304,7 @@
 							<span><small>Payment</small><em class="hse-tag {r.paymentStatus === 'Paid' ? 'ok' : 'warn'}">{r.paymentStatus}</em> {formatDMY(r.paymentDate)}</span>
 							<span><small>Delivery</small><em class="hse-tag {r.deliveryStatus === 'Received' ? 'ok' : 'warn'}">{r.deliveryStatus}</em> {formatDMY(r.receiveDate)}</span>
 							<span><small>Project / 3S</small><span data-no-translate>{r.project || '—'} · {r.sss || '—'}</span></span>
+							{#if r.formRemarks}<span><small>Remarks</small><span data-no-translate>{r.formRemarks}</span></span>{/if}
 						</div>
 						<div class="rec-actions">
 							<button type="button" class="hse-btn ghost sm" onclick={() => edit('purchase', r)}><Pencil size={14} /> Edit</button>
@@ -295,7 +325,8 @@
 			<div class="hse-kpi left"><span>Closed Tenancies</span><b>{$tenancies.length - open.length}</b></div>
 		</div>
 
-		<form class="hse-card accent hse-form" onsubmit={submitTenancy} use:validation bind:this={formEl}>
+		{#if !editTenancy}<DraftNote draft={tenancyDraft} />{/if}
+		<form class="hse-card accent hse-form" onsubmit={submitTenancy} use:validation use:trackTenancy bind:this={formEl}>
 			<h3 class="hse-card-title">{editTenancy ? 'Edit Tenancy' : 'New Tenancy'}</h3>
 			<section class="hse-panel"><h4>Project & Accommodation Details</h4><div class="panel hse-fields">
 				<label class="hse-field"><span class="req">Project Name</span><input bind:value={tenancy.project} list="ten-projects" required /></label>
@@ -316,6 +347,7 @@
 				<label class="hse-field"><span class="req">Tenancy End Date / Check-Out</span><DateInput id="ten-end" bind:value={tenancy.endDate} required min={tenancy.startDate || undefined} /></label>
 				<label class="hse-field"><span class="req">Tenancy Status</span><select bind:value={tenancy.status} required>{#each TENANCY as o (o)}<option>{o}</option>{/each}</select></label>
 			</div></section>
+			<RemarksField bind:value={tenancy.formRemarks} id="ten-remarks" draft={editTenancy ? null : tenancyDraft} />
 			<div class="actions">
 				{#if editTenancy}<button type="button" class="hse-btn ghost" onclick={() => { editTenancy = null; tenancy = blankTenancy(); agreementFile = null; }}>Cancel Edit</button>{/if}
 				<button class="hse-btn navy" disabled={savingT}><Send size={16} /> {savingT ? 'Saving…' : editTenancy ? 'Save Changes' : 'Submit Tenancy'}</button>
@@ -361,6 +393,7 @@
 							<span><small>Deposit</small>{money(r.deposit)}</span>
 							<span><small>Check-In</small>{formatDMY(r.startDate) || '—'}</span>
 							<span><small>Check-Out</small>{formatDMY(r.endDate) || '—'}</span>
+							{#if r.formRemarks}<span><small>Remarks</small><span data-no-translate>{r.formRemarks}</span></span>{/if}
 							<span>
 								<small>Agreement</small>
 								{#if r.agreement?.path}<button type="button" class="hse-link-btn" onclick={() => openAgreement(r.agreement)}><Paperclip size={13} /> View File</button>{:else}—{/if}

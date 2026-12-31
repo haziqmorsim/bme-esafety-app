@@ -3,13 +3,15 @@
     import { theme } from "$lib/stores/theme";
     import { language, tr } from "$lib/i18n";
     import { sheProfile } from "$lib/she/context";
+    import { canSee } from "$lib/she/access";
 
     /**
      * @type {{ build: (P: any) => any, height?: number, label?: string, adminOnly?: boolean }}
      */
     let { build, height = 260, label = 'Chart', adminOnly = true } = $props();
 
-    const allowed = $derived(!adminOnly || Boolean($sheProfile?.isAdmin));
+    const CHARTS = ['form-charts', 'dashboard-trends', 'she-audit-dashboard', 'monthly-report-charts'];
+    const allowed = $derived(!adminOnly || CHARTS.some((key) => canSee(key, $sheProfile)));
 
     function translateConfig(config, lang) {
         if (lang !== 'ms' || !config) return config;

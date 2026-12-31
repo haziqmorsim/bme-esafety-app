@@ -11,6 +11,7 @@
 	import { countUp } from '$lib/actions/countUp';
 	import { visibleRecords, loadModules, loadErrors } from '$lib/she/data';
 	import { sheProfile } from '$lib/she/context';
+	import { canSee } from '$lib/she/access';
 	import {
 		openActions,
 		hazardInsights,
@@ -36,7 +37,7 @@
 		ready = true;
 	});
 
-	const isAdmin = $derived(Boolean($sheProfile?.isAdmin));
+	const isAdmin = $derived(canSee('dashboard-trends', $sheProfile));
 	const pick = (key) => $visibleRecords[key] ?? [];
 
 	const inc = $derived(pick('inc'));

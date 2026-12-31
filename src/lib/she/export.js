@@ -3,7 +3,7 @@ import { MODULES } from '$lib/she/data';
 import { formatDMY, formatDMYTime, isIsoDate } from '$lib/she/dates';
 
 const SKIP = new Set([
-	'photos', 'observationPhotos', 'rectificationPhotos', 'trainingPhotos', 'attendancePhotos', 'answers', 'items',
+	'photos', 'tbmForms', 'sessionPhotos', 'ptwForms', 'observationPhotos', 'rectificationPhotos', 'trainingPhotos', 'attendancePhotos', 'answers', 'items',
 	'createdBy', 'legacy', 'signatures', 'contractorSignature', 'engineerSignature', 'documents', 'groupId', 'unitNo'
 ]);
 const MAIN = ['Module', 'ID', 'Date', 'Site', 'Area', 'Status', 'Classification', 'Category', 'Description'];

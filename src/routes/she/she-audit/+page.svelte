@@ -1,5 +1,5 @@
 <script>
-	import { onMount, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import Send from '@lucide/svelte/icons/send';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -9,11 +9,14 @@
 	import SubmitTarget from '$lib/components/she/SubmitTarget.svelte';
 	import Pagination from '$lib/components/Pagination.svelte';
 	import DateInput from '$lib/components/she/DateInput.svelte';
+	import RemarksField from '$lib/components/she/RemarksField.svelte';
 	import PhotoPicker from '$lib/components/she/PhotoPicker.svelte';
 	import RecordsTable from '$lib/components/she/RecordsTable.svelte';
 	import SheAuditDashboard from '$lib/components/she/SheAuditDashboard.svelte';
 	import { records, visibleRecords, loadModules, loadState, loadErrors, filterBySite, createRecord, uploadImages, requireSite } from '$lib/she/data';
 	import { selectedSite, selectedArea, sheProfile, projectOptions, ALL_SITES } from '$lib/she/context';
+	import { canSee } from '$lib/she/access';
+	import { personOf } from '$lib/she/projects';
 	import { SHE_AUDIT_ITEMS, SHE_AUDIT_SECTIONS } from '$lib/she/she-audit';
 	import { saveAuditDraft, loadAuditDraft, deleteAuditDraft } from '$lib/she/audit-draft';
 	import { certifications, loadCertifications, findSssCertification, validity } from '$lib/she/certifications';
@@ -50,13 +53,14 @@
 	let area = $state('');
 	let answers = $state({});
 	let photos = $state({});
+	let formRemarks = $state('');
 	let saving = $state(false);
 
 	const SECTIONS_PER_PAGE = 1;
 	let sectionPage = $state(1);
 	let top = $state();
 
-	const isAdmin = $derived(Boolean($sheProfile?.isAdmin));
+	const isAdmin = $derived(canSee('she-audit-results', $sheProfile));
 	const summary = $derived(
 		Object.values(answers).reduce(
 			(s, a) => {
@@ -85,10 +89,10 @@
 		const isInduction = (r) => /^(safety induction|induction)$/i.test(String(r.topic || ''));
 		const induction = training.filter(isInduction);
 		const other = training.filter((r) => !isInduction(r));
-		const sss = findSssCertification($certifications, selected?.people?.[3]?.name, $sheProfile);
+		const sss = findSssCertification($certifications, personOf(selected, 'site_safety_supervisor').name, $sheProfile);
 		return {
 			cidbNotification: selected?.cidbNotification || '',
-			oshcName: selected?.people?.[2]?.name || '',
+			oshcName: personOf(selected, 'project_engineer').name || '',
 			oshcRegistration: selected?.oshcRegistration || '',
 			jkkp12: selected?.jkkp12 || '',
 			sssRegistration: sss?.registration || '',
@@ -164,20 +168,28 @@
 	let savedAt = $state('');
 	let restored = $state(false);
 	let savingDraft = $state(false);
+	let draftFailed = $state(false);
 
-	const hasEntries = () => Object.values(answers).some((a) => Object.values(a ?? {}).some(Boolean)) || Object.values(photos).some((p) => p?.length);
+	let autoTimer = null;
+	const hasEntries = () => Object.values(answers).some((a) => Object.values(a ?? {}).some(Boolean)) || Object.values(photos).some((p) => p?.length) || Boolean(formRemarks.trim());
 
 	function draftValues() {
-		return $state.snapshot({ business, auditors, date, area, answers, sectionPage });
+		return $state.snapshot({ business, auditors, date, area, answers, sectionPage, formRemarks });
 	}
 
 	async function storeDraft(key) {
+		clearTimeout(autoTimer);
+		autoTimer = null;
 		savedAt = await saveAuditDraft(key, { ...draftValues(), photos });
+		draftFailed = false;
 	}
 
 	function clearEntries() {
+		clearTimeout(autoTimer);
+		autoTimer = null;
 		answers = {};
 		photos = {};
+		formRemarks = '';
 		attempted = false;
 		savedAt = '';
 		restored = false;
@@ -200,6 +212,7 @@
 		area = draft.area ?? area;
 		answers = { ...draft.answers, ...answers };
 		photos = { ...draft.photos, ...photos };
+		formRemarks = draft.formRemarks || formRemarks;
 		sectionPage = draft.sectionPage || 1;
 		savedAt = draft.savedAt;
 		restored = true;
@@ -234,6 +247,26 @@
 			if (openKey && openKey === draftKey && hasEntries() && !saving) storeDraft(openKey).catch(() => {});
 		});
 	});
+
+	const autoStore = () => storeDraft(openKey).catch(() => (draftFailed = true));
+	let lastMark = '';
+	$effect(() => {
+		const mark = JSON.stringify([draftValues(), Object.entries(photos).map(([i, list]) => [i, list?.map((p) => p.url)])]);
+		untrack(() => {
+			if (mark === lastMark) return;
+			lastMark = mark;
+			clearTimeout(autoTimer);
+			autoTimer = null;
+			if (!openKey || openKey !== draftKey || saving || !hasEntries()) return;
+			autoTimer = setTimeout(autoStore, 1200);
+		});
+	});
+
+	function flushDraft() {
+		if (autoTimer && openKey && hasEntries()) autoStore();
+	}
+
+	onDestroy(flushDraft);
 
 	async function discardDraft() {
 		if (!confirm('Discard this draft? All answers and attachments entered for this audit are removed.')) return;
@@ -279,7 +312,8 @@
 				summary: { ...summary },
 				linked: { ...linked, projectCode: selected.code },
 				site: $selectedSite,
-				area
+				area,
+				formRemarks
 			});
 			toast.success(isAdmin ? `SHE Audit submitted. Final score: ${scoreText}` : 'SHE Audit submitted successfully.');
 			clearEntries();
@@ -293,8 +327,10 @@
 	}
 </script>
 
+<svelte:window onpagehide={flushDraft} />
+
 <div class="hse-page">
-	{#if isAdmin}
+	{#if canSee('she-audit-dashboard', $sheProfile)}
 		<SheAuditDashboard />
 	{/if}
 
@@ -437,6 +473,10 @@
 			</section>
 		{/if}
 
+		<section class="hse-card">
+			<RemarksField bind:value={formRemarks} id="audit-remarks" draft={{ savedAt, failed: draftFailed }} />
+		</section>
+
 		<div class="submit-bar">
 			<span class="hse-hint">
 				{answered}/{SHE_AUDIT_ITEMS.length} items answered{#if savedAt}{' '}· Draft saved {formatDMYTime(savedAt)}{/if}
@@ -463,6 +503,7 @@
 				{ key: 'auditor', label: 'Auditor' },
 				{ key: 'site', label: 'Site' },
 				{ key: 'items', label: 'Audit Items' },
+				{ key: 'formRemarks', label: 'Remarks', clip: true },
 				{ key: 'summary', label: 'Summary', format: (r) => Object.entries(r.summary ?? {}).map(([k, v]) => `${k}: ${v}`).join(' · ') },
 				{ key: 'score', label: 'Score', format: (r) => (r.score == null ? (r.summary ? 'N/A' : 'Not recorded') : `${Number(r.score).toFixed(2)}%`) }
 			]}
