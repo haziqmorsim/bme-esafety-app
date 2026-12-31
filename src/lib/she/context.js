@@ -98,7 +98,7 @@ export function displayName(profile, fallback = '') {
 
 const BASIC_COLUMNS = 'id, email, full_name, nickname, department, position';
 const FULL_COLUMNS = `${BASIC_COLUMNS}, hse_role, hse_sites, hse_areas`;
-const COLUMN_SETS = [`${FULL_COLUMNS}, is_developer`, FULL_COLUMNS, BASIC_COLUMNS];
+const COLUMN_SETS = [`${FULL_COLUMNS}, is_developer, employee_no`, `${FULL_COLUMNS}, is_developer`, FULL_COLUMNS, BASIC_COLUMNS];
 
 const VIEW_AS_KEY = 'bme-view-as';
 
@@ -176,6 +176,7 @@ export async function loadSheProfile(user) {
 		name: displayName(row, user.email ?? 'User'),
 		department: row.department ?? [],
 		position: row.position ?? '',
+		employeeNo: String(row.employee_no ?? '').trim(),
 		...flags,
 		isDeveloper,
 		canViewAs,

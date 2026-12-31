@@ -57,10 +57,10 @@ export const NAV = [
 		label: 'Toolbox Meeting',
 		icon: Toolbox,
 		deadline: 'tbm',
-		keywords: ['toolbox', 'tbm', 'tool box', 'manhour', 'manpower', 'mesyuarat', 'taklimat'],
-		children: [
-			{ href: '/she/ptw', label: 'Permit To Work (PTW)', icon: FileBadge, keywords: ['permit', 'ptw', 'permit to work', 'permit kerja', 'sss verification', 'closure'] }
-		]
+		keywords: ['toolbox', 'tbm', 'tool box', 'manhour', 'manpower', 'mesyuarat', 'taklimat']
+		// children: [
+		// 	{ href: '/she/ptw', label: 'Permit To Work (PTW)', icon: FileBadge, keywords: ['permit', 'ptw', 'permit to work', 'permit kerja', 'sss verification', 'closure'] }
+		// ]
 	},
 	{ href: '/she/ppe', label: 'Weekly PPE Checklist', icon: HardHat, deadline: 'ppe', keywords: ['ppe', 'personal protective', 'helmet', 'harness', 'weekly ppe', 'kelengkapan'] },
 	{ href: '/she/hkp', label: 'Housekeeping Inspection', icon: BrushCleaning, deadline: 'hkp', keywords: ['hkp', 'housekeeping', 'kebersihan', 'kemas'] },

@@ -4,6 +4,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
+	import NotificationBell from '$lib/components/NotificationBell.svelte';
 	import { getSupabase } from '$lib/supabase';
 	import { sheProfile, clearSheProfile, setViewAs, VIEW_AS_ROLES } from '$lib/she/context';
 	import { clearRecords } from '$lib/she/data';
@@ -15,6 +16,7 @@
 
 	let signingOut = $state(false);
 	let menuShown = $state(false);
+	let bellShown = $state(false);
 	/** @type {HTMLElement | undefined} */
 	let userBox = $state();
 
@@ -93,6 +95,8 @@
 		<span class="theme-slot"><ThemeToggle /></span>
 
 		{#if $sheProfile}
+			<NotificationBell bind:open={bellShown} />
+
 			<div class="user" bind:this={userBox}>
 				<button
 					type="button"
@@ -109,8 +113,16 @@
 				{#if menuShown}
 					<div id="user-pop" class="user-pop" role="dialog" aria-label="Account">
 						<span class="user-name" data-no-translate>{$sheProfile.name}</span>
+						<span class="user-emp"><span>Employee No.</span><span data-no-translate>: {$sheProfile.employeeNo || '-'}</span></span>
 						<span class="user-role">{$sheProfile.userType || $sheProfile.role}</span>
 						<div class="pop-actions">
+							<div class="pop-lang">
+								<div class="lang" role="group" aria-label="Language / Bahasa" data-no-translate>
+									<button type="button" class:on={$language === 'en'} aria-pressed={$language === 'en'} onclick={() => language.set('en')}>EN</button>
+									<button type="button" class:on={$language === 'ms'} aria-pressed={$language === 'ms'} onclick={() => language.set('ms')}>MY</button>
+								</div>
+								<small>Language</small>
+							</div>
 							<span class="pop-theme"><ThemeToggle /> <small>Theme</small></span>
 							<button type="button" class="pop-signout" onclick={signOut} disabled={signingOut}>
 								<LogOut size={16} /> {signingOut ? 'Signing Out…' : 'Sign Out'}
@@ -188,12 +200,14 @@
 		background: var(--hd-chip-hover);
 	}
 
-	.lang button.on {
+	.lang button.on,
+	.lang button.on:hover:not(:disabled) {
 		background: var(--bm-navy, #073b70);
 		color: #ffffff;
 	}
 
-	:global(:root[data-theme='dark']) .lang button.on {
+	:global(:root[data-theme='dark']) .lang button.on,
+	:global(:root[data-theme='dark']) .lang button.on:hover:not(:disabled) {
 		background: var(--bm-cyan);
 		color: #052e56;
 	}
@@ -382,6 +396,13 @@
 		white-space: nowrap;
 	}
 
+	.user-emp {
+		color: var(--hd-sub);
+		font-size: 12px;
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+
 	.user-role {
 		color: var(--hd-role);
 		font-size: 12px;
@@ -474,7 +495,8 @@
 		}
 
 		.signout,
-		.theme-slot {
+		.theme-slot,
+		.right > .lang {
 			display: none;
 		}
 
@@ -487,6 +509,7 @@
 			border-top: 1px solid var(--hd-line);
 		}
 
+		.pop-lang,
 		.pop-theme {
 			display: flex;
 			align-items: center;
@@ -513,8 +536,8 @@
 		}
 
 		.lang button {
-			min-width: 32px;
-			padding: 0 5px;
+			min-width: 44px;
+			min-height: 38px;
 		}
 	}
 
